@@ -1,0 +1,6 @@
+dados/
+*.tmp
+node_modules/
+*.zip
+_to_delete/
+dist/

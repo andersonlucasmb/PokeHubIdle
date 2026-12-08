@@ -1,0 +1,167 @@
+# PokeIdle Hub
+
+Feito por **Anderson Lucas Moreira** (PernasTortas no PokeIdle) · contato: [andersonlucasmb@gmail.com](mailto:andersonlucasmb@gmail.com)
+
+📘 **Tutorial com prints:** [docs/tutorial.pdf](docs/tutorial.pdf) · ♥ **Apoie o projeto:** [Pix](#apoie-o-projeto)
+
+> **Projeto não oficial, feito por um jogador.** Não tem ligação, patrocínio nem aprovação do Pokeidle.io (FASI Sistemas e Tecnologias) nem da Nintendo, da Game Freak, da Creatures ou da The Pokémon Company. Pokémon e os nomes e imagens das criaturas são marcas e obras desses titulares. Este repositório não traz imagens, código nem dados do jogo: o hub baixa do pokeidle.io, enquanto roda, só o que a própria tela do jogo carrega, e guarda isso na pasta `dados/`, que não vai para o repositório.
+
+App do seu PC que mantém a conta do PokeIdle caçando **sem abrir o jogo no navegador**, com:
+
+- **Telinha da conta**: um visor que mostra a caça ao vivo (o que está enfrentando, abates, capturas, shiny), o ritmo por hora e os bônus ativos.
+- **Ver o jogo**: troca a telinha pela tela oficial do jogo quando você quiser olhar; ao voltar, a conexão leve retoma sozinha.
+- **Lives** (desligadas por padrão): até 2 da Twitch e 2 da Kick em telinhas mudas e na menor qualidade, com saldo de pontos, pontos por hora e os pacotes de horas dos bônus. Canais onde você é sub vêm primeiro.
+- **Torre Eterna e Guerra de Guilds (só leitura)**: relógio da entrada do dia da Torre e aviso quando a guild fica fora do corte das 64.
+- **Aviso dos Termos novos**: avisa quando uma conta ainda não aceitou a versão nova dos Termos do jogo (o aceite é sempre você, no jogo).
+- **Idiomas**: português, inglês e espanhol (Preferências › Aparência).
+- **Guardião**: nada sai para o jogo fora da lista de comandos da tela oficial, e no máximo 10 por minuto por conta.
+- **Onde caçar**: as hunts liberadas em ordem de XP/h, ouro/h, shiny/h ou drops raros da Outland (com o nível da Outland da conta), com o risco de cada uma.
+- **Conta**: XP, capturas com a chance de captura e de shiny, estoque de poções e bolas (quanto tempo dura), bolsa, tempo online e relógios.
+- **Mercado (só leitura)**: radar de itens abaixo da média e pokémon à venda com a nota na evolução final e o ganho na revenda pela média, com filtro de Outland.
+- **Automações do jogo**: muda pelo hub as mesmas opções do painel de automações do jogo (bola, poção, revive), e mostra se a conta é VIP.
+- Automações opcionais do hub: voltar à hunt depois de desmaiar, chocar ovo, vender ao NPC pokémon do Depot (desligado por padrão) e reabastecer na loja de ouro.
+
+## Regras do jogo que o hub segue
+
+Os [Termos do Pokeidle.io](https://pokeidle.io/terms), seção 5, permitem automação, desde que ela siga as mesmas regras de quem joga na mão e não explore falhas, não burle limites do jogo (contas por pessoa e por rede, travas e retenções do Mercado) nem sobrecarregue o servidor. Por isso:
+
+| Regra | Como o hub cumpre |
+| --- | --- |
+| Até 4 contas por pessoa e 4 por rede | O hub recusa uma 5ª conta e para quando o jogo avisa que a rede está cheia |
+| Proibido jogar por VPN, VPS (servidor em datacenter) ou proxy | **Rode o hub só no seu PC, na sua internet de casa ou dados móveis.** Nunca em VPS, servidor na nuvem ou atrás de VPN/proxy: isso dá banimento. O hub não tem nenhuma opção de proxy |
+| Só comandos que a tela oficial manda | O Guardião barra qualquer outro e limita a 10 por minuto por conta |
+| Mercado | Só leitura (as mesmas consultas da tela oficial): no máximo uma a cada 5 s no total, o intervalo do botão Atualizar do próprio jogo, e cada conta no máximo uma a cada 10 s. O hub nunca compra, vende nem anuncia no Mercado |
+| Negociar entre as suas contas só pelo Mercado | O hub não move nada entre contas |
+| Diamantes e Gemas | Nunca gastos pelo hub |
+| Login e captcha | Sempre você, na janela do jogo. O hub não automatiza login nem captcha |
+| Termos de Uso novos | O hub só confere se a conta já aceitou e avisa. Quem aceita é você, na tela do jogo |
+| Torre Eterna e Guerra de Guilds | Só as consultas das janelas do jogo. O hub nunca entra na Torre (custa Boss Token) nem inscreve ou escala a guild |
+
+A sessão vale como senha. **Ninguém deve pedir que você cole comandos no Console do navegador ou envie a sua sessão**: a equipe do jogo nunca pede a senha, e quem pede está tentando um golpe.
+
+Protocolo conferido no cliente público do jogo.
+
+## Instalar
+
+Código e versões: https://github.com/andersonlucasmb/pokeidle-hub (página **Releases** para baixar o instalador).
+
+Baixe na página de **versões** (Releases) do repositório:
+
+| Arquivo | Para quem |
+| --- | --- |
+| `PokeIdle-Hub-<versão>-instalador.exe` | Windows, o jeito mais simples. Instala no seu usuário (sem pedir administrador) e **se atualiza sozinho** |
+| `PokeIdle-Hub-<versão>-portatil.exe` | Windows, sem instalar (pendrive, pasta sua). Avisa quando sai versão nova, mas a troca é manual |
+| `PokeIdle-Hub-<versão>.AppImage` ou `pokeidle-hub_<versão>_amd64.deb` | Linux. Precisa do chaveiro do sistema (GNOME Keyring ou KWallet) para guardar as contas cifradas |
+
+**O Windows pode mostrar "O Windows protegeu o computador"**: o instalador ainda não tem assinatura digital paga. Clique em **Mais informações › Executar assim mesmo**. O código está todo aqui no repositório para quem quiser conferir.
+
+**Atualização automática** (só a versão instalada): o hub confere as versões a cada 6 horas, baixa a nova em segundo plano, confere o arquivo pelo resumo SHA-512 publicado junto e mostra o botão **Atualizar para…** no topo. Ela também instala sozinha quando você fecha o hub.
+
+**Onde ficam os dados** (contas cifradas, preferências, históricos): na versão instalada, em `%APPDATA%\PokeIdle Hub\dados` (Linux: `~/.config/PokeIdle Hub/dados`); na portátil, numa pasta `PokeIdle Hub - dados` ao lado do .exe; pelo `iniciar.bat`, na pasta `dados` do projeto. Os logins da Twitch e da Kick são os mesmos em todos os jeitos de abrir.
+
+### Pelo código (iniciar.bat)
+
+1. Instale o [Node.js](https://nodejs.org) (versão LTS, 20 ou mais nova), se ainda não tiver.
+2. Baixe este repositório (botão **Code > Download ZIP**) e descompacte numa pasta sua.
+3. Dê dois cliques em **`iniciar.bat`**. Na primeira vez ele instala o que falta (1 a 3 minutos). Depois, abre direto.
+
+O passo a passo com prints está no [tutorial em PDF](docs/tutorial.pdf).
+
+## Colocar a conta (uma vez)
+
+1. Aperte **Adicionar conta**.
+2. Na janela que abrir, entre no PokeIdle normalmente (com o captcha).
+3. Pronto: o hub guarda a sessão cifrada pelo Windows, fecha a janela e a conta aparece online.
+
+A sessão vale como senha: fica só neste PC, cifrada no seu usuário do Windows, e nunca aparece na tela nem no registro.
+
+## Lives
+
+As lives vêm **desligadas**. Para ligar, aperte **Ligar as lives** (ou o botão **Lives** no alto da coluna) e confirme o aviso.
+
+**Antes de ligar, leia:** os termos da [Twitch](https://www.twitch.tv/p/legal/terms-of-service/) e da [Kick](https://kick.com/terms-of-service) proíbem acessar o site por meios automatizados, e a Kick também proíbe inflar métricas. Assistir pelo hub pode ser visto assim, e os pontos ou a conta da plataforma podem ser punidos. O risco é para a conta da Twitch e da Kick, não para a do PokeIdle.
+
+1. Aperte **Entrar na Twitch** e faça login na janela que abrir; feche a janela quando terminar. Faça o mesmo em **Entrar na Kick**.
+2. Em **Automático**, o hub abre as lives oficiais que o jogo indicar como ao vivo (no máximo 2 por plataforma, porque elas só pagam pontos em 2 por vez). Na **Kick**, antes de abrir ou trocar cada live, ele espera um tempo sorteado entre 30 s e 2 min. Essa espera não esconde nada da Kick: o risco descrito acima continua o mesmo. Você também pode escolher uma live fixa em cada telinha.
+3. **Sou sub:** marque a ★ embaixo da telinha nos canais em que você é inscrito. No Automático, eles vêm primeiro.
+4. Embaixo de cada telinha: saldo de pontos, pontos por hora, baús e os bônus do PokeIdle que dá para resgatar (com o maior pacote de horas que o saldo já paga).
+5. **⚙ Opções**, no alto da coluna: entrar na Twitch e na Kick, modo leve, o baú e o **Como funciona** das lives.
+
+As telinhas e os chats escondidos só navegam dentro da Twitch e da Kick. Um link de fora, nas janelas Assistir e Resgatar, abre no seu navegador.
+
+Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O resgate dos bônus com os pontos é sempre seu, pelo botão **Resgatar**.
+
+**Aviso:** **Pegar o baú sozinho** vem desligado. Ao marcar, o hub mostra um aviso antes de ligar: as [regras dos pontos de canal da Twitch](https://legal.twitch.com/legal/channel-points-acceptable-use-policy) permitem cancelar pontos ganhos de forma proibida, e as diretrizes da Twitch proíbem trapacear nos prêmios. O risco é para a conta da Twitch, não para a do jogo.
+
+## Usar no dia a dia
+
+- Deixe o hub aberto enquanto trabalha. Minimizar não para nada; fechar a janela desliga o hub.
+- **Quer jogar no navegador?** Aperte **Pausar** antes. Ao terminar, feche a aba do jogo e aperte **Retomar**. Se esquecer, o hub percebe e pausa sozinho, sem brigar com o navegador.
+- **Parar tudo** trava qualquer comando para o jogo na hora.
+- **Barra lateral:** tudo o que antes ficava no Menu, sempre à vista. Em janela larga mostra os nomes; o botão do topo recolhe para só os ícones (cada ícone abre a lista do grupo ao lado).
+- O registro do Guardião e do hub fica na barra de baixo, junto com o **Monitor** (CPU e memória por parte: tela do jogo, Twitch, Kick e o hub) e o **Relatório flutuante** (janela pequena sempre por cima, ou uma faixa no canto, com as contas, shiny, drops raros, pontos do dia e memória).
+- **Atividade:** os últimos 60 avisos, inclusive os que não viraram notificação porque o hub estava na tela.
+- **Pontos das lives:** quanto entrou por dia em 7, 30 ou 90 dias, o melhor dia e cada canal.
+- **Objetivos:** sua lista do dia e da semana, marcada por conta; zera sozinha (18:00, meia-noite ou segunda) e avisa 1 h antes se faltar marcar.
+- **Votar:** mostra quando o voto do IdleHub libera em cada conta e avisa. O botão abre a página no seu navegador; votar é com você.
+- **Discord:** em Preferências, cole o webhook de um canal seu e escolha quais avisos vão para lá (chega no celular). O endereço fica cifrado no PC. Mensagem privada vai sem o conteúdo.
+- **Leveza:** limite de quadros por segundo na tela do jogo e recarga das lives de tempos em tempos (uma por vez).
+- Avisos novos: venda no mercado (gemas, ouro ou os dois), mensagem privada, voto liberado e objetivo vencendo.
+- As explicações de cada aba (como a conta é feita, de onde vem cada número) ficam fechadas em **ⓘ Como funciona**, embaixo de cada área. Status e avisos continuam à vista.
+- **Prey:** as cartelas de hoje entram no **Onde caçar** e nas **Capturas**. Dano e defesa contam só na luta contra a espécie da cartela; a captura multiplica só ela, junto com os boosts, até o teto. O **Spawn** só marca a hunt (Prey +N/onda): o jogo não diz o tamanho das ondas, então o hub não soma os extras na estimativa.
+
+## Proteções ligadas
+
+| Proteção | O que faz |
+| --- | --- |
+| Limite de contas | Recusa uma 5ª conta (Termos do PokeIdle, seção 5) |
+| Lista de comandos | Só os da tela oficial (`hunt.select`, `auto.set`, `shop.buy`, `shop.sellPokemon`, `chocadeira.colocar`, `centro.curar` e as leituras do Mercado), no formato da tela e só com os campos que a tela manda, até 10 por minuto |
+| Bola automática | Só liga com VIP ativo, como no jogo |
+| Bloqueio do jogo (4003) | Para tudo e avisa, sem insistir |
+| Rede cheia, sessão vencida, conta aberta em outro lugar | Pausa e mostra o motivo |
+| Uma cópia só | Abrir o hub de novo só traz a janela para frente |
+| PC acordado | O Windows não suspende enquanto o hub está aberto |
+
+## Modo leve (opcional)
+
+`iniciar-sem-janela.bat` roda só a conexão, sem janela e sem lives, com um painel simples em http://127.0.0.1:8377. Ele usa as contas já guardadas: adicione cada conta antes pelo hub com janela (`iniciar.bat`, botão **Adicionar conta**). Mesmo nesse modo, rode só no seu PC, nunca em VPS ou servidor.
+
+## Problemas comuns
+
+| Sintoma | O que fazer |
+| --- | --- |
+| "sessão vencida: refaça a captura" | Aperte Adicionar conta e entre de novo |
+| "pausada: aberta em outro lugar" | Feche o jogo no navegador e aperte Retomar |
+| "limite de contas online na rede" | Alguém da casa está com contas online; o limite é 4 por rede |
+| "BLOQUEIO do servidor" | Desligue VPN ou proxy; o jogo bloqueia essas conexões |
+| Telinha de live preta | Entre na plataforma pelo botão do hub; algumas lives demoram alguns segundos |
+
+## Para quem mexe no código
+
+- Os prints do tutorial saem do modo demonstração (`HUB_DEMO=1 HUB_TESTE_RESP=<pasta>`); o PDF é montado por `docs/gerar-tutorial.py`.
+- `npm test`: testes de lógica (conexão contra servidor falso, Guardião, painel, cofre, mercado, estoque e outros).
+- `src/`: núcleo (protocolo, sessão, Guardião, cofre DPAPI, métricas). `app/`: o app desktop (Electron), `app/janela/`: a interface.
+- **Traduções:** `app/janela/i18n-dicionario.js` (frase em português → inglês e espanhol; números viram `{n}`, pedaços livres `{*}`). Para achar o que falta traduzir: `HUB_I18N_COLETA=1 HUB_IDIOMA=en HUB_DEMO=1 HUB_TESTE_RESP=<pasta>` grava `i18n-faltas.json`.
+- **Publicar uma versão:** suba `version` no `package.json`, faça o commit e crie a tag (`git tag v0.4.0 && git push origin v0.4.0`). O GitHub Actions (`.github/workflows/versao.yml`) roda os testes, monta o instalador, a versão portátil, o AppImage e o .deb e publica na página de versões. Na primeira vez, copie `docs/github-actions/versao.yml` para `.github/workflows/versao.yml`.
+- Para montar na sua máquina: `npm run pacote:windows` (no Windows) ou `npm run pacote:linux`.
+- `dados/` (contas, registro, histórico de pontos, cópias das imagens do jogo) nunca deve ir para repositório; o `.gitignore` já deixa de fora.
+
+## Apoie o projeto
+
+O PokeIdle Hub é gratuito. Se ele te ajuda, qualquer doação é bem-vinda e ajuda a manter as atualizações. Doar não libera nada a mais: todas as funções são para todo mundo.
+
+- **Pix (chave aleatória):** `4d973305-ce10-43e7-b1a6-ca7a3d178afc`
+- **Recebe:** Anderson Lucas Moreira
+- No hub, o botão **♥ Apoie** no topo mostra o QR Code e copia o Pix copia e cola.
+
+<img src="app/janela/apoie-pix.png" width="180" alt="QR Code do Pix para apoiar o PokeIdle Hub">
+
+## Autor
+
+**Anderson Lucas Moreira** (PernasTortas no PokeIdle) · [andersonlucasmb@gmail.com](mailto:andersonlucasmb@gmail.com)
+
+Dúvidas, sugestões e bugs: abra uma *issue* aqui no GitHub ou mande um e-mail.
+
+## Licença
+
+O código deste repositório está sob a licença MIT (arquivo `LICENSE`), © 2026 Anderson Lucas Moreira. Ela vale só para o código do hub: não dá direito nenhum sobre o jogo, o nome Pokeidle.io ou os materiais de Pokémon. As fontes Atkinson Hyperlegible e Pixelify Sans seguem a licença SIL Open Font License (arquivos em `app/janela/fontes/`).

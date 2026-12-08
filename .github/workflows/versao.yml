@@ -1,0 +1,56 @@
+# Publica uma versão do PokeIdle Hub: roda os testes e monta o instalador do Windows (.exe), a versão portátil,
+# o AppImage e o .deb do Linux, e publica tudo na página de versões (Releases) do repositório.
+# A atualização automática do hub instalado lê essa página.
+#
+# Como publicar: suba a versão em package.json ("version"), faça o commit e crie a tag com o mesmo número:
+#   git tag v0.4.0 && git push origin v0.4.0
+name: Versão (instaladores)
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  pacotes:
+    needs: testes
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Repositório dentro do pacote (para a atualização automática achar as versões)
+        shell: bash
+        run: |
+          npm pkg set "build.publish[0].provider=github" "build.publish[0].owner=${GITHUB_REPOSITORY%/*}" \
+            "build.publish[0].repo=${GITHUB_REPOSITORY#*/}" "build.publish[0].releaseType=release" \
+            "homepage=https://github.com/${GITHUB_REPOSITORY}" "repository.type=git" "repository.url=https://github.com/${GITHUB_REPOSITORY}.git"
+      - name: Windows (instalador e portátil)
+        if: runner.os == 'Windows'
+        run: npx --yes electron-builder@26 --win nsis portable --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Linux (AppImage e .deb)
+        if: runner.os == 'Linux'
+        run: npx --yes electron-builder@26 --linux AppImage deb --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
