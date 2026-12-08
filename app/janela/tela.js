@@ -1630,7 +1630,7 @@ function executarAcao(acao) {
   else if (tipo === 'prefs') abrirPrefs();
   else if (tipo === 'auto') abrirAutomacoes();
   else if (tipo === 'flutuante') alternarFlutuante();
-  else if (['atividade', 'pontos', 'objetivos', 'voto', 'monitor'].includes(tipo)) abrirAlvo(tipo);
+  else if (['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe'].includes(tipo)) abrirAlvo(tipo);
 }
 lateral.addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -2292,6 +2292,7 @@ function desenharPrefs() {
   $('prefs-na-tela').checked = p.avisos.mesmoNaTela;
   $('prefs-volta-hunt').checked = p.voltaHunt?.ligado !== false;
   $('prefs-chocadeira').checked = p.chocadeira?.ligado !== false;
+  $('prefs-passe').checked = p.passe?.ligado === true;
   $('prefs-bandeja').checked = p.bandeja.fecharParaBandeja;
   $('prefs-windows').checked = p.abrirComWindowsReal ?? p.bandeja.abrirComWindows;
   const discord = p.avisos.discord ?? { ligado: false, tipos: {} };
@@ -2319,6 +2320,7 @@ async function salvarPrefsTela() {
     leveza: { fps, recarregarLivesH: Number($('prefs-recarga').value) || 0 },
     voltaHunt: { ligado: $('prefs-volta-hunt').checked },
     chocadeira: { ligado: $('prefs-chocadeira').checked },
+    passe: { ligado: $('prefs-passe').checked },
     vendaNpc: { ligado: $('prefs-venda-npc').checked, notaLimite: Number(String($('prefs-venda-nota').value).replace(',', '.')) || 3.5 },
     tema: document.documentElement.dataset.tema || 'pokeidle',
     idioma: $('prefs-idioma').value,
@@ -2421,7 +2423,7 @@ function aplicarMedidas(raiz) {
 function abrirDialogo(d) {
   if (!d.open) { window.hub.sobreposicao(true); d.showModal(); }
 }
-for (const id of ['atividade', 'pontos', 'objetivos', 'voto', 'monitor']) {
+for (const id of ['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe']) {
   const d = $(id);
   d.addEventListener('close', () => { window.hub.sobreposicao(!!document.querySelector('dialog[open]')); });
   $(`${id}-fechar`).addEventListener('click', () => d.close());
@@ -2648,6 +2650,35 @@ function abrirAlvo(alvo) {
   else if (alvo === 'objetivos') abrirObjetivos();
   else if (alvo === 'voto') abrirVoto();
   else if (alvo === 'monitor') abrirMonitor();
+  else if (alvo === 'passe') abrirPasse();
   else if (alvo.startsWith('conta:')) abrirConta(alvo.slice(6));
   else if (dados?.contas?.some((c) => c.nick === alvo)) { contaAtual = alvo; desenharTopo(); desenharConta(); desenharFeed(); }
 }
+
+// Passe de Batalha: a trilha de cada conta e o resgate sozinho (desligado até você ligar).
+async function desenharPasse() {
+  const r = await window.hub.passe();
+  $('passe-auto').checked = !!r?.ligado;
+  const contas = r?.contas ?? [];
+  const cartao = (c) => {
+    const situacao = !c.nivelOk ? `<span class="passe-estado">Libera no nível ${inteiro(c.nivelMin)}</span>`
+      : c.pendente ? `<span class="passe-estado pendente">${c.jaPegouHoje ? 'Falta o prêmio Premium de hoje' : 'Prêmio de hoje para resgatar'}</span>`
+        : '<span class="passe-estado pego">Hoje já resgatado</span>';
+    const barra = `<span class="passe-trilha" aria-hidden="true"><i data-largura="${((Math.min(c.dias, c.degrau - (c.jaPegouHoje ? 0 : 1)) / c.dias) * 100).toFixed(1)}"></i></span>`;
+    const premios = c.hoje ? `<div class="passe-premios"><div><small>Grátis</small>${c.hoje.free.map((p) => `<span>${esc(p)}</span>`).join('')}</div><div${c.vipAtivo ? '' : ' class="passe-sem-premium"'}><small>Premium${c.vipAtivo ? '' : ' (sem o Passe Premium)'}</small>${c.hoje.vip.map((p) => `<span>${esc(p)}</span>`).join('')}</div></div>` : '';
+    const baus = c.baus?.length ? `<p class="passe-baus">Próximos baús: ${c.baus.slice(0, 3).map((b) => `Dia ${inteiro(b.dia)} ${b.emDias === 0 ? '(hoje)' : b.emDias === 1 ? '(amanhã)' : `(em ${inteiro(b.emDias)} dias)`}`).join(' · ')}</p>` : '';
+    return `<section class="passe-conta">
+      <div class="passe-topo"><h3>${esc(c.nick)}</h3>${situacao}</div>
+      <div class="passe-dia"><b>Dia ${inteiro(c.degrau)}</b><small>de ${inteiro(c.dias)}</small>${barra}</div>
+      ${c.quebrou && !c.jaPegouHoje ? '<p class="passe-alerta">Faltou um dia: a trilha voltou ao Dia 1.</p>' : ''}
+      ${c.hoje ? `<h4>${c.jaPegouHoje ? 'Prêmio de hoje (já na conta)' : 'Prêmio de hoje'}${c.hoje.bau ? ' · baú' : ''}</h4>${premios}` : ''}
+      ${baus}
+      <p class="passe-rodape">${c.vipAtivo ? 'Passe Premium ativo · ' : ''}${inteiro(c.total)} dias resgatados no total${c.viradaEm ? ` · o dia vira à meia-noite (falta ${esc(horasMs(c.viradaEm - Date.now()))})` : ''}</p>
+    </section>`;
+  };
+  trocarHTML($('passe-corpo'), `${contas.map(cartao).join('') || '<p class="lista-vazia">Nenhuma conta no hub.</p>'}
+    <p class="caca-nota">A trilha tem 30 dias e anda um dia por resgate; se passar um dia sem resgatar, volta ao Dia 1. Com "Resgatar sozinho" ligado, o hub usa o mesmo botão "Resgatar" do jogo em cada conta a partir do nível 10, de 1 a 10 min depois que o dia vira (meia-noite de Brasília). Resgatar é grátis; comprar o Passe Premium custa diamantes e o hub nunca compra. Os prêmios e a trilha vêm do próprio jogo.</p>`);
+  aplicarMedidas($('passe-corpo'));
+}
+async function abrirPasse() { await desenharPasse(); abrirDialogo($('passe')); }
+$('passe-auto').addEventListener('change', async (e) => { await window.hub.passeAuto(e.target.checked); desenharPasse(); });

@@ -933,3 +933,27 @@ details.info:not(:has(.info-corpo > :not(:empty))) { display: none; }
 .caca-resumo.pontos-resumo { grid-template-columns: repeat(3, 1fr); margin: 4px 0 14px; }
 .pontos-resumo dt, .pontos-resumo small { font-size: 12px; opacity: .75; display: block; }
 .pontos-resumo dd { margin: 0; font-family: 'Pixelify Sans', monospace; font-size: 20px; font-weight: 600; }
+
+/* ---------- Passe de Batalha ---------- */
+.passe-dialogo { width: min(820px, calc(100vw - 48px)); }
+.passe-chave { margin-left: auto; font-size: 13.5px; }
+.passe-chave + .caca-fechar { margin-left: 0; }
+.passe-conta { display: grid; gap: 8px; padding: 14px 16px; border-radius: 12px; background: var(--petroleo-claro); margin-bottom: 10px; }
+.passe-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.passe-topo h3 { margin: 0; font-size: 16px; }
+.passe-estado { font-weight: 700; color: var(--texto-suave); }
+.passe-estado.pendente { color: var(--ambar); }
+.passe-estado.pego { color: var(--verde); }
+.passe-dia { display: grid; grid-template-columns: auto auto minmax(80px, 1fr); align-items: center; gap: 8px; }
+.passe-dia b { font-size: 18px; }
+.passe-dia small { color: var(--texto-suave); }
+.passe-trilha { height: 8px; border-radius: 4px; background: var(--linha); overflow: hidden; }
+.passe-trilha i { display: block; height: 100%; background: var(--ambar); border-radius: 4px; }
+.passe-conta h4 { margin: 4px 0 0; font-size: 13px; color: var(--texto-suave); font-weight: 700; }
+.passe-premios { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.passe-premios > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 8px; background: var(--petroleo-fundo); }
+.passe-premios small { width: 100%; font-size: 11.5px; color: var(--texto-suave); }
+.passe-premios span { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--linha); font-size: 12.5px; }
+.passe-sem-premium { opacity: .6; }
+.passe-baus, .passe-rodape { margin: 0; font-size: 12.5px; color: var(--texto-suave); }
+.passe-alerta { margin: 0; color: var(--vermelho-texto, #ff8f80); font-size: 13px; }

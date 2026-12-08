@@ -42,6 +42,8 @@ export const MODULOS = {
   torre: 'shared/torre.mjs',
   // Prey: quais cartelas valem hoje (efeitosDoPrey)
   prey: 'shared/prey.mjs',
+  // Passe de Batalha: a trilha de 30 dias e as contas do dia (estadoDoPasse)
+  passe: 'shared/passe-batalha.mjs',
   termos: 'shared/termos.mjs',
 };
 
@@ -54,7 +56,7 @@ const CATALOGOS = {
   itens: { caminho: 'assets/items.json', opcional: true }, // nomes, categoria (heal, revive) e cura dos itens
 };
 
-const OPCIONAIS = new Set(['ajustes', 'ramificadas', 'tetoCaptura', 'capturaDegrau', 'analyser', 'sazonal', 'chocadeira', 'taxa', 'ginasios', 'potencial', 'vendaEspeciais', 'torre', 'termos', 'prey']);
+const OPCIONAIS = new Set(['ajustes', 'ramificadas', 'tetoCaptura', 'capturaDegrau', 'analyser', 'sazonal', 'chocadeira', 'taxa', 'ginasios', 'potencial', 'vendaEspeciais', 'torre', 'termos', 'prey', 'passe']);
 
 // Onde um arquivo do site fica no disco. Arquivos da raiz do site vão para raiz/.
 const localDe = (pasta, caminhoNoSite) => join(pasta, ...(caminhoNoSite.includes('/') ? caminhoNoSite : `raiz/${caminhoNoSite}`).split('/'));

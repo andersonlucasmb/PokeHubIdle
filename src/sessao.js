@@ -224,6 +224,10 @@ export class Sessao extends EventEmitter {
           this.emit('evento', { nick: this.nick, evento: e });
         }
         return;
+      case 'passe':
+        // Resposta do resgate do Passe de Batalha: o dia e os prêmios que entraram.
+        if (m.resgate) this.emit('passe', { nick: this.nick, resgate: m.resgate });
+        return;
       case 'amigos': {
         // Mensagem privada de um amigo (tipo 1 é nota do sistema e não avisa; tipo 3 é desafio de batalha).
         const dm = m.dm;

@@ -49,6 +49,7 @@
           <button type="button" data-acao="conta:bolsa">Bolsa e loot</button>
           <button type="button" data-acao="conta:online">Horas online</button>
           <button type="button" data-acao="conta:relogios">Relógios</button>
+          <button type="button" data-acao="passe">Passe de Batalha</button>
           <button type="button" data-acao="auto">Automações do jogo</button>
         </div>
       </div>
@@ -428,6 +429,8 @@
         <h3 class="conta-sub">Caça</h3>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-chocadeira"> Ovo na bolsa: colocar para chocar quando houver chocadeira livre</label>
         <p class="caca-nota">Em todas as contas, o melhor ovo primeiro (Shiny, P4, P3, P2), com o mesmo botão "Chocar aqui" da tela do jogo. O jogo choca sozinho quando o tempo acaba. Nunca compra chocadeira nem acende a lâmpada (custam diamantes). Não funciona com a tela do jogo aberta no hub.</p>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-passe"> Resgatar o prêmio do dia do Passe de Batalha sozinho (grátis)</label>
+        <p class="caca-nota">Desligado por padrão. Em todas as contas a partir do nível 10, com o mesmo botão "Resgatar" da janela do Passe, de 1 a 10 min depois que o dia vira (meia-noite de Brasília) ou que você compra o Premium. Nunca compra o Passe Premium (custa diamantes). Os Termos do jogo permitem automação com as mesmas regras de quem joga na mão. Não funciona com a tela do jogo daquela conta aberta no hub.</p>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-venda-npc"> Vender ao NPC os pokémon parados no Depot (Market → Vender)</label>
         <label class="chave prefs-linha">Só os com nota abaixo de <input type="text" inputmode="decimal" maxlength="4" id="prefs-venda-nota" class="vt-nota" value="3,5"></label>
         <p class="caca-nota">Desligada por padrão. Em todas as contas, um pokémon por vez, com o mesmo botão "Vender" do card do Market (nunca o "Vender todo o Depot"). Nunca vende: a equipe, o ativo, o inicial, a Coleção, quem segura item, nem os especiais que o jogo pede confirmação (shiny, lendário, Mega, nível acima de 100, P5, TM elemental ou em área, refino). Com nota abaixo de 3,5 o pokémon nem pode ir ao Mercado da Comunidade. Venda ao NPC não se desfaz.</p>
@@ -485,6 +488,15 @@
       <button type="button" class="caca-fechar" id="voto-fechar">Fechar</button>
     </div>
     <div class="caca-corpo" id="voto-corpo"></div>
+  </dialog>
+
+  <dialog class="caca passe-dialogo" id="passe" aria-labelledby="passe-titulo">
+    <div class="caca-cabeca">
+      <h2 id="passe-titulo">Passe de Batalha</h2>
+      <label class="chave passe-chave"><input type="checkbox" id="passe-auto"> Resgatar sozinho</label>
+      <button type="button" class="caca-fechar" id="passe-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="passe-corpo"></div>
   </dialog>
 
   <dialog class="caca monitor-dialogo" id="monitor" aria-labelledby="monitor-titulo">

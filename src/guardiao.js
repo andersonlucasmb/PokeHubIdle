@@ -26,6 +26,9 @@ const VALIDADORES = {
   // chocadeira e acender a lâmpada custam diamantes e não passam.
   'chocadeira.colocar': (m) => Number.isInteger(m.slot) && m.slot >= 0 && m.slot <= 5 && ['p2', 'p3', 'p4', 'shiny'].includes(m.ovo) &&
     Object.keys(m).every((k) => ['t', 'slot', 'ovo'].includes(k)),
+  // Resgatar o prêmio do dia do Passe de Batalha (grátis): o botão "Resgatar" da janela do Passe. Comprar o
+  // Passe Premium (passe.comprarVip) custa diamantes e não passa.
+  'passe.resgatar': (m) => Object.keys(m).every((k) => k === 't'),
   // Curar o time no Centro Pokémon (grátis): o mesmo botão "Curar equipe" da tela oficial.
   'centro.curar': (m) => Object.keys(m).every((k) => k === 't'),
   // Tabela de Preços de pokémon (só leitura, a mesma que a tela oficial pede ao abrir "Preços"): até 5 páginas.

@@ -35,6 +35,7 @@ const ESTADOS = {
   objetivos: "document.querySelector('[data-acao=\"objetivos\"]').click();",
   voto: "document.querySelector('[data-acao=\"voto\"]').click();",
   monitor: "document.getElementById('memoria').click();",
+  passe: "document.querySelector('[data-acao=\"passe\"]').click();",
   'prefs-discord': "await abrirPrefs(); document.getElementById('prefs-discord').checked = true; await salvarPrefsTela(); document.getElementById('prefs-discord').scrollIntoView();",
   // os mesmos, com o "Como funciona" aberto
   'caca-xp-info': "document.querySelector('[data-acao=\"caca:xp\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelectorAll('details.info').forEach((d) => { d.open = true; });",

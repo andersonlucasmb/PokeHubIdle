@@ -415,3 +415,17 @@ export function votoDemo() {
     { nick: 'Treinador', estado: 'pronto', ativo: true, faltaMs: 0, url: 'https://exemplo.invalid/voto', identificador: 'Treinador', votos: 41, diamantes: 20, votosPorDiamante: 2, noPar: 1, faltamVotos: 1 },
   ];
 }
+
+// Passe de Batalha da demonstração (prêmios genéricos, só para a tela).
+export function passeDemo(ligado = false) {
+  const virada = new Date();
+  virada.setHours(24, 0, 0, 0);
+  return {
+    ligado,
+    contas: [
+      { nick: 'Treinador', online: true, nivelOk: true, nivelMin: 10, degrau: 6, dias: 30, jaPegouHoje: false, quebrou: false, vipAtivo: false, vipPendenteHoje: false, pendente: true,
+        viradaEm: virada.getTime(), total: 35, ciclos: 1, hoje: { free: ['Beast Ball ×10'], vip: ['Beast Ball ×25'], bau: false, tier: 'incomum' },
+        baus: [{ dia: 7, emDias: 1 }, { dia: 14, emDias: 8 }, { dia: 21, emDias: 15 }] },
+    ],
+  };
+}

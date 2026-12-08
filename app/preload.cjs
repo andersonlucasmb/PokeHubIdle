@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld('hub', {
   votos: (forcar) => ipcRenderer.invoke('voto:ler', !!forcar),
   abrirVoto: (nick) => ipcRenderer.invoke('voto:abrir', nick),
   monitor: () => ipcRenderer.invoke('monitor:ler'),
+  passe: () => ipcRenderer.invoke('passe:ler'),
+  passeAuto: (ligar) => ipcRenderer.invoke('passe:auto', !!ligar),
   alternarFlutuante: (abrir) => ipcRenderer.invoke('flutuante:alternar', abrir),
   lerReabastecer: (nick) => ipcRenderer.invoke('reabastecer:ler', nick),
   irParaHunt: (nick, slug) => ipcRenderer.invoke('caca:ir', nick, slug),

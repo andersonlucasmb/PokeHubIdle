@@ -13,6 +13,7 @@ import { EnvioDiscord, mascararWebhook, webhookValido } from '../src/discord.js'
 import { anotarAtividade, naoVistos, normalizarAtividade } from '../src/atividade.js';
 import { PARTES, anotarAmostra, cpuDoSistema, porParte } from '../src/monitor.js';
 import { condicoesDoVoto, lerVoto, precisaConsultarVoto, situacaoDoVoto } from '../src/voto.js';
+import { PasseAuto, avisoDoResgate, situacaoDoPasse, textoDoPremio } from '../src/passe-auto.js';
 import { VoltaAposDesmaio } from '../src/volta-hunt.js';
 import {
   amostrasDaTabela, avaliarAnuncios, avaliarPokemon, catalogoDeItens, custoDaCura, ganhoPorNiveis, lootDaSessao, nivelNoPvp,
@@ -210,6 +211,13 @@ function iniciarNucleo() {
   hub.on('token', ({ nick, token }) => {
     atualizarToken(ARQUIVO_CONTAS, nick, token);
     log(`${nick}: sessão renovada pelo servidor e guardada no cofre`);
+  });
+  hub.on('passe', ({ nick, resgate }) => {
+    passeAuto.confirmar(nick);
+    const aviso = avisoDoResgate(nick, resgate, nomesDoPasse(nick));
+    if (!aviso) return;
+    log(`${nick}: ${aviso.titulo.replace(`${nick}: `, '')}: ${aviso.texto}`);
+    mostrarAviso(aviso);
   });
   hub.on('mensagem', (m) => {
     const aviso = avisoDeMensagem(m.nick, m);
@@ -763,6 +771,37 @@ function rodadaChocadeira() {
       log(d.ok ? `${nick}: ${r.log}` : `${nick}: não deu para ${r.log} (${d.motivo})`);
     } else if (r.parou) log(`${nick}: chocadeira automática parada (${r.parou})`);
   }
+}
+
+// Passe de Batalha: resgate do dia sozinho (desligado até você ligar), um pedido por vez e com espera sorteada.
+const passeAuto = new PasseAuto();
+const nomesDoPasse = (nick) => ({
+  nomeDoItem,
+  nomeDaBola: (id) => caca?.catalogos(nick)?.catalogoBolas?.find((b) => b.id === Number(id))?.nome ?? null,
+});
+function rodadaPasse() {
+  if (!hub || modoDemo) return;
+  for (const [nick, s] of hub.sessoes) {
+    const r = passeAuto.passo(nick, s.conta, { ligado: prefs.passe?.ligado === true, podeAgir: s.status === 'online' && visor?.nick !== nick, mod: caca?.jogo?.mod?.passe });
+    if (!r) continue;
+    if (r.enviar) {
+      const d = hub.comando(nick, r.enviar);
+      if (!d.ok) passeAuto.estado(nick).enviadoEm = 0;
+      log(d.ok ? `${nick}: ${r.log}` : `${nick}: não deu para ${r.log} (${d.motivo})`);
+    } else if (r.parou) log(`${nick}: resgate do Passe parado (${r.parou})`);
+  }
+}
+function quadroDoPasse() {
+  const nicks = modoDemo ? [] : [...(hub?.sessoes.keys() ?? [])];
+  return nicks.map((nick) => {
+    const s = hub.sessoes.get(nick);
+    const sit = situacaoDoPasse(s?.conta, caca?.jogo?.mod?.passe);
+    const nomes = nomesDoPasse(nick);
+    return {
+      nick, online: s?.status === 'online', ...sit,
+      hoje: sit.hoje ? { ...sit.hoje, free: sit.hoje.free.map((p) => textoDoPremio(p, nomes)), vip: sit.hoje.vip.map((p) => textoDoPremio(p, nomes)) } : null,
+    };
+  });
 }
 
 // Venda ao NPC dos pokémon parados no Depot (desligada por padrão).
@@ -1454,6 +1493,14 @@ function registrarAcoes() {
     log(`${nick}: página do voto do IdleHub aberta no navegador`);
     return true;
   });
+  // Passe de Batalha: a trilha de cada conta e o resgate sozinho.
+  ipcMain.handle('passe:ler', async () => (modoDemo ? (await import('./demo.js')).passeDemo(prefs.passe?.ligado === true) : { contas: quadroDoPasse(), ligado: prefs.passe?.ligado === true }));
+  ipcMain.handle('passe:auto', (_e, ligar) => {
+    prefs.passe = { ligado: !!ligar };
+    salvarPrefs();
+    log(`Passe de Batalha: resgate sozinho ${ligar ? 'ligado' : 'desligado'}`);
+    return prefs.passe.ligado;
+  });
   // Monitor.
   ipcMain.handle('monitor:ler', () => ({ amostras: monitorAmostras, partes: PARTES }));
   // Relatório flutuante.
@@ -1736,6 +1783,7 @@ app.whenReady().then(() => {
   setInterval(() => { try { rodadaPrecosPk(); } catch (e) { log(`Tabela de Preços: ${e.message}`); } }, 2_000);
   setInterval(() => { try { rodadaVoltaHunt(); } catch (e) { log(`Volta à hunt: ${e.message}`); } }, 2_000);
   setInterval(() => { try { rodadaChocadeira(); } catch (e) { log(`Chocadeira: ${e.message}`); } }, 5_000);
+  setInterval(() => { try { rodadaPasse(); } catch (e) { log(`Passe: ${e.message}`); } }, 10_000);
   setInterval(() => { try { rodadaVendaNpc(); } catch (e) { log(`Venda ao NPC: ${e.message}`); } }, 3_000);
   setInterval(() => { try { writeFileSync(ARQUIVO_ONLINE, JSON.stringify(tempoOnline)); } catch { /* sem disco */ } }, 60_000);
   log('Hub aberto');

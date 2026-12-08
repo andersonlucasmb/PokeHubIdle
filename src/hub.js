@@ -69,6 +69,7 @@ export class Hub extends EventEmitter {
     });
     s.on('evento', (e) => this.emit('evento', e));
     s.on('mensagem', (e) => this.emit('mensagem', e));
+    s.on('passe', (e) => this.emit('passe', e));
     s.on('welcome', (e) => this.emit('welcome', e));
     s.on('mercado', (e) => this.emit('mercado', e));
     s.on('mercadoHistorico', (e) => this.emit('mercadoHistorico', e));
