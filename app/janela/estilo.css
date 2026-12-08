@@ -962,3 +962,21 @@ details.info:not(:has(.info-corpo > :not(:empty))) { display: none; }
 .passe-resumo b { color: var(--texto); }
 .passe-premium { justify-self: start; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--linha); font-size: 12.5px; color: var(--texto-suave); }
 .passe-premium.on { border-color: var(--ambar); color: var(--ambar); font-weight: 700; }
+
+/* ---------- Novidades desta versão e Relatar um problema ---------- */
+.novidades-dialogo, .problema-dialogo { width: min(720px, calc(100vw - 48px)); }
+.novidades-dialogo .caca-corpo, .problema-dialogo .caca-corpo { padding-bottom: 16px; }
+.novidades-intro { margin: 4px 0 12px; }
+.novidades-versao { padding: 10px 0 12px; border-top: 1px solid var(--linha); }
+.novidades-versao:first-of-type { border-top: 0; }
+.novidades-versao h3 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.novidades-versao ul { margin: 0; padding-left: 20px; line-height: 1.5; }
+.novidades-versao li + li { margin-top: 4px; }
+.novidades-atual { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--ambar); color: var(--ambar); font-size: 11.5px; font-weight: 700; }
+.problema-passos { margin: 6px 0 4px; padding-left: 22px; line-height: 1.5; }
+.problema-passos li + li { margin-top: 14px; }
+.problema-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.problema-status { margin: 6px 0 0; font-size: 12.5px; color: var(--verde); min-height: 1em; overflow-wrap: anywhere; }
+.problema-dialogo .caca-nota { padding: 12px 0 8px; }
+.problema-previa summary { cursor: pointer; color: var(--texto-suave); font-size: 13px; }
+.problema-previa pre { margin: 8px 0 0; max-height: 240px; overflow: auto; padding: 10px 12px; border: 1px solid var(--linha); border-radius: var(--raio-botao); background: var(--petroleo-fundo); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }

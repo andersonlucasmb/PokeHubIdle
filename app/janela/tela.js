@@ -710,6 +710,7 @@ document.querySelectorAll('.tela').forEach((tela, i) => {
   });
   tela.querySelector('.resgatar').addEventListener('click', () => window.hub.resgatar(i));
   tela.querySelector('.sub').addEventListener('click', async (ev) => {
+    const botao = ev.currentTarget; // depois do await o evento já não tem currentTarget
     const l = dados.lives?.[i];
     if (!l?.canal) return;
     await window.hub.marcarSub(tela.dataset.plataforma, l.canal, !l.sub);
@@ -718,7 +719,7 @@ document.querySelectorAll('.tela').forEach((tela, i) => {
     if (l.sub) lista.add(l.canal); else lista.delete(l.canal);
     dados.livesSubs = { ...dados.livesSubs, [tela.dataset.plataforma]: [...lista] };
     desenharLives();
-    ev.currentTarget.focus();
+    botao.focus();
   });
   tela.querySelector('.assistir').addEventListener('click', () => window.hub.assistirLive(i));
   tela.querySelector('.sel-qualidade').addEventListener('change', (ev) => {
@@ -1630,7 +1631,7 @@ function executarAcao(acao) {
   else if (tipo === 'prefs') abrirPrefs();
   else if (tipo === 'auto') abrirAutomacoes();
   else if (tipo === 'flutuante') alternarFlutuante();
-  else if (['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe'].includes(tipo)) abrirAlvo(tipo);
+  else if (['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe', 'novidades', 'problema'].includes(tipo)) abrirAlvo(tipo);
 }
 lateral.addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -2423,7 +2424,7 @@ function aplicarMedidas(raiz) {
 function abrirDialogo(d) {
   if (!d.open) { window.hub.sobreposicao(true); d.showModal(); }
 }
-for (const id of ['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe']) {
+for (const id of ['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe', 'novidades', 'problema']) {
   const d = $(id);
   d.addEventListener('close', () => { window.hub.sobreposicao(!!document.querySelector('dialog[open]')); });
   $(`${id}-fechar`).addEventListener('click', () => d.close());
@@ -2639,6 +2640,35 @@ async function abrirMonitor() {
   monitorTimer = setInterval(() => { if ($('monitor').open) desenharMonitor(); else clearInterval(monitorTimer); }, 5000);
 }
 
+// Novidades desta versão: sozinha uma vez depois de atualizar (só as versões novas); pela lateral, todas.
+function desenharNovidades(lista, versao, depoisDeAtualizar) {
+  trocarHTML($('novidades-corpo'), `
+    ${depoisDeAtualizar ? `<p class="novidades-intro">O hub foi atualizado para a versão ${esc(versao)}. O que mudou:</p>` : ''}
+    ${lista.map((n) => `<section class="novidades-versao"><h3>Versão ${esc(n.versao)}${n.versao === versao ? ' <span class="novidades-atual">instalada</span>' : ''}</h3>
+      <ul>${n.itens.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('') || '<p class="lista-vazia">Sem novidades registradas.</p>'}`);
+}
+async function abrirNovidades(soAsNovas = null) {
+  const r = soAsNovas ?? await window.hub.novidades();
+  desenharNovidades(soAsNovas ? r.mostrar : r.todas, r.versao, !!soAsNovas);
+  abrirDialogo($('novidades'));
+}
+window.hub.novidades().then((r) => { if (r?.mostrar?.length) setTimeout(() => abrirNovidades(r), 1500); }).catch(() => {});
+
+// Relatar um problema: relatório de erro sem segredos, que você salva e anexa no GitHub.
+async function abrirProblema() {
+  $('problema-status').textContent = '';
+  $('problema-pasta').hidden = true;
+  $('problema-texto').textContent = await window.hub.relatorioDeErro();
+  abrirDialogo($('problema'));
+}
+$('problema-salvar').addEventListener('click', async () => {
+  const r = await window.hub.salvarRelatorioDeErro();
+  if (r?.ok) { $('problema-status').textContent = `Salvo: ${r.nome}`; $('problema-pasta').hidden = false; }
+  else if (r?.motivo) $('problema-status').textContent = `Não consegui salvar: ${r.motivo}`;
+});
+$('problema-pasta').addEventListener('click', () => window.hub.pastaDoRelatorio());
+$('problema-github').addEventListener('click', () => window.hub.abrirProblemasNoGitHub());
+
 // Alvos que abrem uma janela (avisos, Atividade, relatório flutuante, barra lateral).
 function abrirAlvo(alvo) {
   if (!alvo || alvo === 'hub') return;
@@ -2651,6 +2681,8 @@ function abrirAlvo(alvo) {
   else if (alvo === 'voto') abrirVoto();
   else if (alvo === 'monitor') abrirMonitor();
   else if (alvo === 'passe') abrirPasse();
+  else if (alvo === 'novidades') abrirNovidades();
+  else if (alvo === 'problema') abrirProblema();
   else if (alvo.startsWith('conta:')) abrirConta(alvo.slice(6));
   else if (dados?.contas?.some((c) => c.nick === alvo)) { contaAtual = alvo; desenharTopo(); desenharConta(); desenharFeed(); }
 }

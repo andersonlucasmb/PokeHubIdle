@@ -1,0 +1,33 @@
+# Roda os testes do PokeIdle Hub a cada push e a cada pull request. Se algum teste falhar, o commit fica com
+# um X vermelho na página do repositório e o GitHub manda um e-mail: dá para corrigir antes de criar a tag da
+# versão. Não publica nada e não precisa de nenhum segredo (só lê o código).
+#
+# Como ligar: copie este arquivo para .github/workflows/testes.yml, faça o commit e o push.
+name: Testes
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm test

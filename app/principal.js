@@ -1,12 +1,14 @@
 // App desktop do hub: o núcleo (contas sem navegador, Guardião) roda aqui,
 // e a janela mostra a telinha de cada conta, as lives e o registro do Guardião.
 
-import { app, BrowserWindow, clipboard, ipcMain, net, powerMonitor, powerSaveBlocker, safeStorage, session, shell, webContents } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, net, powerMonitor, powerSaveBlocker, safeStorage, session, shell, webContents } from 'electron';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { atualizarToken, cifrar, decifrar, lerContas, removerConta, salvarConta, usarChaveiroDoSistema } from '../src/cofre.js';
-import { cpus, freemem, totalmem } from 'node:os';
+import { arch, cpus, freemem, release, totalmem, type as tipoDoSistema } from 'node:os';
+import { NOVIDADES, novidadesAoAbrir } from '../src/novidades.js';
+import { montarRelatorio, nomeDoRelatorio } from '../src/relatorio-erro.js';
 import { diaLocal, pontosDeHoje, resumoDoPeriodo } from '../src/pontos-dia.js';
 import { SUGESTOES, VIRADAS, condicoesDeObjetivos, marcar as marcarObjetivo, normalizarObjetivos, quadroDeObjetivos } from '../src/objetivos.js';
 import { EnvioDiscord, mascararWebhook, webhookValido } from '../src/discord.js';
@@ -42,7 +44,7 @@ import { Bandeja, notificar } from './bandeja.js';
 import { ImagensDoJogo, registrarEsquema } from './imagens.js';
 import { VisorDoJogo, entrarNoPokeIdle, particaoDoJogo } from './jogo.js';
 import { Lives } from './lives.js';
-import { Atualizacao } from './atualizacao.js';
+import { Atualizacao, lerPacote, repositorioDoGitHub } from './atualizacao.js';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const ARQUIVO_CONTAS = join(PASTA_DADOS, 'contas.json');
@@ -75,6 +77,22 @@ let hub = null;
 let visor = null;
 let lives = null;
 let atualizacao = null;
+let novidadesDaAbertura = null;
+let relatorioSalvo = null;
+
+function textoDoRelatorio() {
+  return montarRelatorio({
+    versao: app.getVersion(),
+    modo: atualizacao?.modo ?? (app.isPackaged ? 'instalado' : 'bat'),
+    sistema: `${tipoDoSistema()} ${release()} ${arch()}`,
+    electron: process.versions.electron,
+    node: process.versions.node,
+    idioma: idiomaDaTela(),
+    contas: [...(hub?.sessoes?.values() ?? [])].map((x) => ({ nick: x.nick, status: x.status, nivel: x.conta?.level ?? null })),
+    prefs,
+    registros,
+  });
+}
 let caca = null;
 let travaSono = null;
 let eventosPendentes = [];
@@ -86,6 +104,8 @@ const naBandeja = process.argv.includes('--na-bandeja'); // aberto pelo Windows 
 // ---------- preferências: avisos e bandeja ----------
 const ARQUIVO_PREFS = join(PASTA_DADOS, 'preferencias.json');
 const ARQUIVO_AVISADOS = join(PASTA_DADOS, 'avisos-estado.json');
+// Já usava o hub antes desta abertura? (para as Novidades: quem atualizou da 1.0.2, sem o arquivo da versão vista)
+const hubJaUsado = existsSync(ARQUIVO_PREFS) || existsSync(ARQUIVO_CONTAS);
 let prefs = normalizarPrefs(PREFS_PADRAO);
 try { prefs = normalizarPrefs(JSON.parse(readFileSync(ARQUIVO_PREFS, 'utf8'))); } catch { /* primeira vez */ }
 function salvarPrefs() {
@@ -1501,6 +1521,47 @@ function registrarAcoes() {
     salvarPrefs();
     log(`Passe de Batalha: resgate sozinho ${ligar ? 'ligado' : 'desligado'}`);
     return prefs.passe.ligado;
+  });
+  // Novidades desta versão: aparece uma vez depois de atualizar (na primeira instalação, não).
+  ipcMain.handle('novidades:ler', () => {
+    const atual = app.getVersion();
+    if (!novidadesDaAbertura) {
+      const arquivo = join(PASTA_DADOS, 'versao-vista.json');
+      let vista = null;
+      try { vista = JSON.parse(readFileSync(arquivo, 'utf8'))?.versao ?? null; } catch { /* primeira vez */ }
+      // Sem o arquivo mas com o hub já usado: veio da 1.0.2 (a última versão sem as Novidades).
+      if (!vista && hubJaUsado && !modoDemo) vista = '1.0.2';
+      if (modoDemo && process.env.HUB_DEMO_VERSAO_VISTA) vista = process.env.HUB_DEMO_VERSAO_VISTA;
+      novidadesDaAbertura = novidadesAoAbrir(vista, atual);
+      if (novidadesDaAbertura.gravar) { try { writeFileSync(arquivo, JSON.stringify({ versao: novidadesDaAbertura.gravar })); } catch { /* sem disco */ } }
+      const entregue = novidadesDaAbertura.mostrar;
+      novidadesDaAbertura = { ...novidadesDaAbertura, mostrar: [] };
+      return { versao: atual, mostrar: entregue, todas: NOVIDADES };
+    }
+    return { versao: atual, mostrar: [], todas: NOVIDADES };
+  });
+  // Relatar um problema: o relatório de erro (sem segredos) que você salva e anexa no GitHub.
+  ipcMain.handle('relatorio:montar', () => textoDoRelatorio());
+  ipcMain.handle('relatorio:salvar', async () => {
+    const texto = textoDoRelatorio();
+    const nome = nomeDoRelatorio();
+    let caminho;
+    if (process.env.HUB_TESTE_UI) caminho = join(PASTA_DADOS, nome);
+    else {
+      const r = await dialog.showSaveDialog(janela, { title: 'Salvar o relatório de erro', defaultPath: join(app.getPath('downloads'), nome), filters: [{ name: 'Texto', extensions: ['txt'] }] });
+      if (r.canceled || !r.filePath) return { ok: false };
+      caminho = r.filePath;
+    }
+    try { writeFileSync(caminho, texto); } catch (e) { return { ok: false, motivo: e.message }; }
+    relatorioSalvo = caminho;
+    log('Relatório de erro salvo (sem sessões, senhas, webhook nem nicks)');
+    return { ok: true, nome: caminho.split(/[\\/]/).pop() };
+  });
+  ipcMain.handle('relatorio:pasta', () => { if (relatorioSalvo && existsSync(relatorioSalvo)) shell.showItemInFolder(relatorioSalvo); });
+  ipcMain.handle('relatorio:github', () => {
+    const repo = repositorioDoGitHub(lerPacote(join(AQUI, '..'))) ?? 'andersonlucasmb/pokeidle-hub';
+    if (!process.env.HUB_TESTE_UI) shell.openExternal(`https://github.com/${repo}/issues/new/choose`);
+    return repo;
   });
   // Monitor.
   ipcMain.handle('monitor:ler', () => ({ amostras: monitorAmostras, partes: PARTES }));

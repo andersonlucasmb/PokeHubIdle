@@ -15,7 +15,7 @@ export const TIPOS_AVISO = [
   ['reabastecer', 'Reabastecer desligou uma regra, ou o gasto vai passar do limite do dia'],
   ['ritmo', 'Live rendendo abaixo do esperado (Twitch 320/h com baú, Kick 120/h)'],
   ['prey', 'Prey: cartela grátis do dia (às 18:00)'],
-  ['passe', 'Passe de Batalha: lembrete do resgate do dia (às 20:00) e resgates feitos pelo hub'],
+  ['passe', 'Passe de Batalha: lembrete do resgate do dia (às 20:00 e última chamada às 23:00) e resgates feitos pelo hub'],
   ['shiny', 'Shiny apareceu ou foi capturado'],
   ['drop', 'Drop raro (fragmentos de chave, shiny, bicicleta e mega)'],
   ['desmaio', 'Seu pokémon desmaiou (no máximo um aviso a cada 10 min)'],

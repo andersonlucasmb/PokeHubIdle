@@ -75,19 +75,28 @@ test('Reabastecer: o gasto do dia contra o limite', () => {
   assert.equal(projecaoDoDia({ config, metricas: { pocoes: { 200: 10 } }, horas: 0.2, catalogos: CAT }), null, 'menos de 30 min de medida');
 });
 
-test('Lembretes do dia em horário de Brasília (Prey às 18:00, Passe às 20:00)', () => {
+test('Lembretes do dia em horário de Brasília (Prey às 18:00, Passe às 20:00 e última chamada às 23:00)', () => {
   const t = (iso) => Date.parse(iso);
   assert.deepEqual(emBrasilia(t('2026-11-26T21:30:00Z')), { dia: '2026-11-26', hora: 18.5 });
   assert.deepEqual(emBrasilia(t('2026-11-27T02:00:00Z')), { dia: '2026-11-26', hora: 23 });
   assert.equal(proximaMeiaNoite(t('2026-11-26T12:00:00Z')), t('2026-11-27T03:00:00Z'));
   const contas = [{ nick: 'A', nivel: 849, tipoDoDia: 'BUG' }];
-  const de = (iso) => Object.fromEntries(lembretesDoDia({ contas, agora: t(iso) }).map((c) => [c.tipo, c]));
+  const de = (iso) => Object.fromEntries(lembretesDoDia({ contas, agora: t(iso) }).map((c) => [c.chave.split(':')[0], c]));
   assert.equal(de('2026-11-26T20:59:00Z').prey.ativo, false, '17:59');
   assert.equal(de('2026-11-26T21:00:00Z').prey.ativo, true, '18:00');
   assert.match(de('2026-11-26T21:00:00Z').prey.texto, /Tipo do dia: BUG/);
   assert.equal(de('2026-11-26T22:59:00Z').passe.ativo, false, '19:59');
   assert.equal(de('2026-11-26T23:00:00Z').passe.ativo, true, '20:00');
   assert.equal(de('2026-11-27T03:30:00Z').passe.ativo, false, 'virou o dia');
+  assert.equal(de('2026-11-27T01:59:00Z')['passe-ultima'].ativo, false, '22:59: ainda não é a última chamada');
+  assert.equal(de('2026-11-27T02:00:00Z')['passe-ultima'].ativo, true, '23:00: última chamada');
+  assert.equal(de('2026-11-27T02:00:00Z').passe.ativo, false, 'às 23:00 sai só a última chamada, não as duas');
+  assert.equal(de('2026-11-27T02:00:00Z')['passe-ultima'].tipo, 'passe', 'mesmo interruptor do aviso do Passe');
+  assert.equal(de('2026-11-27T03:30:00Z')['passe-ultima'].ativo, false, 'virou o dia: some');
+  const jaPegou = lembretesDoDia({ contas: [{ nick: 'A', nivel: 849, passeUltimo: 20783 }], agora: t('2026-11-27T02:00:00Z') });
+  assert.equal(jaPegou.some((c) => c.tipo === 'passe'), false, 'quem já resgatou não recebe a última chamada');
+  const naSequencia = lembretesDoDia({ contas: [{ nick: 'A', nivel: 849, passeDegrau: 12 }], agora: t('2026-11-27T02:00:00Z') }).find((c) => c.chave.startsWith('passe-ultima'));
+  assert.match(naSequencia.texto, /volta ao Dia 1/);
   assert.notEqual(de('2026-11-26T23:00:00Z').passe.chave, de('2026-11-27T23:00:00Z').passe.chave, 'um por dia');
   assert.equal(lembretesDoDia({ contas: [], agora: t('2026-11-26T23:00:00Z') }).length, 0, 'sem conta online, sem lembrete');
   assert.equal(lembretesDoDia({ contas: [{ nick: 'B', nivel: 5 }], agora: t('2026-11-26T23:00:00Z') }).some((c) => c.tipo === 'passe'), false, 'Passe só a partir do nível 10');

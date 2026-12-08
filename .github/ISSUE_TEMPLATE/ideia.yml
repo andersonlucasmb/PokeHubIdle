@@ -1,0 +1,16 @@
+name: Ideia ou melhoria
+description: Sugira algo novo para o PokeIdle Hub.
+title: "[Ideia] "
+labels: [ideia]
+body:
+  - type: textarea
+    id: ideia
+    attributes:
+      label: O que você gostaria
+      description: Descreva a ideia e para que ela serve no seu dia a dia no jogo.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        O hub segue os Termos do PokeIdle: não automatiza captcha nem login, não gasta diamantes ou gemas sozinho, não compra Passe Premium e não entra na Torre. Ideias nessa linha não entram.

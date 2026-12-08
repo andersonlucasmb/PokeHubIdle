@@ -4,7 +4,8 @@
 //         lembrete é pela hora: um por dia, das 18:00 à meia-noite.
 //   Passe de Batalha: um resgate por dia; o dia vira à meia-noite de Brasília e, se faltar um dia, a trilha
 //         volta ao Dia 1. O estado traz o dia do último resgate (passe.ultimo, em dias desde 1970): às 20:00 o hub
-//         lembra só as contas que ainda não resgataram hoje. Sem esse campo, lembra assim mesmo.
+//         lembra só as contas que ainda não resgataram hoje, e às 23:00 dá a última chamada para quem ainda
+//         não resgatou (uma hora antes de a trilha voltar ao Dia 1). Sem esse campo, lembra assim mesmo.
 // Brasília não tem horário de verão: UTC−3 o ano todo.
 
 export const FUSO_BRASILIA_MS = -3 * 3_600_000;
@@ -30,6 +31,7 @@ export function proximaMeiaNoite(t = Date.now()) {
 
 export const PREY_HORA = 18;
 export const PASSE_HORA = 20;
+export const PASSE_ULTIMA_HORA = 23;
 
 /**
  * Condições para o Vigia. `contas`: [{ nick, nivel, tipoDoDia }] das contas online.
@@ -55,10 +57,18 @@ export function lembretesDoDia({ contas = [], agora = Date.now() }) {
   const dia1 = comPasse.length === 1 && Number(comPasse[0].passeDegrau) > 0 ? ` Você está no Dia ${comPasse[0].passeDegrau} da trilha.` : '';
   if (comPasse.length) {
     c.push({
-      chave: `passe:${dia}`, tipo: 'passe', ativo: hora >= PASSE_HORA, esperarMs: 0,
+      chave: `passe:${dia}`, tipo: 'passe', ativo: hora >= PASSE_HORA && hora < PASSE_ULTIMA_HORA, esperarMs: 0,
       titulo: 'Passe de Batalha: resgate de hoje',
       texto: `Ainda não resgatou hoje${comPasse.length > 1 ? ` (${nomes(comPasse)})` : ''}: resgate antes da meia-noite, porque faltar um dia volta a trilha ao Dia 1.${dia1}`,
       alvo: 'hub',
+    });
+    // Última chamada: a trilha volta ao Dia 1 à meia-noite se faltar o resgate de hoje.
+    const sequencia = comPasse.filter((x) => Number(x.passeDegrau) > 1);
+    c.push({
+      chave: `passe-ultima:${dia}`, tipo: 'passe', ativo: hora >= PASSE_ULTIMA_HORA, esperarMs: 0,
+      titulo: 'Passe de Batalha: última chamada',
+      texto: `Falta 1 hora para o dia virar e ${comPasse.length > 1 ? `${nomes(comPasse)} ainda não resgataram` : `${comPasse[0].nick} ainda não resgatou`} o Passe de hoje.${sequencia.length ? ' Se passar da meia-noite, a trilha volta ao Dia 1.' : ''}`,
+      alvo: 'passe',
     });
   }
   return c;

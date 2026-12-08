@@ -1,0 +1,65 @@
+// Novidades de cada versão, para a janela "Novidades desta versão". Aparece sozinha uma vez, na primeira
+// abertura depois de atualizar (o hub guarda a última versão vista em dados/versao-vista.json); na primeira
+// instalação não aparece. Também abre pela barra lateral (Hub > Novidades).
+// A versão mais nova fica no topo. Texto curto, do ponto de vista de quem usa o hub.
+
+export const NOVIDADES = [
+  {
+    versao: '1.0.3',
+    itens: [
+      'Passe de Batalha: última chamada às 23:00 para as contas que ainda não resgataram o dia (a trilha volta ao Dia 1 à meia-noite).',
+      'Novidades desta versão: esta janela, que aparece uma vez depois de cada atualização.',
+      'Relatar um problema: gera um relatório de erro sem senhas, sessões, webhook ou nicks, para anexar no GitHub.',
+      'Correção: marcar ou desmarcar uma live como inscrita não dá mais erro na tela.',
+    ],
+  },
+  {
+    versao: '1.0.2',
+    itens: [
+      'Passe Premium por conta: a janela do Passe mostra quais contas têm, até quando e até que dia da trilha ele cobre.',
+      'Aviso 24 h antes de o Passe Premium acabar. O hub nunca compra: renovar é no jogo.',
+      'Correção: o Passe Premium não conta mais como VIP (bônus de XP, relógio do VIP e selo "sem VIP").',
+    ],
+  },
+  {
+    versao: '1.0.1',
+    itens: [
+      'Passe de Batalha: a trilha de cada conta, o prêmio de hoje e os próximos baús.',
+      'Resgatar sozinho (desligado até você ligar): pega o prêmio do dia e avisa o que veio.',
+    ],
+  },
+  {
+    versao: '1.0.0',
+    itens: [
+      'Primeira versão publicada no GitHub, com instalador e atualização automática.',
+      'Barra lateral, Atividade, Pontos das lives, Objetivos, Votar, Monitor e relatório flutuante.',
+      'Avisos também no Discord (opcional) e as opções de Leveza para deixar o hub mais leve.',
+    ],
+  },
+];
+
+function partes(v) {
+  return String(v ?? '').replace(/^v/, '').split('.').map((x) => parseInt(x, 10) || 0);
+}
+
+/** -1, 0 ou 1, comparando "1.2.3" com "1.10.0". */
+export function compararVersoes(a, b) {
+  const x = partes(a);
+  const y = partes(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+/**
+ * O que mostrar ao abrir. `vista`: a última versão vista (null na primeira instalação). `atual`: a versão aberta.
+ * → { mostrar: [{ versao, itens }], gravar: versão a guardar como vista }
+ * Primeira instalação: nada a mostrar (só grava). Voltou para uma versão mais velha: nada, e grava a atual.
+ */
+export function novidadesAoAbrir(vista, atual, lista = NOVIDADES) {
+  if (!atual) return { mostrar: [], gravar: null };
+  if (!vista || compararVersoes(atual, vista) <= 0) return { mostrar: [], gravar: compararVersoes(atual, vista ?? '0') === 0 ? null : atual };
+  return { mostrar: lista.filter((n) => compararVersoes(n.versao, vista) > 0 && compararVersoes(n.versao, atual) <= 0), gravar: atual };
+}

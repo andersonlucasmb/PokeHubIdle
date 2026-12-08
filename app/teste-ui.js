@@ -13,7 +13,9 @@ export async function rodarTesteUI(janela, { arquivo, lives, visor }) {
   wc.on('console-message', (e) => {
     const nivel = e.level ?? e.params?.level;
     const msg = e.message ?? e.params?.message ?? '';
-    if (nivel === 'error' || nivel === 'warning' || nivel === 3 || nivel === 2) erros.push(`console: ${msg}`);
+    const onde = e.sourceId ?? e.params?.sourceId ?? '';
+    const linha = e.lineNumber ?? e.params?.lineNumber ?? '';
+    if (nivel === 'error' || nivel === 'warning' || nivel === 3 || nivel === 2) erros.push(`console: ${msg}${onde ? ` (${String(onde).split('/').pop()}:${linha})` : ''}`);
   });
   wc.on('render-process-gone', (_e, d) => erros.push(`tela caiu: ${d.reason}`));
   const naTela = (codigo) => wc.executeJavaScript(`(async () => { ${codigo} })()`, true);
@@ -38,6 +40,14 @@ export async function rodarTesteUI(janela, { arquivo, lives, visor }) {
     return fora.length ? fora.slice(0, 5) : true;`;
 
   await esperar(2500);
+  // ---------- Novidades depois de atualizar (só com HUB_DEMO_VERSAO_VISTA, num teste à parte) ----------
+  if (process.env.HUB_DEMO_VERSAO_VISTA) {
+    await conferir('Novidades abrem sozinhas depois de atualizar, só com as versões novas', "const c = document.getElementById('novidades-corpo'); const v = [...c.querySelectorAll('.novidades-versao h3')].map((h) => h.textContent); return (document.getElementById('novidades').open && c.querySelector('.novidades-intro') && v.length === 2 && v[0].startsWith('Versão 1.0.3') && v[1].startsWith('Versão 1.0.2')) || v;");
+    await passo('fechar Novidades', "document.getElementById('novidades').close(); return true;", 200);
+    await conferir('Novidades não abrem de novo na mesma abertura', "const r = await window.hub.novidades(); return r.mostrar.length === 0 || r.mostrar;");
+    writeFileSync(arquivo, JSON.stringify({ passos: passos.length, falhas: passos.filter((p) => !p.ok), erros, detalhes: passos }, null, 1));
+    return;
+  }
   // ---------- tamanhos de janela ----------
   for (const [w, h] of [[1440, 900], [1280, 760], [1120, 720], [1920, 1080]]) {
     janela.setSize(w, h);
@@ -48,7 +58,7 @@ export async function rodarTesteUI(janela, { arquivo, lives, visor }) {
   await esperar(500);
 
   // ---------- barra lateral ----------
-  await conferir('barra lateral aberta em 1440x900, com os grupos', "const l = document.getElementById('lateral'); const g = [...l.querySelectorAll('.lat-grupo')].map((x) => x.dataset.grupo); return (l.dataset.modo === 'aberta' && g.join('|') === 'cacar|conta|mercado|atividade|pontos|objetivos|voto|hub|guia' && l.querySelectorAll('[data-acao], [data-link]').length === 30) || [l.dataset.modo, g.join('|')];");
+  await conferir('barra lateral aberta em 1440x900, com os grupos', "const l = document.getElementById('lateral'); const g = [...l.querySelectorAll('.lat-grupo')].map((x) => x.dataset.grupo); return (l.dataset.modo === 'aberta' && g.join('|') === 'cacar|conta|mercado|atividade|pontos|objetivos|voto|hub|guia' && l.querySelectorAll('[data-acao], [data-link]').length === 32) || [l.dataset.modo, g.join('|')];");
   await conferir('tela principal ao lado da barra (sem ficar por baixo)', "const l = document.getElementById('lateral').getBoundingClientRect(); const p = document.querySelector('.principal').getBoundingClientRect(); return (p.left >= l.right - 1) || [l.right, p.left];");
   await passo('recolher a barra (só ícones)', "document.getElementById('lat-alternar').click(); return document.getElementById('lateral').dataset.modo;", 300);
   await conferir('trilho com 64 px e nomes escondidos', "const l = document.getElementById('lateral'); return (l.dataset.modo === 'trilho' && Math.round(l.getBoundingClientRect().width) === 64) || [l.dataset.modo, l.getBoundingClientRect().width];");
@@ -192,6 +202,13 @@ export async function rodarTesteUI(janela, { arquivo, lives, visor }) {
   await conferir('Monitor: CPU do PC, memória do hub e as quatro partes', "const c = document.getElementById('monitor-corpo'); return (c.querySelectorAll('.medidor').length === 2 && c.querySelectorAll('.monitor-partes li').length === 4 && /MB/.test(c.textContent)) || c.textContent.slice(0, 120);");
   await conferir('rodapé mostra CPU, memória e contas online', "return /CPU \\d+% · .* MB · \\d+\\/\\d+ online/.test(document.getElementById('memoria').textContent) || document.getElementById('memoria').textContent;");
   await passo('fechar Monitor', "document.getElementById('monitor').close(); return true;", 200);
+  await passo('lateral abre as Novidades', "document.querySelector('[data-acao=\"novidades\"]').click(); return true;", 500);
+  await conferir('Novidades: todas as versões, a instalada marcada, a mais nova no topo', "const c = document.getElementById('novidades-corpo'); const v = [...c.querySelectorAll('.novidades-versao h3')].map((h) => h.textContent); return (document.getElementById('novidades').open && v.length >= 4 && v[0].startsWith('Versão 1.0.3') && c.querySelectorAll('.novidades-atual').length === 1 && c.textContent.includes('última chamada')) || v;");
+  await passo('fechar Novidades', "document.getElementById('novidades').close(); return true;", 200);
+  await passo('lateral abre Relatar um problema', "document.querySelector('[data-acao=\"problema\"]').click(); return true;", 600);
+  await conferir('Relatório de erro: sem nicks nem segredos na prévia', "const t = document.getElementById('problema-texto').textContent; const nicks = (dados?.contas ?? []).map((c) => c.nick).filter((n) => n && n.length >= 2); return (document.getElementById('problema').open && t.startsWith('Relatório de erro do PokeIdle Hub') && t.includes('== Registro do hub') && !/token\\s*[:=]\\s*[^\\s\\[]/i.test(t) && !nicks.some((n) => t.includes(n))) || t.slice(0, 300);");
+  await conferir('Relatório de erro: salvar grava o arquivo e mostra o botão da pasta', "document.getElementById('problema-salvar').click(); await new Promise(r => setTimeout(r, 600)); return (document.getElementById('problema-status').textContent.includes('relatorio-pokeidle-hub-') && !document.getElementById('problema-pasta').hidden) || document.getElementById('problema-status').textContent;");
+  await passo('fechar Relatar um problema', "document.getElementById('problema').close(); return true;", 200);
   await passo('relatório flutuante: abrir pelo rodapé', "document.getElementById('rodape-flutuante').click(); await new Promise(r => setTimeout(r, 1500)); return true;", 300);
   passos.push({ nome: 'relatório flutuante abriu sempre por cima', ok: BrowserWindow.getAllWindows().some((w) => w.getTitle().includes('Relatório') && w.isAlwaysOnTop()) });
   await conferir('botões do relatório marcados como abertos', "return (document.getElementById('rodape-flutuante').getAttribute('aria-pressed') === 'true' && document.getElementById('lat-flutuante').getAttribute('aria-pressed') === 'true') || 'não marcou';");

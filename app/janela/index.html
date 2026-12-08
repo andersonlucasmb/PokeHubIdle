@@ -81,6 +81,8 @@
           <button type="button" data-acao="monitor">Monitor</button>
           <button type="button" data-acao="flutuante" aria-pressed="false" id="lat-flutuante">Relatório flutuante</button>
           <button type="button" data-acao="registro">Registro do Guardião</button>
+          <button type="button" data-acao="novidades">Novidades</button>
+          <button type="button" data-acao="problema">Relatar um problema</button>
         </div>
       </div>
       <div class="lat-grupo" data-grupo="guia">
@@ -506,6 +508,35 @@
       <button type="button" class="caca-fechar" id="monitor-fechar">Fechar</button>
     </div>
     <div class="caca-corpo" id="monitor-corpo"></div>
+  </dialog>
+
+  <dialog class="caca novidades-dialogo" id="novidades" aria-labelledby="novidades-titulo">
+    <div class="caca-cabeca">
+      <h2 id="novidades-titulo">Novidades desta versão</h2>
+      <button type="button" class="caca-fechar" id="novidades-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="novidades-corpo"></div>
+  </dialog>
+
+  <dialog class="caca problema-dialogo" id="problema" aria-labelledby="problema-titulo">
+    <div class="caca-cabeca">
+      <h2 id="problema-titulo">Relatar um problema</h2>
+      <button type="button" class="caca-fechar" id="problema-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="problema-corpo">
+      <ol class="problema-passos">
+        <li><span>Salve o relatório de erro: um arquivo de texto com a versão do hub, o sistema e as últimas linhas do registro.</span>
+          <div class="problema-acoes"><button type="button" class="botao-pequeno" id="problema-salvar">Salvar o relatório</button><button type="button" class="botao-pequeno" id="problema-pasta" hidden>Mostrar na pasta</button></div>
+          <p class="problema-status" id="problema-status" role="status" aria-live="polite"></p></li>
+        <li><span>Abra a página de problemas do hub no GitHub, conte o que aconteceu e anexe o arquivo.</span>
+          <div class="problema-acoes"><button type="button" class="botao-pequeno" id="problema-github">Abrir a página de problemas</button></div></li>
+      </ol>
+      <p class="caca-nota">Nunca entra no arquivo: as sessões das contas, senhas, cookies, o webhook do Discord, e-mails, o seu usuário do computador e os nicks (viram Conta 1, Conta 2…). O hub não envia nada sozinho.</p>
+      <details class="problema-previa">
+        <summary>Ver o que vai no arquivo</summary>
+        <pre id="problema-texto" translate="no"></pre>
+      </details>
+    </div>
   </dialog>
 
   <script src="i18n-dicionario.js"></script>
