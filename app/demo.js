@@ -425,7 +425,10 @@ export function passeDemo(ligado = false) {
     contas: [
       { nick: 'Treinador', online: true, nivelOk: true, nivelMin: 10, degrau: 6, dias: 30, jaPegouHoje: false, quebrou: false, vipAtivo: false, vipPendenteHoje: false, pendente: true,
         viradaEm: virada.getTime(), total: 35, ciclos: 1, hoje: { free: ['Beast Ball ×10'], vip: ['Beast Ball ×25'], bau: false, tier: 'incomum' },
-        baus: [{ dia: 7, emDias: 1 }, { dia: 14, emDias: 8 }, { dia: 21, emDias: 15 }] },
+        baus: [{ dia: 7, emDias: 1 }, { dia: 14, emDias: 8 }, { dia: 21, emDias: 15 }], premium: false, premiumAte: null, premiumVenceuEm: virada.getTime() - 9 * 86_400_000, premiumAteDia: null },
+      { nick: 'Segunda', online: true, nivelOk: true, nivelMin: 10, degrau: 13, dias: 30, jaPegouHoje: true, quebrou: false, vipAtivo: true, vipPendenteHoje: false, pendente: false,
+        viradaEm: virada.getTime(), total: 13, ciclos: 0, hoje: { free: ['Capture Boost 1 h'], vip: ['Capture Boost 3 h', 'Shiny Boost 3 h'], bau: false, tier: 'rara' },
+        baus: [{ dia: 14, emDias: 1 }, { dia: 21, emDias: 8 }, { dia: 28, emDias: 15 }], premium: true, premiumAte: virada.getTime() + 11 * 86_400_000, premiumVenceuEm: null, premiumAteDia: 25 },
     ],
   };
 }

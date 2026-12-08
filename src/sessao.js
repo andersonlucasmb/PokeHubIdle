@@ -440,9 +440,9 @@ export class Sessao extends EventEmitter {
         twitch: resumoLive(c.twitch, 'login'),
         kick: resumoLive(c.kick, 'slug'),
       },
-      // VIP da loja (loja.vip/vipAte) e o do Passe (passe.vipAte): o hub mostra os dois.
+      // VIP da loja (loja.vip/vipAte) e, à parte, o Passe Premium (passe.vipAte): produtos diferentes.
       vip: infoVip(c, this.agora()),
-      vipAte: Number(c.passe?.vipAte) || null,
+      premiumAte: Number(c.passe?.vipAte) || null,
       camposDoEstado: Object.keys(c).sort(),
       metricas: this.metricas,
       ritmo: ritmo(this.metricas, this.agora(), this.msOnline()),

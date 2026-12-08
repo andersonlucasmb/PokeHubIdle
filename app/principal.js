@@ -13,7 +13,7 @@ import { EnvioDiscord, mascararWebhook, webhookValido } from '../src/discord.js'
 import { anotarAtividade, naoVistos, normalizarAtividade } from '../src/atividade.js';
 import { PARTES, anotarAmostra, cpuDoSistema, porParte } from '../src/monitor.js';
 import { condicoesDoVoto, lerVoto, precisaConsultarVoto, situacaoDoVoto } from '../src/voto.js';
-import { PasseAuto, avisoDoResgate, situacaoDoPasse, textoDoPremio } from '../src/passe-auto.js';
+import { PasseAuto, avisoDoResgate, condicoesDoPremium, situacaoDoPasse, textoDoPremio } from '../src/passe-auto.js';
 import { VoltaAposDesmaio } from '../src/volta-hunt.js';
 import {
   amostrasDaTabela, avaliarAnuncios, avaliarPokemon, catalogoDeItens, custoDaCura, ganhoPorNiveis, lootDaSessao, nivelNoPvp,
@@ -1080,7 +1080,8 @@ async function rodadaAvisos() {
     contas: [...hub.sessoes.values()].filter((x) => x.status === 'online' || visor?.nick === x.nick).map((x) => ({ nick: x.nick, nivel: x.conta?.level, tipoDoDia: x.conta?.diaSazonal?.tipo, passeUltimo: x.conta?.passe?.ultimo, passeDegrau: x.conta?.passe?.degrau })),
   }));
   const nicks = [...hub.sessoes.keys()];
-  const extrasDeAviso = [...condicoesDeObjetivos(objetivos, nicks), ...condicoesDoVoto(votos)];
+  const premiumDasContas = nicks.map((nick) => ({ nick, premiumAte: situacaoDoPasse(hub.sessoes.get(nick)?.conta, caca?.jogo?.mod?.passe).premiumAte }));
+  const extrasDeAviso = [...condicoesDeObjetivos(objetivos, nicks), ...condicoesDoVoto(votos), ...condicoesDoPremium(premiumDasContas)];
   const antes = JSON.stringify(vigia.avisados);
   for (const a of vigia.verificar(condicoes.concat(extrasDeAviso))) mostrarAviso(a);
   for (const [nick, s] of hub.sessoes) if (s.status === 'online') await conferirHuntMelhor(nick, s).catch((e) => log(`Hunt melhor: ${e.message}`));

@@ -455,10 +455,10 @@ function desenharSeloVip(c) {
   const passe = v.passe?.ate ? minutosAte(v.passe.ate, dados.agora) : null;
   if (v.ativo) {
     el.textContent = v.permanente ? 'VIP permanente' : `VIP · ${minutosAte(v.ate, dados.agora) ?? 'ativo'}`;
-    el.title = `Conta VIP${v.permanente ? ' permanente' : v.ate ? ` até ${new Date(v.ate).toLocaleString('pt-BR')}` : ''}: bônus de XP e a bola automática liberados.${passe ? ` VIP do Passe por mais ${passe}.` : ''}`;
+    el.title = `Conta VIP${v.permanente ? ' permanente' : v.ate ? ` até ${new Date(v.ate).toLocaleString('pt-BR')}` : ''}: bônus de XP e a bola automática liberados.${passe ? ` Passe Premium por mais ${passe}.` : ''}`;
   } else {
-    el.textContent = passe ? 'VIP do Passe' : 'sem VIP';
-    el.title = passe ? `Sem o VIP da loja; VIP do Passe por mais ${passe}. A bola automática do jogo é do VIP da loja.` : 'Conta sem VIP: a bola automática do jogo fica bloqueada (o jogo só liga com VIP).';
+    el.textContent = 'sem VIP';
+    el.title = `Conta sem VIP: a bola automática do jogo fica bloqueada (o jogo só liga com VIP).${passe ? ` Tem o Passe Premium por mais ${passe}, que é outro produto (libera a trilha Premium do Passe, sem bônus de XP).` : ''}`;
   }
 }
 
@@ -467,8 +467,8 @@ function desenharBonus(c) {
   const chips = [];
   const vipLoja = c.vip?.ativo ? (c.vip.permanente ? 'permanente' : c.vip.ate ? minutosAte(c.vip.ate, agora) : 'ativo') : null;
   if (vipLoja) chips.push(`<span class="bonus-chip vip">${vipLoja === 'permanente' ? 'VIP permanente' : vipLoja === 'ativo' ? 'VIP' : `VIP por mais ${vipLoja}`}</span>`);
-  const vip = c.vipAte ? minutosAte(c.vipAte, agora) : null;
-  if (vip) chips.push(`<span class="bonus-chip vip">VIP do Passe por mais ${vip}</span>`);
+  const premium = c.premiumAte ? minutosAte(c.premiumAte, agora) : null;
+  if (premium) chips.push(`<span class="bonus-chip vip">Passe Premium por mais ${premium}</span>`);
   const nomes = { xp: 'XP', captura: 'Captura', shiny: 'Shiny' };
   for (const [plataforma, rotulo] of [['twitch', 'Twitch'], ['kick', 'Kick']]) {
     const l = c.lives?.[plataforma];
@@ -2665,18 +2665,24 @@ async function desenharPasse() {
       : c.pendente ? `<span class="passe-estado pendente">${c.jaPegouHoje ? 'Falta o prêmio Premium de hoje' : 'Prêmio de hoje para resgatar'}</span>`
         : '<span class="passe-estado pego">Hoje já resgatado</span>';
     const barra = `<span class="passe-trilha" aria-hidden="true"><i data-largura="${((Math.min(c.dias, c.degrau - (c.jaPegouHoje ? 0 : 1)) / c.dias) * 100).toFixed(1)}"></i></span>`;
-    const premios = c.hoje ? `<div class="passe-premios"><div><small>Grátis</small>${c.hoje.free.map((p) => `<span>${esc(p)}</span>`).join('')}</div><div${c.vipAtivo ? '' : ' class="passe-sem-premium"'}><small>Premium${c.vipAtivo ? '' : ' (sem o Passe Premium)'}</small>${c.hoje.vip.map((p) => `<span>${esc(p)}</span>`).join('')}</div></div>` : '';
+    const premios = c.hoje ? `<div class="passe-premios"><div><small>Grátis</small>${c.hoje.free.map((p) => `<span>${esc(p)}</span>`).join('')}</div><div${c.premium ? '' : ' class="passe-sem-premium"'}><small>Premium${c.premium ? '' : ' (sem o Passe Premium)'}</small>${c.hoje.vip.map((p) => `<span>${esc(p)}</span>`).join('')}</div></div>` : '';
+    const quando = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const premium = c.premium
+      ? `<span class="passe-premium on" title="O Passe Premium libera a trilha Premium do Passe. É outro produto, separado do VIP.">Passe Premium até ${esc(quando(c.premiumAte))} · falta ${esc(horasMs(c.premiumAte - Date.now()))}${c.premiumAteDia ? ` · cobre os resgates até o Dia ${inteiro(c.premiumAteDia)}` : ''}</span>`
+      : `<span class="passe-premium">Sem Passe Premium${c.premiumVenceuEm ? ` (acabou em ${esc(quando(c.premiumVenceuEm))})` : ''}</span>`;
     const baus = c.baus?.length ? `<p class="passe-baus">Próximos baús: ${c.baus.slice(0, 3).map((b) => `Dia ${inteiro(b.dia)} ${b.emDias === 0 ? '(hoje)' : b.emDias === 1 ? '(amanhã)' : `(em ${inteiro(b.emDias)} dias)`}`).join(' · ')}</p>` : '';
     return `<section class="passe-conta">
       <div class="passe-topo"><h3>${esc(c.nick)}</h3>${situacao}</div>
+      ${premium}
       <div class="passe-dia"><b>Dia ${inteiro(c.degrau)}</b><small>de ${inteiro(c.dias)}</small>${barra}</div>
       ${c.quebrou && !c.jaPegouHoje ? '<p class="passe-alerta">Faltou um dia: a trilha voltou ao Dia 1.</p>' : ''}
       ${c.hoje ? `<h4>${c.jaPegouHoje ? 'Prêmio de hoje (já na conta)' : 'Prêmio de hoje'}${c.hoje.bau ? ' · baú' : ''}</h4>${premios}` : ''}
       ${baus}
-      <p class="passe-rodape">${c.vipAtivo ? 'Passe Premium ativo · ' : ''}${inteiro(c.total)} dias resgatados no total${c.viradaEm ? ` · o dia vira à meia-noite (falta ${esc(horasMs(c.viradaEm - Date.now()))})` : ''}</p>
+      <p class="passe-rodape">${inteiro(c.total)} dias resgatados no total${c.viradaEm ? ` · o dia vira à meia-noite (falta ${esc(horasMs(c.viradaEm - Date.now()))})` : ''}</p>
     </section>`;
   };
-  trocarHTML($('passe-corpo'), `${contas.map(cartao).join('') || '<p class="lista-vazia">Nenhuma conta no hub.</p>'}
+  const comPremium = contas.filter((c) => c.premium).length;
+  trocarHTML($('passe-corpo'), `${contas.length ? `<p class="passe-resumo">Passe Premium em <b>${inteiro(comPremium)} de ${inteiro(contas.length)}</b> ${contas.length === 1 ? 'conta' : 'contas'}.</p>` : ''}${contas.map(cartao).join('') || '<p class="lista-vazia">Nenhuma conta no hub.</p>'}
     <p class="caca-nota">A trilha tem 30 dias e anda um dia por resgate; se passar um dia sem resgatar, volta ao Dia 1. Com "Resgatar sozinho" ligado, o hub usa o mesmo botão "Resgatar" do jogo em cada conta a partir do nível 10, de 1 a 10 min depois que o dia vira (meia-noite de Brasília). Resgatar é grátis; comprar o Passe Premium custa diamantes e o hub nunca compra. Os prêmios e a trilha vêm do próprio jogo.</p>`);
   aplicarMedidas($('passe-corpo'));
 }

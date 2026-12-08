@@ -41,8 +41,9 @@ export function relogiosDaConta(conta, { ovos = OVOS_PADRAO, torre = null } = {}
   for (const [chave, ate] of Object.entries(loja.boosts ?? {})) {
     if (n(ate) > agora) lista.push({ grupo: 'Boosts', nome: NOMES_BOOST[chave] ?? chave, ate: n(ate), pronto: false });
   }
-  const vip = Math.max(n(loja.vipAte), n(c.passe?.vipAte));
-  if (vip > agora) lista.push({ grupo: 'Boosts', nome: 'VIP', ate: vip, pronto: false });
+  if (n(loja.vipAte) > agora) lista.push({ grupo: 'Boosts', nome: 'VIP', ate: n(loja.vipAte), pronto: false });
+  // Passe Premium: produto separado do VIP (libera a trilha Premium do Passe de Batalha).
+  if (n(c.passe?.vipAte) > agora) lista.push({ grupo: 'Boosts', nome: 'Passe Premium', ate: n(c.passe.vipAte), pronto: false });
   if (n(c.guild?.boostAte) > agora) lista.push({ grupo: 'Guild', nome: 'Boost da Guild', ate: n(c.guild.boostAte), pronto: false });
   if (n(c.guildBonusPct) > 0) lista.push({ grupo: 'Guild', nome: `Ranking da guild +${n(c.guildBonusPct)}%`, ate: null, pronto: false });
 

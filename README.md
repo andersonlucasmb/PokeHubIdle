@@ -103,7 +103,7 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Atividade:** os últimos 60 avisos, inclusive os que não viraram notificação porque o hub estava na tela.
 - **Pontos das lives:** quanto entrou por dia em 7, 30 ou 90 dias, o melhor dia e cada canal.
 - **Objetivos:** sua lista do dia e da semana, marcada por conta; zera sozinha (18:00, meia-noite ou segunda) e avisa 1 h antes se faltar marcar.
-- **Passe de Batalha:** o dia da trilha de cada conta, o prêmio de hoje (grátis e Premium), os próximos baús e se o dia já foi resgatado. Ligando "Resgatar sozinho" (desligado por padrão), o hub resgata o prêmio do dia com o mesmo botão do jogo, de 1 a 10 min depois da meia-noite de Brasília. Nunca compra o Passe Premium.
+- **Passe de Batalha:** o dia da trilha de cada conta, o prêmio de hoje (grátis e Premium), os próximos baús e se o dia já foi resgatado. Ligando "Resgatar sozinho" (desligado por padrão), o hub resgata o prêmio do dia com o mesmo botão do jogo, de 1 a 10 min depois da meia-noite de Brasília. Nunca compra o Passe Premium. A janela mostra também quais contas têm o **Passe Premium** (até quando e até que dia da trilha ele cobre) e avisa 24 h antes de ele acabar. O Passe Premium é separado do VIP: só o VIP dá o bônus de XP e a bola automática.
 - **Votar:** mostra quando o voto do IdleHub libera em cada conta e avisa. O botão abre a página no seu navegador; votar é com você.
 - **Discord:** em Preferências, cole o webhook de um canal seu e escolha quais avisos vão para lá (chega no celular). O endereço fica cifrado no PC. Mensagem privada vai sem o conteúdo.
 - **Leveza:** limite de quadros por segundo na tela do jogo e recarga das lives de tempos em tempos (uma por vez).

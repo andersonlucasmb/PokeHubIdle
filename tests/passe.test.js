@@ -88,3 +88,26 @@ test('Passe: textos dos prêmios, aviso do resgate e preferência desligada por 
   assert.equal(normalizarPrefs({}).passe.ligado, false);
   assert.equal(normalizarPrefs({ passe: { ligado: true } }).passe.ligado, true);
 });
+
+test('Passe Premium por conta: separado do VIP, até quando vale, até que dia cobre e aviso 24 h antes', async () => {
+  const { condicoesDoPremium } = await import('../src/passe-auto.js');
+  const { relogiosDaConta } = await import('../src/relogios.js');
+  const { bonusDeXp } = await import('../src/conta-extras.js');
+  const { infoVip } = await import('../src/automacoes.js');
+  const ate = agora + 2 * DIA;
+  const s = situacaoDoPasse({ level: 50, passe: { ultimo: hoje - 1, degrau: 2, vipAte: ate } }, { ...mod, estadoDoPasse: (p) => ({ ...mod.estadoDoPasse(p), vipAtivo: true, alcanceVip: 5 }) }, agora);
+  assert.deepEqual([s.premium, s.premiumAte, s.premiumAteDia, s.premiumVenceuEm], [true, ate, 5, null]);
+  const venceu = situacaoDoPasse({ level: 50, passe: { vipAte: agora - DIA } }, null, agora);
+  assert.deepEqual([venceu.premium, venceu.premiumAte, venceu.premiumVenceuEm], [false, null, agora - DIA]);
+  assert.equal(situacaoDoPasse({ level: 50, passe: {} }, null, agora).premium, false);
+  // Passe Premium não é VIP: nem bônus de XP, nem bola automática, nem relógio de VIP
+  const conta = { passe: { vipAte: ate }, loja: {} };
+  assert.equal(infoVip(conta, agora).ativo, false);
+  assert.ok(!bonusDeXp(conta, {}, agora).itens.some((i) => i.nome === 'VIP'));
+  const r = relogiosDaConta(conta, {}, agora).map((x) => x.nome);
+  assert.ok(r.includes('Passe Premium') && !r.includes('VIP'), r.join(','));
+  // Aviso
+  const c = condicoesDoPremium([{ nick: 'Ana', premiumAte: agora + 3_600_000 }, { nick: 'Bia', premiumAte: agora + 3 * DIA }, { nick: 'Cid', premiumAte: null }], agora);
+  assert.deepEqual(c.map((x) => [x.chave.split(':')[1], x.ativo]), [['Ana', true], ['Bia', false]]);
+  assert.ok(c[0].texto.includes('nunca compra'));
+});

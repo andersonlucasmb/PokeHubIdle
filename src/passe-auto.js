@@ -46,7 +46,12 @@ export function situacaoDoPasse(conta, mod = null, agora = Date.now()) {
     if (d) hoje = { free: d.free ?? [], vip: d.vip ?? [], bau: !!d.bau, tier: d.tier ?? null };
     baus = (Array.isArray(mod?.TRILHA) ? mod.TRILHA : []).filter((x) => x.bau && x.dia > degrau - (st.jaPegouHoje ? 0 : 1)).map((x) => ({ dia: x.dia, emDias: x.dia - degrau, tier: x.tier ?? null }));
   } catch { hoje = null; baus = []; }
+  // Passe Premium (produto à parte do VIP): até quando vale e até que dia da trilha ele cobre os resgates.
+  const premiumAte = (n(passe.vipAte) ?? 0) > 0 ? n(passe.vipAte) : null;
+  const premium = premiumAte != null && premiumAte > agora;
   return {
+    premium, premiumAte: premium ? premiumAte : null, premiumVenceuEm: !premium && premiumAte ? premiumAte : null,
+    premiumAteDia: premium && n(st.alcanceVip) > 0 ? n(st.alcanceVip) : null,
     nivelOk, nivelMin, degrau, jaPegouHoje: !!st.jaPegouHoje, quebrou: !!st.quebrou, vipAtivo: !!st.vipAtivo, vipPendenteHoje: !!st.vipPendenteHoje,
     pendente: nivelOk && (!st.jaPegouHoje || !!st.vipPendenteHoje), viradaEm: n(st.viradaEm), total: n(st.total) ?? 0, ciclos: n(st.ciclos) ?? 0,
     dias: n(mod?.PASSE_DIAS) ?? 30, hoje, baus,
@@ -101,6 +106,22 @@ export class PasseAuto {
     const qual = sit.jaPegouHoje ? 'o prêmio Premium do dia' : `o Dia ${sit.degrau} da trilha`;
     return { enviar: { t: 'passe.resgatar' }, log: `resgatar ${qual} do Passe de Batalha (grátis)` };
   }
+}
+
+/**
+ * Condições para o Vigia: o Passe Premium de uma conta acaba nas próximas 24 h (um aviso por compra; se você
+ * renovar, a data muda e o aviso arma de novo).
+ */
+export function condicoesDoPremium(contas, agora = Date.now()) {
+  return (contas ?? []).filter((c) => c?.premiumAte).map((c) => {
+    const falta = c.premiumAte - agora;
+    return {
+      chave: `premium:${c.nick}:${c.premiumAte}`, tipo: 'passe', ativo: falta > 0 && falta <= DIA, esperarMs: 0, rearmar: false,
+      titulo: `${c.nick}: o Passe Premium acaba em ${Math.max(1, Math.round(falta / 3_600_000))} h`,
+      texto: 'Depois disso, os resgates do Passe ficam só com o prêmio grátis. Renovar é na janela do Passe, no jogo (custa diamantes; o hub nunca compra).',
+      alvo: 'passe',
+    };
+  });
 }
 
 /** Texto curto de um prêmio da trilha. `nomeDoItem(id)` e `nomeDaBola(id)` vêm do catálogo do jogo. */

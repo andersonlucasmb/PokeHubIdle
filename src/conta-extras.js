@@ -164,8 +164,9 @@ export function bonusDeXp(conta, { analyser, tiposBoost = [] }, agora = Date.now
     basePk = servidor.pk;
   } else {
     const boost = (chave) => (agora < ate(l.boosts?.[chave]) ? numero(tiposBoost.find((b) => b.chave === chave)?.mult) || 1 : 1);
-    const vipAte = Math.max(ate(l.vipAte), ate(eu.passe?.vipAte));
-    if (agora < vipAte) itens.push({ nome: 'VIP', mult: analyser?.VIP_MULT_XP ?? 1.5, quem: 'ambos', ate: vipAte });
+    // Só o VIP da loja: o Passe Premium (passe.vipAte) é outro produto e não dá bônus de XP.
+    const vipAte = ate(l.vipAte);
+    if (l.vip === true || agora < vipAte) itens.push({ nome: 'VIP', mult: analyser?.VIP_MULT_XP ?? 1.5, quem: 'ambos', ate: vipAte > agora ? vipAte : null });
     if (boost('xp') > 1) itens.push({ nome: 'XP Boost', mult: boost('xp'), quem: 'treinador', ate: ate(l.boosts.xp) });
     if (boost('pokexp') > 1) itens.push({ nome: 'XP Boost Pokémon', mult: boost('pokexp'), quem: 'pokemon', ate: ate(l.boosts.pokexp) });
     if (numero(eu.guildBonusPct) > 0) itens.push({ nome: 'Ranking da guild', mult: 1 + numero(eu.guildBonusPct) / 100, quem: 'ambos', ate: null });

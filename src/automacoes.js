@@ -19,7 +19,10 @@ export const LIMIAR_HP_PADRAO = 0.3;
 // VIP permanente: o jogo grava a data de 2999 (shared/convites.mjs: a partir de 2126 conta como permanente).
 const VIP_PERMANENTE_LIMIAR = Date.UTC(2126, 0, 1);
 
-/** VIP da conta: o da loja (loja.vip / loja.vipAte) e o VIP do Passe (passe.vipAte). */
+/**
+ * VIP da conta (loja.vip / loja.vipAte) e, à parte, o Passe Premium (passe.vipAte). São produtos diferentes
+ * (Termos do jogo): só o VIP dá o bônus de XP e a bola automática; o Passe Premium libera a trilha Premium do Passe.
+ */
 export function infoVip(conta, agora = Date.now()) {
   const ate = Number(conta?.loja?.vipAte) || 0;
   const ativo = !!conta?.loja?.vip || ate > agora;
