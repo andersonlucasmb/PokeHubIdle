@@ -142,7 +142,7 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - `npm test`: testes de lógica (conexão contra servidor falso, Guardião, painel, cofre, mercado, estoque e outros).
 - `src/`: núcleo (protocolo, sessão, Guardião, cofre DPAPI, métricas). `app/`: o app desktop (Electron), `app/janela/`: a interface.
 - **Traduções:** `app/janela/i18n-dicionario.js` (frase em português → inglês e espanhol; números viram `{n}`, pedaços livres `{*}`). Para achar o que falta traduzir: `HUB_I18N_COLETA=1 HUB_IDIOMA=en HUB_DEMO=1 HUB_TESTE_RESP=<pasta>` grava `i18n-faltas.json`.
-- **Publicar uma versão:** suba `version` no `package.json`, faça o commit e crie a tag (`git tag v0.4.0 && git push origin v0.4.0`). O GitHub Actions (`.github/workflows/versao.yml`) roda os testes, monta o instalador, a versão portátil, o AppImage e o .deb e publica na página de versões. Na primeira vez, copie `docs/github-actions/versao.yml` para `.github/workflows/versao.yml`.
+- **Publicar uma versão:** suba `version` no `package.json`, faça o commit e crie a tag (`git tag v1.0.0 && git push origin v1.0.0`). O GitHub Actions (`.github/workflows/versao.yml`) roda os testes, monta o instalador, a versão portátil, o AppImage e o .deb e publica na página de versões. Na primeira vez, copie `docs/github-actions/versao.yml` para `.github/workflows/versao.yml`.
 - Para montar na sua máquina: `npm run pacote:windows` (no Windows) ou `npm run pacote:linux`.
 - `dados/` (contas, registro, histórico de pontos, cópias das imagens do jogo) nunca deve ir para repositório; o `.gitignore` já deixa de fora.
 
