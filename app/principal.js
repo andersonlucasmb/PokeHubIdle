@@ -17,7 +17,7 @@ import { anotarAtividade, naoVistos, naoVistosPorConta, nickDoAviso, normalizarA
 import { PARTES, anotarAmostra, cpuDoSistema, porParte } from '../src/monitor.js';
 import { condicoesDoVoto, lerVoto, precisaConsultarVoto, situacaoDoVoto } from '../src/voto.js';
 import { condicoesDoInicial, situacaoDoInicial } from '../src/inicial.js';
-import { anotarDeltas, anotarStatus, deltaDasMetricas, normalizarHistorico, podarHistorico, quedasDaConta, resumoDoHistorico } from '../src/historico.js';
+import { anotarDeltas, anotarStatus, comparativoDasContas, deltaDasMetricas, normalizarHistorico, podarHistorico, quedasDaConta, resumoDoHistorico } from '../src/historico.js';
 import { PasseAuto, avisoDoResgate, condicoesDoPremium, situacaoDoPasse, textoDoPremio } from '../src/passe-auto.js';
 import { VoltaAposDesmaio } from '../src/volta-hunt.js';
 import {
@@ -40,9 +40,11 @@ import { conferirMudanca, estadoAutomacoes, pacoteAutoSet } from '../src/automac
 import { APOIO, codigoPix } from '../src/pix.js';
 import { CONFIG_PADRAO as MERCADO_PADRAO, PRECO_PISO, anunciosNoPiso, descontos, linhasDoMercado, normalizarConfig as normalizarMercado, situacaoObservado } from '../src/mercado.js';
 import { CONFIG_PADRAO, ESPERA_CONFIRMACAO_MS, FALHAS_PARA_DESLIGAR, diaDe, estoqueDe, normalizarConfig, opcoesDeCompra, planejar, precoDe, projecaoDoDia, validarRegras } from '../src/reabastecer.js';
-import { PREFS_PADRAO, TIPOS_AVISO, Vigia, condicoesDoHub, normalizarPrefs } from '../src/avisos.js';
+import { PREFS_PADRAO, TIPOS_AVISO, Vigia, condicoesDaVitrine, condicoesDoHub, normalizarPrefs } from '../src/avisos.js';
 import { AvisosDeEventos, avisoDeHuntMelhor, avisoDeMensagem, huntsLiberadas } from '../src/avisos-eventos.js';
-import { curvaConfere, equipeComXpShare, planejarNivel } from '../src/planejador.js';
+import { curvaConfere, equipeComXpShare, planejarNivel, planejarOuro } from '../src/planejador.js';
+import { LivroCaixa, moedaDoJogo } from '../src/livro-caixa.js';
+import { Galeria } from '../src/galeria.js';
 import { ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote, retencaoRestante } from '../src/compras.js';
 import { LINK_DISCORD, RegistroDiscord, TEXTO_SITUACAO, codigoValido, ehAvisoDoDiscord, normalizarCodigo } from '../src/resgate-discord.js';
 import { Bandeja, notificar } from './bandeja.js';
@@ -62,6 +64,20 @@ try { historico = normalizarHistorico(JSON.parse(readFileSync(ARQUIVO_HISTORICO,
 const ultimasMetricas = new Map(); // nick -> última leitura das métricas da sessão (para somar só o que entrou)
 const statusAnterior = new Map();
 function gravarHistorico() { try { podarHistorico(historico, diaLocal()); writeFileSync(ARQUIVO_HISTORICO, JSON.stringify(historico)); } catch { /* sem disco */ } }
+// Livro-caixa (entradas e saídas de ouro, gemas e diamantes que o hub vê) e a galeria de shiny e drops raros.
+// Gravados a cada minuto e ao fechar (as vendas ao NPC podem vir a cada poucos segundos).
+const ARQUIVO_LIVRO = join(PASTA_DADOS, 'livro-caixa.json');
+const ARQUIVO_GALERIA = join(PASTA_DADOS, 'galeria.json');
+const lerJsonCedo = (arquivo, padrao) => { try { return JSON.parse(readFileSync(arquivo, 'utf8')); } catch { return padrao; } };
+const livro = new LivroCaixa(lerJsonCedo(ARQUIVO_LIVRO, {}));
+const galeria = new Galeria(lerJsonCedo(ARQUIVO_GALERIA, []));
+let livroMudou = false;
+let galeriaMudou = false;
+function gravarLivroEGaleria(forcar = false) {
+  if (livroMudou || forcar) { try { livro.podar(); writeFileSync(ARQUIVO_LIVRO, JSON.stringify(livro.paraSalvar())); livroMudou = false; } catch { /* sem disco */ } }
+  if (galeriaMudou || forcar) { try { writeFileSync(ARQUIVO_GALERIA, JSON.stringify(galeria.paraSalvar())); galeriaMudou = false; } catch { /* sem disco */ } }
+}
+function lancar(l) { const r = livro.lancar(l); if (r) livroMudou = true; return r; }
 let tempoOnline = {};
 try { tempoOnline = JSON.parse(readFileSync(ARQUIVO_ONLINE, 'utf8')); } catch { tempoOnline = {}; }
 mkdirSync(PASTA_DADOS, { recursive: true });
@@ -293,6 +309,7 @@ function iniciarNucleo() {
     eventosPendentes.push({ nick, em: Date.now(), ...resumirEvento(evento) });
     // Resultado das compras no Mercado feitas pelo hub (comprado, em quantidade, sorteio, código de duas etapas).
     if (['marketComprado', 'marketCompradoLote', 'mktSorteio', 'tfaPedir'].includes(evento?.k)) receberResultadoDeCompra(nick, evento);
+    anotarNoLivroEGaleria(nick, evento);
     // Nocaute, cura e XP perdido: entram no registro e alimentam a volta à hunt.
     volta.anotarEvento(nick, evento);
     if (evento?.k === 'centro' && evento.motivo === 'morte') log(`${nick}: time nocauteado, foi para o Centro Pokémon`);
@@ -431,6 +448,7 @@ function rodadaReabastecer() {
         pend.delete(chave);
         reabFalhas.set(`${nick}|${chave}`, 0);
         p.registro.confirmado = true;
+        lancar({ nick, moeda: 'ouro', valor: -p.custo, cat: 'lojaOuro', desc: `${p.qtd.toLocaleString('pt-BR')} ${p.regra.nome}${p.manual ? ' (compra sua)' : ' (reabastecer)'}`, ref: `loja:${nick}:${p.registro.em}:${p.chave}` });
         log(`${p.manual ? 'Loja de ouro' : 'Reabastecer'}: ${p.qtd} ${p.regra.nome} confirmadas no estoque`);
         salvarReab();
       } else if (Date.now() - p.em > ESPERA_CONFIRMACAO_MS) {
@@ -554,7 +572,7 @@ function receberCotacao({ nick, cotacao }) {
   const guardada = { ...cot, recebidaEm: Date.now() };
   cotacoes.set(nick, { ...c, cotacao: guardada, espera: null });
   const nomes = minhasContas();
-  c.espera.resolve({ ok: true, cotacao: { ...guardada, nome: nomeDoItem(cot.itemId) ?? `Item ${cot.itemId}`, saldo: saldoDe(nick, cot.moeda), daCasa: [...new Set(guardada.vendedores.filter((v) => ehContaSua(v.vendedor, nomes)).map((v) => v.vendedor))] } });
+  c.espera.resolve({ ok: true, cotacao: { ...guardada, preso: presoNaCompra(cot.itemId), nome: nomeDoItem(cot.itemId) ?? `Item ${cot.itemId}`, saldo: saldoDe(nick, cot.moeda), daCasa: [...new Set(guardada.vendedores.filter((v) => ehContaSua(v.vendedor, nomes)).map((v) => v.vendedor))] } });
 }
 
 function comprarLote(nick, seq) {
@@ -585,8 +603,29 @@ function receberResultadoDeCompra(nick, e) {
   const r = compras.aoEvento(nick, e);
   if (!r) return;
   salvarCompras();
+  lancarCompra(r);
   log(`${nick}: compra no Mercado (${r.descricao}): ${TEXTO_ESTADO[r.estado] ?? r.estado}${r.detalhe ? ` (${r.detalhe})` : ''}`);
 }
+// Compra que o jogo confirmou vira saída no livro-caixa (com a quantidade, para o lucro de quando vender).
+function lancarCompra(r) {
+  if (!r || !['comprada', 'parcial'].includes(r.estado) || !(r.valor > 0)) return;
+  lancar({ nick: r.nick, moeda: moedaDoJogo(r.moeda), valor: -r.valor, cat: 'compraMercado', desc: r.descricao, ref: `compra:${r.n}:${r.em}`, qtd: r.qtdComprada ?? r.qtd ?? 1 });
+}
+
+// Venda no Mercado, venda ao NPC e diamantes que entraram viram linha do livro-caixa; shiny e drop raro, da galeria.
+function anotarNoLivroEGaleria(nick, e) {
+  if (!e?.k) return;
+  if (e.k === 'marketVendido' && Number(e.valor) > 0) lancar({ nick, moeda: moedaDoJogo(e.moeda), valor: Number(e.valor), cat: 'vendaMercado', desc: String(e.descricao ?? 'Venda') });
+  else if (e.k === 'venda' && Number(e.ganho) > 0) lancar({ nick, moeda: 'ouro', valor: Number(e.ganho), cat: 'vendaNpc', desc: String(e.nome ?? 'Pokémon') });
+  else if (e.k === 'votoCreditado' && Number(e.qtd) > 0) lancar({ nick, moeda: 'diamantes', valor: Number(e.qtd), cat: 'diamantesVoto', desc: 'Voto no IdleHub' });
+  else if (e.k === 'diamantesCreditados' && Number(e.qtd)) lancar({ nick, moeda: 'diamantes', valor: Number(e.qtd), cat: e.metodo === 'admin' ? 'diamantesAjuste' : 'diamantesComprados', desc: e.metodo === 'admin' ? 'Ajuste da equipe do jogo' : 'Compra de diamantes' });
+  const s = hub?.sessoes.get(nick);
+  const slug = s?.conta?.huntSlug ?? null;
+  let hunt = null;
+  if (slug) { try { hunt = { slug, nome: caca.xpBaseDaHunt(nick, slug)?.nome ?? null }; } catch { hunt = { slug, nome: null }; } }
+  if (galeria.aoEvento(nick, e, { hunt, nomeDoItem }).length) galeriaMudou = true;
+}
+
 
 // Compra na loja de ouro (poções, revives e pokébolas) com o seu clique: o mesmo shop.buy do reabastecer, sem
 // contar no limite do dia dele. O hub confere no estoque se a compra entrou, como nas compras do reabastecer.
@@ -658,6 +697,7 @@ function resgatarCodigo(nick, bruto) {
 function receberConvite({ nick, ...m }) {
   const r = resgates.aoConvite(nick, m);
   salvarResgates();
+  if (r.diamantes > 0) lancar({ nick, moeda: 'diamantes', valor: r.diamantes, cat: 'diamantesDiscord', desc: 'Código do Discord', ref: `discord:${nick}:${r.em}` });
   log(`${nick}: Discord: ${r.texto}`);
 }
 
@@ -665,6 +705,7 @@ function receberAvisoDoJogo({ nick, chave, params }) {
   if (ehAvisoDoDiscord(chave)) {
     const r = resgates.anotarAviso(nick, chave, params ?? {});
     salvarResgates();
+    if (r.diamantes > 0) lancar({ nick, moeda: 'diamantes', valor: r.diamantes, cat: 'diamantesDiscord', desc: /^impulso/.test(chave) ? 'Impulso no Discord' : 'Tag IDLE do Discord', ref: `discord:${nick}:${r.em}` });
     if (r.texto) log(`${nick}: Discord: ${r.texto}`);
     return;
   }
@@ -1133,10 +1174,34 @@ function rodadaMercado() {
   if (!d.ok && mercado.ultimoMotivo !== d.motivo) log(`Mercado: leitura não saiu (${d.motivo})`);
   mercado.ultimoMotivo = d.ok ? null : d.motivo;
 }
+// Item que fica preso na conta quando é comprado no Mercado (o jogo deixa usar, não deixa anunciar de novo):
+// hoje, as pedras (shared/item-preso.mjs do jogo). Para esses não existe "ganho na revenda".
+let categoriasDosItens = { de: null, mapa: new Map() };
+function categoriaDoItem(id) {
+  const itens = itensDoCatalogo();
+  const chave = `${itens?.itensDoJogo?.length ?? 0}:${itens?.itensNossos?.length ?? 0}`;
+  if (categoriasDosItens.de !== chave) {
+    const mapa = new Map();
+    for (const lista of [itens?.itensDoJogo, itens?.itensNossos]) for (const i of Array.isArray(lista) ? lista : []) {
+      const iid = Number(i?.id ?? i?.itemId);
+      const c = i?.category ?? i?.categoria;
+      if (Number.isFinite(iid) && typeof c === 'string' && !mapa.has(iid)) mapa.set(iid, c);
+    }
+    categoriasDosItens = { de: chave, mapa };
+  }
+  return categoriasDosItens.mapa.get(Number(id)) ?? null;
+}
+function presoNaCompra(id) {
+  const prende = caca?.jogo?.mod?.itemPreso?.categoriaPrendeItem;
+  const cat = categoriaDoItem(id);
+  return typeof prende === 'function' ? !!prende(cat) : cat === 'stone';
+}
+const semRevendaDePresos = (lista) => lista.map((x) => (presoNaCompra(x.itemId) ? { ...x, lucroUn: null, lucroPct: null, preso: true } : x));
 // Ganho de comprar o item no menor anúncio e vender pela média de 7 dias, sem a taxa (ouro e gemas).
-// Fora: anúncio no piso (2) e média com menos de 5 vendas na semana.
+// Fora: anúncio no piso (2), média com menos de 5 vendas na semana e item que fica preso na conta.
 function revendaDoItem(l) {
   if (!l) return null;
+  if (presoNaCompra(l.itemId)) return { ouro: null, gemas: null, preso: true };
   const um = (min, media, vendidos, moeda) => (min != null && min > PRECO_PISO && media > 0 && vendidos >= 5 ? liquidoDaVenda(Math.round(media), moeda, 'item', caca.jogo?.mod) - min : null);
   return { ouro: um(l.minGold, l.mediaGold, l.vendidosGold, 'gold'), gemas: um(l.minOrb, l.mediaOrb, l.vendidosOrb, 'orb') };
 }
@@ -1152,10 +1217,10 @@ function estadoMercado() {
     observados: mercado.config.observados.map((o) => {
       const l = linhas.get(o.itemId) ?? null;
       const h = mercado.precos.historico?.[o.itemId] ?? [];
-      return { ...comNome(o), linha: l, ...situacaoObservado(o, l), revenda: revendaDoItem(l), historico: h.slice(-48).map(([em, g]) => [em, g]) };
+      return { ...comNome(o), linha: l, ...situacaoObservado(o, l), revenda: revendaDoItem(l), preso: presoNaCompra(o.itemId), historico: h.slice(-48).map(([em, g]) => [em, g]) };
     }),
     descontos: descontos(linhas).map(comNome),
-    avaliados: avaliarAnuncios(linhas, { mod: caca.jogo?.mod, historico: mercado.precos.minimos }).map(comNome),
+    avaliados: semRevendaDePresos(avaliarAnuncios(linhas, { mod: caca.jogo?.mod, historico: mercado.precos.minimos })).map(comNome),
     precosPk: { especies: Object.keys(avaliador.cache).length, fila: avaliador.fila.length + (avaliador.emAndamento ? 1 : 0) },
     potencial: { ...potencial.resumo(), ordem: mercado.config.ordemPk, melhores: vitrineComGanho(150), precos: { fila: avaliador.fila.length + (avaliador.emAndamento ? 1 : 0), lendo: avaliador.emAndamento?.nome ?? null, motivo: avaliador.motivo ?? null, intervaloS: intervaloDoRadarMs() / 1000, contas: contasDoMercado().length } },
     noPiso: anunciosNoPiso(linhas),
@@ -1348,7 +1413,8 @@ async function rodadaAvisos() {
     const partes = [];
     if (o.alvoGold != null && l.minGold != null && l.minGold <= o.alvoGold) partes.push(`${l.minGold.toLocaleString('pt-BR')} de ouro (seu alvo: ${o.alvoGold.toLocaleString('pt-BR')})`);
     if (o.alvoOrb != null && l.minOrb != null && l.minOrb <= o.alvoOrb) partes.push(`${l.minOrb.toLocaleString('pt-BR')} gemas (seu alvo: ${o.alvoOrb.toLocaleString('pt-BR')})`);
-    return { itemId: o.itemId, nome: o.nome || nomes.get(o.itemId) || `Item ${o.itemId}`, texto: `Menor anúncio: ${partes.join(' e ')}. O hub não compra: confira no jogo.` };
+    const moeda = o.alvoGold != null && l.minGold != null && l.minGold <= o.alvoGold ? 'gold' : 'orb';
+    return { itemId: o.itemId, moeda, nome: o.nome || nomes.get(o.itemId) || `Item ${o.itemId}`, texto: `Menor anúncio: ${partes.join(' e ')}. Clique para abrir a compra (ela só sai com o seu clique em Confirmar).` };
   }) : [];
   const condicoes = condicoesDoHub({
     contas: painel.contas.map((c) => ({
@@ -1359,9 +1425,9 @@ async function rodadaAvisos() {
     livesLogado: { twitch: await lives?.logado('twitch'), kick: await lives?.logado('kick') },
     extras,
     mercadoAbaixo,
-    mercadoOfertas: recente ? ofertasParaAviso(avaliarAnuncios(linhas, { mod: caca.jogo?.mod, historico: mercado.precos.minimos })).map((o) => ({
+    mercadoOfertas: recente ? ofertasParaAviso(semRevendaDePresos(avaliarAnuncios(linhas, { mod: caca.jogo?.mod, historico: mercado.precos.minimos }))).map((o) => ({
       ...o, nome: nomes.get(o.itemId) || `Item ${o.itemId}`, veredito: o.veredito.nome, pct: Math.round(o.razao * 100),
-      texto: `Menor anúncio ${o.min.toLocaleString('pt-BR')} ${o.nomeMoeda}; a média vendida em 7 dias é ${Math.round(o.media).toLocaleString('pt-BR')}. Revender na média rende +${o.lucroUn.toLocaleString('pt-BR')} por unidade já sem a taxa. O hub não compra: confira no jogo.`,
+      texto: `Menor anúncio ${o.min.toLocaleString('pt-BR')} ${o.nomeMoeda}; a média vendida em 7 dias é ${Math.round(o.media).toLocaleString('pt-BR')}. Revender na média rende +${o.lucroUn.toLocaleString('pt-BR')} por unidade já sem a taxa. Clique para abrir a compra (ela só sai com o seu clique em Confirmar).`,
     })) : [],
   }).concat(lembretesDoDia({
     contas: [...hub.sessoes.values()].filter((x) => x.status === 'online' || visor?.nick === x.nick).map((x) => ({ nick: x.nick, nivel: x.conta?.level, tipoDoDia: x.conta?.diaSazonal?.tipo, passeUltimo: x.conta?.passe?.ultimo, passeDegrau: x.conta?.passe?.degrau })),
@@ -1370,7 +1436,8 @@ async function rodadaAvisos() {
   const premiumDasContas = nicks.map((nick) => ({ nick, premiumAte: situacaoDoPasse(hub.sessoes.get(nick)?.conta, caca?.jogo?.mod?.passe).premiumAte }));
   // Habilidades do Inicial: um aviso por marco (Ao2 e TM), de toda conta com o estado do jogo carregado.
   const inicialDasContas = nicks.filter((nick) => hub.sessoes.get(nick)?.conta).map((nick) => ({ nick, inicial: situacaoDoInicial(hub.sessoes.get(nick).conta, caca?.jogo?.mod?.inicial) }));
-  const extrasDeAviso = [...condicoesDeObjetivos(objetivos, nicks), ...condicoesDoVoto(votos), ...condicoesDoPremium(premiumDasContas), ...condicoesDoInicial(inicialDasContas)];
+  const vitrineRecente = mercado.config.ativo && potencial.ultimaCompleta && Date.now() - potencial.ultimaCompleta.em < 45 * 60_000;
+  const extrasDeAviso = [...(vitrineRecente ? condicoesDaVitrine(vitrineComGanho(150), mercado.config.alertaPk) : []), ...condicoesDeObjetivos(objetivos, nicks), ...condicoesDoVoto(votos), ...condicoesDoPremium(premiumDasContas), ...condicoesDoInicial(inicialDasContas)];
   const antes = JSON.stringify(vigia.avisados);
   for (const a of vigia.verificar(condicoes.concat(extrasDeAviso))) mostrarAviso(a);
   for (const [nick, s] of hub.sessoes) if (s.status === 'online') await conferirHuntMelhor(nick, s).catch((e) => log(`Hunt melhor: ${e.message}`));
@@ -1407,7 +1474,7 @@ function bonusDaConta(s, cat = caca.catalogos(s.nick), base = caca.xpBaseDaHunt(
 }
 
 // Planejador: quando chega no nível pedido, para o treinador e o pokémon que está caçando.
-function planejarConta(nick, { alvoTreinador, alvoPokemon } = {}) {
+function planejarConta(nick, { alvoTreinador, alvoPokemon, alvoOuro } = {}) {
   const s = hub.sessoes.get(nick);
   const conta = s?.conta;
   if (!conta) return { ok: false, erro: 'esperando o estado do jogo' };
@@ -1441,6 +1508,11 @@ function planejarConta(nick, { alvoTreinador, alvoPokemon } = {}) {
     pokemon: pk ? um('pokemon', pk.level, pk.xp, pk.xpNivel, pk.xpProximo, alvoPokemon) : null,
     nomePokemon: pk?.nome ?? null,
     equipe,
+    ouro: (() => {
+      const horas = s.msOnline() / 3_600_000;
+      const c = custosDaSessao({ metricas: s.metricas, catalogos: cat, horas });
+      return { agora: Number(conta.gold) || 0, ouroH: c.ouroH, custoH: c.custoH, ...planejarOuro({ ouroAgora: conta.gold, alvo: alvoOuro, lucroH: c.lucroH, horasMedidas: horas }) };
+    })(),
   };
 }
 
@@ -1705,6 +1777,8 @@ function registrarAcoes() {
   ipcMain.on('lives:posicionar', (_e, limites) => lives?.posicionar(limites));
   ipcMain.handle('lives:sub', (_e, { plataforma, canal, sim } = {}) => lives?.marcarSub(plataforma, canal, !!sim) ?? false);
   ipcMain.handle('atualizacao:instalar', () => atualizacao?.instalarAgora() ?? false);
+  ipcMain.handle('atualizacao:baixarPortatil', async () => (atualizacao ? atualizacao.baixarPortatil() : { ok: false }));
+  ipcMain.handle('atualizacao:abrirPortatil', () => atualizacao?.abrirPortatil() ?? false);
   ipcMain.handle('atualizacao:pagina', () => { const u = atualizacao?.resumo()?.pagina; if (u && /^https:\/\/github\.com\//.test(u)) shell.openExternal(u); return !!u; });
   ipcMain.handle('lives:ligar', (_e, ligado) => { lives.ligadas = !!ligado; return lives.ligadas; });
   ipcMain.handle('lives:bau', (_e, ligado) => { lives.pegarBau = !!ligado; lives.salvarEscolhas(); return lives.pegarBau; });
@@ -1720,6 +1794,11 @@ function registrarAcoes() {
     return true;
   });
   ipcMain.handle('icones:retrato', async (_e, lt) => (modoDemo ? (await import('./demo.js')).retratoDemo(lt) : imagens.retrato(lt)));
+  ipcMain.handle('icones:reserva', async (_e, lt) => {
+    if (prefs.icones?.reserva === false) return null;
+    if (modoDemo) return (await import('./demo.js')).reservaDemo(lt);
+    return imagens?.reserva(lt, caca?.jogo?.especies ?? null) ?? null;
+  });
   ipcMain.handle('icones:ler', async () => {
     if (modoDemo) return (await import('./demo.js')).iconesDemo(AQUI);
     try { return await imagens.catalogo(caca.jogo?.especies, itensDoCatalogo()); } catch (e) { log(`Ícones: ${e.message}`); return null; }
@@ -1902,6 +1981,41 @@ function registrarAcoes() {
     return repo;
   });
   // Histórico da conta (7, 30 ou 90 dias) e a linha do tempo das quedas.
+  // Finanças: extrato (livro-caixa + ouro da caça do histórico), lucro realizado e as contas lado a lado.
+  const diasValidos = (d) => ([7, 30, 90].includes(Number(d)) ? Number(d) : 30);
+  const ouroDaCaca = () => Object.fromEntries(Object.entries(historico.dias).map(([dia, contas]) => [dia, Object.fromEntries(Object.entries(contas).map(([n, v]) => [n, v.ouro]))]));
+  ipcMain.handle('financas:extrato', async (_e, nick, dias) => {
+    if (modoDemo) return (await import('./demo.js')).extratoDemo(nick, diasValidos(dias));
+    const n = typeof nick === 'string' && hub?.sessoes.has(nick) ? nick : null;
+    return { ok: true, contas: [...(hub?.sessoes.keys() ?? [])], nick: n, ...livro.extrato({ nick: n, dias: diasValidos(dias), ouroDaCaca: ouroDaCaca(), hoje: diaLocal() }) };
+  });
+  ipcMain.handle('financas:ligar', async (_e, vendaId, compraId) => {
+    if (modoDemo) return { ok: true };
+    const ok = livro.ligar(vendaId, compraId);
+    if (ok) { livroMudou = true; gravarLivroEGaleria(); }
+    return { ok };
+  });
+  ipcMain.handle('financas:comparar', async (_e, dias) => {
+    const d = diasValidos(dias);
+    if (modoDemo) return (await import('./demo.js')).comparativoDemo(d);
+    const nicks = [...(hub?.sessoes.keys() ?? [])];
+    const hoje = diaLocal();
+    const ouroCaca = ouroDaCaca();
+    return {
+      ok: true, dias: d,
+      contas: comparativoDasContas(historico, nicks, { dias: d, hoje }).map((c) => {
+        const e = livro.extrato({ nick: c.nick, dias: d, ouroDaCaca: ouroCaca, hoje });
+        const gasto = e.porCategoria.filter((x) => x.moeda === 'ouro' && x.total < 0).reduce((t, x) => t - x.total, 0);
+        const vendas = e.porCategoria.filter((x) => x.moeda === 'ouro' && (x.cat === 'vendaMercado' || x.cat === 'vendaNpc')).reduce((t, x) => t + x.total, 0);
+        return { ...c, gastoOuro: gasto, vendasOuro: vendas, resultadoOuro: e.porMoeda.ouro.saldo, gemas: e.porMoeda.gemas.saldo, diamantes: e.porMoeda.diamantes.saldo, principal: c.nick === contaPrincipal() };
+      }),
+    };
+  });
+  ipcMain.handle('galeria:ler', async (_e, filtro = {}) => {
+    if (modoDemo) return (await import('./demo.js')).galeriaDemo(filtro);
+    const f = filtro ?? {};
+    return { ok: true, contas: [...(hub?.sessoes.keys() ?? [])], ...galeria.lista({ nick: typeof f.nick === 'string' && f.nick ? f.nick : null, tipo: ['shiny', 'ovo', 'drop'].includes(f.tipo) ? f.tipo : null, dias: [7, 30, 90, 365].includes(Number(f.dias)) ? Number(f.dias) : null, busca: typeof f.busca === 'string' ? f.busca.slice(0, 40) : '' }) };
+  });
   ipcMain.handle('historico:ler', async (_e, nick, dias = 30) => {
     const d = [7, 30, 90].includes(Number(dias)) ? Number(dias) : 30;
     if (modoDemo) return (await import('./demo.js')).historicoDemo(d);
@@ -2142,7 +2256,7 @@ app.whenReady().then(() => {
   }
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, ok) => ok(false));
   if (process.platform !== 'win32') usarChaveiroDoSistema(safeStorage); // Windows usa a proteção de dados do próprio Windows
-  imagens = new ImagensDoJogo({ pasta: join(PASTA_DADOS, 'jogo-cache'), log });
+  imagens = new ImagensDoJogo({ pasta: join(PASTA_DADOS, 'jogo-cache'), log, reservaLigada: () => prefs.icones?.reserva !== false });
   imagens.registrarProtocolo(session.defaultSession);
   criarJanela();
   iniciarNucleo();
@@ -2228,6 +2342,7 @@ app.whenReady().then(() => {
   setInterval(() => { try { rodadaVendaNpc(); } catch (e) { log(`Venda ao NPC: ${e.message}`); } }, 3_000);
   setInterval(() => { try { writeFileSync(ARQUIVO_ONLINE, JSON.stringify(tempoOnline)); } catch { /* sem disco */ } }, 60_000);
   setInterval(gravarHistorico, 60_000);
+  setInterval(() => gravarLivroEGaleria(), 60_000);
   log('Hub aberto');
   if (modoDemo) iniciarDemo();
   iniciarDiagnostico();
@@ -2414,6 +2529,7 @@ function encerrarTudo() {
   encerrado = true;
   try { contarOnline(); writeFileSync(ARQUIVO_ONLINE, JSON.stringify(tempoOnline)); } catch { /* sem disco */ }
   gravarHistorico();
+  gravarLivroEGaleria(true);
   hub?.encerrar();
   try { lives?.gravarPorDia(); } catch { /* sem disco */ }
   lives?.encerrar();

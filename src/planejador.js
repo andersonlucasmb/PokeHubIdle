@@ -77,3 +77,20 @@ export function equipeComXpShare(conta, modHeld = null) {
       };
     });
 }
+
+// ---------- meta de ouro ----------
+/**
+ * Quando a conta chega a um valor de ouro, no ritmo de agora já descontado o gasto com poções, revives e bolas
+ * (o mesmo "lucro por hora" da aba Poções e bolas). Só com pelo menos 15 min de medida nesta abertura do hub.
+ *  ouroAgora · alvo · lucroH (ouro/h − gasto/h) · horasMedidas
+ * Devolve { falta, lucroH, horas, chegaEm } ou { falta, motivo } quando não dá para prever.
+ */
+export function planejarOuro({ ouroAgora, alvo, lucroH, horasMedidas = 0, agora = Date.now() }) {
+  const falta = Math.max(0, Math.round(Number(alvo) - Number(ouroAgora || 0)));
+  if (!(Number(alvo) > 0)) return { falta: null, motivo: 'digite quanto ouro quer ter' };
+  if (falta === 0) return { falta: 0, lucroH, horas: 0, chegaEm: agora };
+  if (!(horasMedidas >= 0.25)) return { falta, motivo: 'precisa de 15 min de caça medidos nesta abertura do hub' };
+  if (!(lucroH > 0)) return { falta, lucroH, motivo: 'no ritmo de agora o gasto é maior que o ouro da caça: a meta não chega' };
+  const horas = falta / lucroH;
+  return { falta, lucroH, horas, chegaEm: Math.round(agora + horas * 3_600_000) };
+}

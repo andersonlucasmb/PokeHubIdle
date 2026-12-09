@@ -17,9 +17,11 @@ App do seu PC que mantém a conta do PokeIdle caçando **sem abrir o jogo no nav
 - **Guardião**: nada sai para o jogo fora da lista de comandos da tela oficial, e no máximo 10 por minuto por conta.
 - **Onde caçar**: as hunts liberadas em ordem de XP/h, ouro/h, shiny/h ou drops raros da Outland (com o nível da Outland da conta), com o risco de cada uma.
 - **Conta**: XP, capturas com a chance de captura e de shiny, estoque de poções e bolas (quanto tempo dura), bolsa, tempo online e relógios.
-- **Mercado (só leitura)**: radar de itens abaixo da média e pokémon à venda com a nota na evolução final e o ganho na revenda pela média, com filtro de Outland.
+- **Mercado**: radar de itens abaixo da média e pokémon à venda com a nota na evolução final e o ganho na revenda pela média, com filtro de Outland. A compra (um anúncio ou em quantidade) sai só do seu clique em Confirmar.
 - **Automações do jogo**: muda pelo hub as mesmas opções do painel de automações do jogo (bola, poção, revive), e mostra se a conta é VIP.
 - Automações opcionais do hub: voltar à hunt depois de desmaiar, chocar ovo, vender ao NPC pokémon do Depot (desligado por padrão) e reabastecer na loja de ouro.
+- **Finanças**: extrato de ouro, gemas e diamantes por conta e por dia, lucro realizado das revendas e comparação das contas.
+- **Shiny e drops raros**: a galeria de cada shiny capturado, shiny de ovo e drop raro.
 
 ## Regras do jogo que o hub segue
 
@@ -32,6 +34,7 @@ Os [Termos do Pokeidle.io](https://pokeidle.io/terms), seção 5, permitem autom
 | Só comandos que a tela oficial manda | O Guardião barra qualquer outro e limita a 10 por minuto por conta |
 | Mercado | As leituras automáticas (as mesmas consultas da tela oficial) vão no máximo uma a cada 5 s no total, o intervalo do botão Atualizar do próprio jogo, e cada conta no máximo uma a cada 10 s. O hub nunca anuncia e nunca compra sozinho: a compra (um anúncio ou "Comprar em quantidade") sai só do seu clique em Confirmar, com o mesmo pedido da tela do jogo, respeitando a retenção de 2 min e o sorteio da liberação |
 | Negociar entre as suas contas só pelo Mercado | O hub não move nada entre contas |
+| Pedra comprada no Mercado fica presa na conta | O hub não conta "ganho na revenda" de pedra e não avisa oferta de pedra como revenda |
 | Diamantes e Gemas | Diamantes nunca são gastos. Gemas só numa compra no Mercado que você confirma, e só com a opção ligada em Preferências > Compras (desligada por padrão) |
 | Código de duas etapas | O hub não mexe no código: se a conta pede o código para comprar no RMT, a compra termina na janela do jogo |
 | Discord | O hub não entra no seu Discord, não clica no bot e não lê o seu privado. Você copia o código do #reedem-codes e o hub manda o mesmo /resgatar do chat do jogo |
@@ -52,7 +55,7 @@ Baixe na página de **versões** (Releases) do repositório:
 | Arquivo | Para quem |
 | --- | --- |
 | `PokeIdle-Hub-<versão>-instalador.exe` | Windows, o jeito mais simples. Instala no seu usuário (sem pedir administrador) e **se atualiza sozinho** |
-| `PokeIdle-Hub-<versão>-portatil.exe` | Windows, sem instalar (pendrive, pasta sua). Avisa quando sai versão nova, mas a troca é manual |
+| `PokeIdle-Hub-<versão>-portatil.exe` | Windows, sem instalar (pendrive, pasta sua). Avisa quando sai versão nova; com um clique, baixa a nova para a mesma pasta, confere o SHA-256 e abre |
 | `PokeIdle-Hub-<versão>.AppImage` ou `pokeidle-hub_<versão>_amd64.deb` | Linux. Precisa do chaveiro do sistema (GNOME Keyring ou KWallet) para guardar as contas cifradas |
 
 **O Windows pode mostrar "O Windows protegeu o computador"**: o instalador ainda não tem assinatura digital paga. Clique em **Mais informações › Executar assim mesmo**. O código está todo aqui no repositório para quem quiser conferir.
@@ -119,6 +122,12 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Comprar no Mercado (Mercado > Itens observados ou Pokémon à venda):** o botão Comprar abre a compra de um anúncio da vitrine ou a compra em quantidade de um item (o jogo junta os anúncios mais baratos, cada um pelo preço dele, e mostra o total). Escolha a conta, confira e confirme. Em Gemas, só ligando em Preferências > Compras. O hub avisa quando o vendedor é uma conta sua: negociar entre as suas contas só vale pelo Mercado e não se desfaz.
 - **Comprar agora na loja de ouro (janela da conta > Poções e bolas):** poção, revive ou pokébola, até 9.999 por vez, com o seu clique. Não conta no limite do dia do reabastecer.
 - **Diamantes do Discord (janela da conta > Discord):** cole o código do canal #reedem-codes (tag IDLE ou convites) e resgate naquela conta. A aba mostra o que o jogo respondeu e como está a tag IDLE. O código vale uma vez só; o hub guarda só o começo dele em `dados/discord-resgates.json`.
+- **Finanças (barra lateral):** **Extrato** com o que entrou e saiu de ouro, gemas e diamantes, por conta e por dia, em 7, 30 ou 90 dias: caça, vendas no Mercado e ao NPC, loja de ouro, compras no Mercado e diamantes do voto e do Discord. **Lucro realizado:** cada venda no Mercado ligada à compra do mesmo item (o hub liga sozinho quando só há uma compra possível; nas outras, você escolhe). **Comparar contas:** XP/h, ouro/h, dias ativos e quedas lado a lado. Fica em `dados/livro-caixa.json`.
+- **Shiny e drops raros (Sua conta):** a galeria de cada shiny capturado, shiny de ovo e drop raro, com data, conta e hunt, com filtro e busca. Fica em `dados/galeria.json`.
+- **Meta de ouro (janela da conta > Resumo > Planejar nível e ouro):** diga quanto ouro quer ter e o hub mostra quando chega, pelo lucro por hora de agora (ouro da caça menos poções, revives e bolas).
+- **Avisos do Mercado que abrem a compra:** o aviso de item abaixo do alvo ou de oferta abre a compra já preenchida. O aviso novo de pokémon da vitrine (por ganho na revenda em ouro ou gemas, ou por nota final) faz o mesmo. A compra continua saindo só do seu clique em Confirmar.
+- **Atualizar a versão portátil com um clique:** o botão de atualização baixa o portátil novo para a mesma pasta, confere o SHA-256 publicado pelo GitHub e abre a versão nova.
+- **Ícones de reserva (Preferências > Aparência, ligado por padrão):** os ícones do jogo vêm sempre primeiro. Só quando um não carrega, o hub usa o sprite do projeto aberto [PokeAPI/sprites](https://github.com/PokeAPI/sprites), pelo número da Pokédex. Megas e formas especiais ficam com a pokébola. Cada sprite é baixado uma vez, só o que faltou, e fica em `dados/`: o repositório continua sem nenhuma imagem.
 - **Novidades:** depois de cada atualização, o hub mostra uma vez o que mudou. Para ver de novo: **Hub > Novidades**.
 - **Relatar um problema (Hub > Relatar um problema):** salva um relatório de erro em texto (versão, sistema e as últimas linhas do registro) para anexar no GitHub. Sessões, senhas, cookies, o webhook, e-mails, o seu usuário do PC e os nicks ficam de fora; a janela mostra o texto inteiro antes. O hub não envia nada sozinho.
 - Avisos novos: venda no mercado (gemas, ouro ou os dois), mensagem privada, voto liberado e objetivo vencendo.
@@ -166,6 +175,8 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 ## Apoie o projeto
 
 O PokeIdle Hub é gratuito. Se ele te ajuda, qualquer doação é bem-vinda e ajuda a manter as atualizações. Doar não libera nada a mais: todas as funções são para todo mundo.
+
+A doação é para o software, nunca por algo do jogo: o autor não troca doação por pokémon, item, ouro, diamante ou serviço no jogo (os Termos do jogo proíbem negociar por fora do Mercado).
 
 - **Pix (chave aleatória):** `4d973305-ce10-43e7-b1a6-ca7a3d178afc`
 - **Recebe:** Anderson Lucas Moreira

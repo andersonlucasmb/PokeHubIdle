@@ -50,6 +50,8 @@ export const MODULOS = {
   xpShareHeld: 'shared/xp-share-held.mjs',
   // Códigos do Discord (o formato do código do /resgatar)
   convites: 'shared/convites.mjs',
+  // Itens que ficam presos na conta quando comprados no Mercado (não dá para anunciar de novo)
+  itemPreso: 'shared/item-preso.mjs',
 };
 
 const CATALOGOS = {
@@ -61,7 +63,7 @@ const CATALOGOS = {
   itens: { caminho: 'assets/items.json', opcional: true }, // nomes, categoria (heal, revive) e cura dos itens
 };
 
-const OPCIONAIS = new Set(['ajustes', 'ramificadas', 'tetoCaptura', 'capturaDegrau', 'analyser', 'sazonal', 'chocadeira', 'taxa', 'ginasios', 'potencial', 'vendaEspeciais', 'torre', 'termos', 'prey', 'passe', 'inicial', 'xpShareHeld', 'convites']);
+const OPCIONAIS = new Set(['ajustes', 'ramificadas', 'tetoCaptura', 'capturaDegrau', 'analyser', 'sazonal', 'chocadeira', 'taxa', 'ginasios', 'potencial', 'vendaEspeciais', 'torre', 'termos', 'prey', 'passe', 'inicial', 'xpShareHeld', 'convites', 'itemPreso']);
 
 // Onde um arquivo do site fica no disco. Arquivos da raiz do site vão para raiz/.
 const localDe = (pasta, caminhoNoSite) => join(pasta, ...(caminhoNoSite.includes('/') ? caminhoNoSite : `raiz/${caminhoNoSite}`).split('/'));

@@ -46,6 +46,11 @@ const ESTADOS = {
   'conta-discord': "document.getElementById('abrir-conta').click(); await new Promise(r => setTimeout(r, 600)); document.querySelector('#conta-dialogo [data-aba=\"discord\"]').click(); await new Promise(r => setTimeout(r, 900));",
   'compra-anuncio': "document.querySelector('[data-acao=\"mercado-pokemon\"]').click(); await new Promise(r => setTimeout(r, 900)); document.querySelector('#mercado-corpo .mk-comprar-pk').click(); await new Promise(r => setTimeout(r, 900));",
   'compra-lote': "document.querySelector('[data-acao=\"mercado\"]').click(); await new Promise(r => setTimeout(r, 900)); document.querySelector('#mercado-corpo .mk-comprar').click(); await new Promise(r => setTimeout(r, 900)); document.getElementById('compra-qtd').value = '60'; document.getElementById('compra-cotar').click(); await new Promise(r => setTimeout(r, 900));",
+  'financas-extrato': "document.querySelector('[data-acao=\"financas:extrato\"]').click(); await new Promise(r => setTimeout(r, 900));",
+  'financas-lucro': "document.querySelector('[data-acao=\"financas:lucro\"]').click(); await new Promise(r => setTimeout(r, 900));",
+  'financas-comparar': "document.querySelector('[data-acao=\"financas:comparar\"]').click(); await new Promise(r => setTimeout(r, 900));",
+  galeria: "document.querySelector('[data-acao=\"galeria\"]').click(); await new Promise(r => setTimeout(r, 900));",
+  'conta-plano-ouro': "document.getElementById('abrir-conta').click(); await new Promise(r => setTimeout(r, 900)); const c = document.getElementById('plano-ouro'); c.value = '100000000'; c.dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 900)); document.getElementById('plano-area').scrollIntoView();",
   'prefs-discord': "await abrirPrefs(); document.getElementById('prefs-discord').checked = true; await salvarPrefsTela(); document.getElementById('prefs-discord').scrollIntoView();",
   // os mesmos, com o "Como funciona" aberto
   'caca-xp-info': "document.querySelector('[data-acao=\"caca:xp\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelector('dialog[open] .info-botao:not([hidden])')?.click();",

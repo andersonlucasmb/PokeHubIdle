@@ -5,6 +5,18 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.0.8',
+    itens: [
+      'Finanças (barra lateral): Extrato com o que entrou e saiu de ouro, gemas e diamantes por conta e por dia (caça, vendas no Mercado e ao NPC, loja de ouro, compras no Mercado, diamantes do voto e do Discord), Lucro realizado das revendas e Comparar contas lado a lado.',
+      'Shiny e drops raros (Sua conta): a galeria de cada shiny capturado, shiny de ovo e drop raro, com data, conta e hunt.',
+      'Meta de ouro: em Conta > Resumo, "Ouro até" diz quando a conta chega lá no lucro por hora de agora (ouro da caça menos poções, revives e bolas).',
+      'Mercado: o aviso de item abaixo do alvo ou de oferta abre a compra já preenchida, e há um aviso novo de pokémon da vitrine por ganho na revenda ou nota final. A compra continua saindo só do seu clique em Confirmar.',
+      'Mercado: pedra comprada no Mercado fica presa na conta (o jogo não deixa anunciar de novo). O hub tirou o "ganho na revenda" das pedras e não avisa mais oferta de pedra como revenda.',
+      'Versão portátil: o botão de atualização baixa o portátil novo para a mesma pasta, confere o SHA-256 publicado pelo GitHub e abre a versão nova.',
+      'Ícones de reserva: quando o ícone de um pokémon não carrega do jogo, o hub usa o sprite do projeto aberto PokeAPI (pelo número da Pokédex). Os ícones do jogo vêm sempre primeiro; desligue em Preferências > Aparência.',
+    ],
+  },
+  {
     versao: '1.0.7',
     itens: [
       'Comprar no Mercado da Comunidade pelo hub: em Mercado, o botão Comprar abre a compra de um anúncio da vitrine de pokémon ou a compra em quantidade de um item (o jogo junta os anúncios mais baratos e mostra o total antes). Você escolhe a conta e confirma; o hub nunca compra sozinho no Mercado.',

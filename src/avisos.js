@@ -91,6 +91,8 @@ export function normalizarPrefs(p = {}) {
     },
     // Compras pelo hub: no Mercado da Comunidade, em Gemas só com esta opção ligada (Gemas valem dinheiro).
     compras: { gemas: p.compras?.gemas === true },
+    // Ícones de reserva (PokeAPI) quando o do jogo não carrega: ligado até a pessoa desligar.
+    icones: { reserva: p.icones?.reserva !== false },
     tema: ['atual', 'pokeidle', 'pokeidle-escuro', 'campeonato', 'mistica', 'pokebola'].includes(p.tema) ? p.tema : 'pokeidle',
     bandeja: {
       fecharParaBandeja: b.fecharParaBandeja !== false,
@@ -226,14 +228,36 @@ export function condicoesDoHub({ contas = [], lives = [], livesLogado = {}, extr
   }
   for (const m of mercadoAbaixo) {
     c.push({ chave: `mercado:${m.itemId}`, tipo: 'mercado', ativo: true, esperarMs: 0,
-      titulo: `Mercado: ${m.nome} abaixo do seu alvo`, texto: m.texto ?? 'Confira no jogo antes de comprar.', alvo: 'mercado' });
+      titulo: `Mercado: ${m.nome} abaixo do seu alvo`, texto: m.texto ?? 'Confira no jogo antes de comprar.', alvo: m.moeda ? `compra:item:${m.itemId}:${m.moeda}` : 'mercado' });
   }
   // Oferta boa sem alvo cadastrado: um aviso por preço (se aparecer um anúncio ainda menor, avisa de novo).
   for (const o of mercadoOfertas) {
     c.push({ chave: `oferta:${o.itemId}:${o.moeda}:${o.min}`, tipo: 'mercado', ativo: true, esperarMs: 0,
-      titulo: `Mercado: ${o.nome} ${o.veredito} (${o.pct}% da média)`, texto: o.texto ?? 'Confira no jogo antes de comprar.', alvo: 'mercado' });
+      titulo: `Mercado: ${o.nome} ${o.veredito} (${o.pct}% da média)`, texto: o.texto ?? 'Confira no jogo antes de comprar.', alvo: `compra:item:${o.itemId}:${o.moeda === 'orb' ? 'orb' : 'gold'}` });
   }
   return c;
+}
+
+/**
+ * Pokémon da vitrine que passam do que você marcou (ganho na revenda em ouro ou gemas, ou nota na forma final).
+ * Um aviso por anúncio; clicar abre a compra (que ainda pede o seu clique em Confirmar). No máximo 5 por vez.
+ *  anuncios: [{ id, nome, shiny, nivel, preco, moeda, ganho, final: { nome, nota } }] · alerta: { ligado, ganhoOuro, ganhoGemas, notaFinal }
+ */
+export function condicoesDaVitrine(anuncios = [], alerta = {}, max = 5) {
+  if (!alerta?.ligado) return [];
+  const passa = (x) => (x.moeda === 'orb'
+    ? alerta.ganhoGemas != null && x.ganho != null && x.ganho >= alerta.ganhoGemas
+    : alerta.ganhoOuro != null && x.ganho != null && x.ganho >= alerta.ganhoOuro)
+    || (alerta.notaFinal != null && Number(x.final?.nota) >= alerta.notaFinal);
+  const unid = (x) => (x.moeda === 'orb' ? 'gemas' : 'de ouro');
+  return anuncios.filter((x) => x?.id != null && passa(x)).slice(0, max).map((x) => ({
+    chave: `vitrine:${x.id}:${x.preco}`, tipo: 'mercado', ativo: true, esperarMs: 0,
+    titulo: `Mercado: ${x.shiny ? 'Shiny ' : ''}${x.nome ?? 'pokémon'}${x.nivel ? ` nível ${x.nivel}` : ''} por ${Number(x.preco).toLocaleString('pt-BR')} ${unid(x)}`,
+    texto: [x.ganho != null ? `Ganho na revenda: ${x.ganho > 0 ? '+' : ''}${Number(x.ganho).toLocaleString('pt-BR')} ${unid(x)} (estimativa pela Tabela de Preços).` : null,
+      x.final?.nota != null ? `Nota na forma final${x.final.nome ? ` (${x.final.nome})` : ''}: ${Number(x.final.nota).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.` : null,
+      'Clique para abrir a compra: ela só sai com o seu clique em Confirmar.'].filter(Boolean).join(' '),
+    alvo: `compra:pk:${x.id}`,
+  }));
 }
 
 export class Vigia {

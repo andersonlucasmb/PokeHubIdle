@@ -3,7 +3,13 @@
 // resumo: { itemId: { anuncios, minGold, minOrb } }, medias: { itemId: { gold: { media, unidades }, orb: {...} } } }.
 
 export const INTERVALO_MIN = 5; // minutos entre leituras (no mínimo)
-export const CONFIG_PADRAO = Object.freeze({ ativo: false, aCadaMin: 10, observados: [], ordemPk: 'nota' });
+export const CONFIG_PADRAO = Object.freeze({ ativo: false, aCadaMin: 10, observados: [], ordemPk: 'nota', alertaPk: { ligado: false, ganhoOuro: null, ganhoGemas: null, notaFinal: null } });
+
+// Aviso de pokémon da vitrine: ganho na revenda a partir de X (ouro ou gemas) ou nota na forma final a partir de N.
+export function normalizarAlertaPk(a = {}) {
+  const num = (v, max) => (v == null || v === '' || !(Number(v) > 0) ? null : Math.min(max, Math.floor(Number(v) * 100) / 100));
+  return { ligado: a?.ligado === true, ganhoOuro: num(a?.ganhoOuro, 1e15), ganhoGemas: num(a?.ganhoGemas, 1e12), notaFinal: num(a?.notaFinal, 10) };
+}
 
 const inteiro = (v, min, max) => Math.min(max, Math.max(min, Math.floor(Number(v) || 0)));
 
@@ -20,7 +26,7 @@ export function normalizarConfig(c = {}) {
     }));
   // Ordem da lista de pokémon à venda: maior nota final, maior ganho em ouro ou maior ganho em gemas.
   const ordemPk = ['ouro', 'gemas'].includes(c.ordemPk) ? c.ordemPk : 'nota';
-  return { ativo: !!c.ativo, aCadaMin: inteiro(c.aCadaMin ?? 10, INTERVALO_MIN, 240), observados, ordemPk };
+  return { ativo: !!c.ativo, aCadaMin: inteiro(c.aCadaMin ?? 10, INTERVALO_MIN, 240), observados, ordemPk, alertaPk: normalizarAlertaPk(c.alertaPk) };
 }
 
 /** Junta resumo e médias numa linha por item. */

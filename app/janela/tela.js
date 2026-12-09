@@ -177,6 +177,15 @@ async function carregarIcones() {
   // Primeiras tentativas logo em seguida (o catálogo costuma chegar em segundos), depois a cada 30 s.
   if (!completo && ++tentativasIcones < 12) setTimeout(carregarIcones, tentativasIcones <= 3 ? 4000 : 30_000);
   if (icones?.atlas) prepararRecortes();
+  // Depois de algumas tentativas sem a folha do jogo, as pokébolas no lugar dos ícones passam a pedir a reserva.
+  else if (podeUsarReserva()) repintarBolas();
+}
+// Ícones de reserva (PokeAPI): só quando o do jogo não veio. A folha de ícones tem prioridade sempre.
+let atlasFalhou = false;
+const podeUsarReserva = () => !!icones?.atlas || atlasFalhou || tentativasIcones >= 4;
+function repintarBolas() {
+  document.querySelectorAll('.ic-pk[data-pintado="bola"]').forEach((el) => { delete el.dataset.pintado; });
+  pintarIcones(document.body);
 }
 
 // Na folha do jogo cada desenho ocupa só parte da célula de 64 px (de 12 a 61 px, medido em 25/11): o hub
@@ -216,6 +225,15 @@ function prepararRecortes() {
     document.querySelectorAll('.ic-pk[data-pintado]').forEach((el) => { delete el.dataset.pintado; });
     pintarIcones(document.body);
   };
+  // A folha do jogo não carregou: os ícones ficam sem ela (retrato do jogo e, depois, a reserva).
+  img.onerror = () => {
+    if (icones?.atlas !== a) return;
+    atlasFalhou = true;
+    icones = { ...icones, atlas: null };
+    recortando = null;
+    document.querySelectorAll('.ic-pk[data-pintado]').forEach((el) => { delete el.dataset.pintado; });
+    pintarIcones(document.body);
+  };
   img.src = a.imagem;
 }
 carregarIcones();
@@ -231,15 +249,21 @@ function icPk(lt, px = 22, classe = '') {
 }
 const retratos = new Map(); // looktype -> Promise<dataURL|null>
 const retratosProntos = new Map(); // looktype -> dataURL (para repintar sem piscar)
+const reservasUsadas = new Set(); // looktypes desenhados com o sprite de reserva (PokeAPI)
+const semDesenho = new Set(); // looktypes que ficaram sem retrato e sem reserva (pokébola)
 function retratoDe(lt) {
   if (!retratos.has(lt)) {
     retratos.set(lt, (async () => {
-      const q = await window.hub.retrato(Number(lt));
+      // Primeiro o retrato do jogo; sem ele, o sprite de reserva (PokeAPI), se estiver ligado.
+      let q = await window.hub.retrato(Number(lt)).catch(() => null);
+      if (!q) q = await window.hub.reserva(Number(lt)).catch(() => null);
       if (!q) return null;
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.src = q.imagem;
       await img.decode();
+      if (!(q.w > 0) || !(q.h > 0)) q = { ...q, x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
+      if (q.reserva) reservasUsadas.add(lt);
       // Recorta o quadro e tira a sobra transparente, para o desenho preencher o ícone.
       const c = document.createElement('canvas');
       c.width = q.w; c.height = q.h;
@@ -256,7 +280,7 @@ function retratoDe(lt) {
       const url = o.toDataURL();
       retratosProntos.set(lt, url);
       return url;
-    })().catch(() => null));
+    })().catch(() => null).then((url) => { if (!url) semDesenho.add(lt); return url; }));
   }
   return retratos.get(lt);
 }
@@ -293,6 +317,7 @@ function pintarIcones(raiz) {
       const pintarRetrato = (url) => {
         el.classList.remove('ic-pk-bola');
         el.classList.add('ic-pk-retrato');
+        el.classList.toggle('ic-pk-reserva', reservasUsadas.has(lt));
         el.style.backgroundImage = `url("${url}")`;
         el.dataset.pintado = '1';
       };
@@ -302,10 +327,10 @@ function pintarIcones(raiz) {
       const bola = icones?.bolas?.['1'];
       el.style.backgroundImage = bola ? `url("${bola}")` : '';
       el.dataset.pintado = 'bola';
-      if (a && lt > 1) retratoDe(lt).then((url) => { if (url && el.isConnected && Number(el.dataset.lt) === lt) pintarRetrato(url); });
+      if (lt > 1 && podeUsarReserva()) retratoDe(lt).then((url) => { if (url && el.isConnected && Number(el.dataset.lt) === lt) pintarRetrato(url); });
       continue;
     }
-    el.classList.remove('ic-pk-bola');
+    el.classList.remove('ic-pk-bola', 'ic-pk-retrato', 'ic-pk-reserva');
     const [rx, ry, lado] = recortes.get(el.dataset.lt) ?? [0, 0, a.cell];
     const k = px / lado;
     el.style.width = `${px}px`;
@@ -338,18 +363,40 @@ window.hub.aoAtualizar((d) => {
 function desenharAtualizacao() {
   const a = dados.atualizacao;
   const b = $('atualizar');
-  const pronta = a?.situacao === 'pronta';
-  const disponivel = a?.situacao === 'disponivel';
-  b.hidden = !(pronta || disponivel);
+  const sit = a?.situacao;
+  b.hidden = !['pronta', 'disponivel', 'baixando-portatil', 'portatil-pronta'].includes(sit);
   if (b.hidden) return;
-  b.dataset.acao = pronta ? 'instalar' : 'pagina';
-  b.textContent = pronta ? `Atualizar para ${a.versaoNova}` : `Versão ${a.versaoNova} no GitHub`;
-  b.title = pronta ? `A versão ${a.versaoNova} já foi baixada e conferida. Clique para reiniciar o hub e instalar (ou ela instala sozinha quando você fechar o hub).`
-    : `Há uma versão nova do hub (você está na ${a.versao}). Clique para abrir a página de versões no GitHub.`;
+  const portatil = a.modo === 'portatil';
+  b.disabled = sit === 'baixando-portatil';
+  if (sit === 'pronta') {
+    b.dataset.acao = 'instalar';
+    b.textContent = `Atualizar para ${a.versaoNova}`;
+    b.title = `A versão ${a.versaoNova} já foi baixada e conferida. Clique para reiniciar o hub e instalar (ou ela instala sozinha quando você fechar o hub).`;
+  } else if (sit === 'baixando-portatil') {
+    b.dataset.acao = '';
+    b.textContent = `Baixando ${a.versaoNova}… ${a.progresso ?? 0}%`;
+    b.title = 'Baixando a versão portátil nova do GitHub para a mesma pasta. Depois o hub confere o SHA-256 do arquivo.';
+  } else if (sit === 'portatil-pronta') {
+    b.dataset.acao = 'abrir-portatil';
+    b.textContent = `Abrir a versão ${a.versaoNova}`;
+    b.title = `O portátil ${a.arquivo ?? ''} foi baixado para a mesma pasta e conferido (SHA-256 do GitHub). Clique para fechar este hub e abrir o novo. O arquivo antigo fica na pasta; apague quando quiser.`;
+  } else if (portatil) {
+    b.dataset.acao = 'baixar-portatil';
+    b.textContent = `Baixar a versão ${a.versaoNova}`;
+    b.title = `Há uma versão nova do hub (você está na ${a.versao}). Clique para baixar o portátil novo do GitHub para a mesma pasta; o hub confere o arquivo antes de deixar abrir.${a.erro ? ` Da última vez: ${a.erro}.` : ''}`;
+  } else {
+    b.dataset.acao = 'pagina';
+    b.textContent = `Versão ${a.versaoNova} no GitHub`;
+    b.title = a.modo === 'bat' ? `Há uma versão nova do hub (você está na ${a.versao}). Você abre o hub pelo código (iniciar.bat): atualize o código (git pull) e rode de novo. Clique para abrir a página de versões.`
+      : `Há uma versão nova do hub (você está na ${a.versao}). Clique para abrir a página de versões no GitHub.`;
+  }
 }
-$('atualizar').addEventListener('click', (ev) => {
-  if (ev.currentTarget.dataset.acao === 'instalar') window.hub.instalarAtualizacao();
-  else window.hub.paginaDaAtualizacao();
+$('atualizar').addEventListener('click', async (ev) => {
+  const acao = ev.currentTarget.dataset.acao;
+  if (acao === 'instalar') window.hub.instalarAtualizacao();
+  else if (acao === 'baixar-portatil') { ev.currentTarget.disabled = true; const r = await window.hub.baixarPortatil(); if (!r?.ok && r?.motivo) { ev.currentTarget.disabled = false; ev.currentTarget.title = `Não baixou: ${r.motivo}. Clique para tentar de novo.`; } }
+  else if (acao === 'abrir-portatil') window.hub.abrirPortatil();
+  else if (acao === 'pagina') window.hub.paginaDaAtualizacao();
 });
 
 function desenharTopo() {
@@ -1726,6 +1773,8 @@ function executarAcao(acao) {
   else if (tipo === 'flutuante') alternarFlutuante();
   else if (tipo === 'atalhos') abrirAtalhos();
   else if (tipo === 'ranking') abrirRanking();
+  else if (tipo === 'financas') abrirFinancas(qual);
+  else if (tipo === 'galeria') abrirGaleria();
   else if (['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe', 'novidades', 'problema'].includes(tipo)) abrirAlvo(tipo);
 }
 lateral.addEventListener('click', (e) => {
@@ -2196,6 +2245,7 @@ const mesmoFiltro = (a, b) => a.moeda === b.moeda && !!a.soShiny === !!b.soShiny
 const textoFiltro = (f) => [f.moeda === 'gold' ? 'só ouro' : f.moeda === 'orb' ? 'só gemas' : 'todas as moedas', f.soShiny ? 'só shiny' : null, f.notaMin ? `nota ${String(f.notaMin).replace('.', ',')}+ agora` : null, f.outland === 'sem' ? 'sem Outland' : f.outland === 'so' ? 'só Outland' : null].filter(Boolean).join(', ');
 const moedaTxt = (v) => (v == null ? '—' : inteiro(v));
 const revendaTxt = (r) => {
+  if (r?.preso) return '<span class="contagem-mini" title="Pedra comprada no Mercado fica presa na conta: dá para usar (evoluir, refinar), mas o jogo não deixa anunciar de novo.">fica presa: não revende</span>';
   const parte = (v, u) => (v == null ? null : `<span class="${v > 0 ? 'risco-ok' : ''}">${comSinal(v)} <small>${u}</small></span>`);
   const partes = [parte(r?.ouro, 'ouro'), parte(r?.gemas, 'gemas')].filter(Boolean);
   return partes.length ? partes.join('<br>') : '—';
@@ -2217,10 +2267,10 @@ function desenharMercado(d) {
       <td class="n" data-v="${o.revenda?.ouro ?? o.revenda?.gemas ?? -1e18}">${revendaTxt(o.revenda)}</td>
       <td><input type="number" min="0" class="mk-alvo" data-i="${i}" data-moeda="Gold" value="${o.alvoGold ?? ''}" placeholder="ouro"></td>
       <td><input type="number" min="0" class="mk-alvo" data-i="${i}" data-moeda="Orb" value="${o.alvoOrb ?? ''}" placeholder="gemas"></td>
-      <td class="mk-acoes"><button type="button" class="botao-pequeno mk-comprar" data-item="${o.itemId}" data-nome="${esc(o.nome)}" data-moeda="gold">Comprar</button><button type="button" class="mk-tirar" data-i="${i}" aria-label="Parar de observar ${esc(o.nome)}">×</button></td></tr>`;
+      <td class="mk-acoes"><button type="button" class="botao-pequeno mk-comprar" data-item="${o.itemId}" data-nome="${esc(o.nome)}" data-moeda="gold"${o.preso ? ' data-preso="1"' : ''}>Comprar</button><button type="button" class="mk-tirar" data-i="${i}" aria-label="Parar de observar ${esc(o.nome)}">×</button></td></tr>`;
   });
   const ordemVd = { excepcional: 0, otimo: 1, bom: 2, justo: 3, caro: 4 };
-  const desc = (d.avaliados ?? []).map((x) => `<tr><td class="hunt">${icItem(x.itemId, 22)}<b>${esc(x.nome)}</b></td><td>${x.nomeMoeda}</td><td data-v="${ordemVd[x.veredito?.id] ?? 9}">${seloVeredito(x.veredito)}${x.deSempre ? ` <span class="contagem-mini" title="O menor anúncio está assim há horas (mediana das últimas leituras: ${inteiro(x.medianaRecente)}). É o preço de agora; a média de 7 dias está velha.">preço de sempre</span>` : ''}</td><td class="n">${inteiro(x.min)}</td><td class="n">${inteiro(x.media)}</td><td class="n" data-v="${x.razao}">${x.veredito.pct}%</td><td class="n${x.lucroUn > 0 ? ' risco-ok' : ''}">${comSinal(x.lucroUn)}</td><td class="n">${inteiro(x.vendidos)}</td><td><button type="button" class="botao-pequeno mk-comprar" data-item="${x.itemId}" data-nome="${esc(x.nome)}" data-moeda="${x.moeda === 'orb' ? 'orb' : 'gold'}">Comprar</button></td></tr>`);
+  const desc = (d.avaliados ?? []).map((x) => `<tr><td class="hunt">${icItem(x.itemId, 22)}<b>${esc(x.nome)}</b></td><td>${x.nomeMoeda}</td><td data-v="${ordemVd[x.veredito?.id] ?? 9}">${seloVeredito(x.veredito)}${x.deSempre ? ` <span class="contagem-mini" title="O menor anúncio está assim há horas (mediana das últimas leituras: ${inteiro(x.medianaRecente)}). É o preço de agora; a média de 7 dias está velha.">preço de sempre</span>` : ''}</td><td class="n">${inteiro(x.min)}</td><td class="n">${inteiro(x.media)}</td><td class="n" data-v="${x.razao}">${x.veredito.pct}%</td><td class="n${x.lucroUn > 0 ? ' risco-ok' : ''}">${x.preso ? '<span class="contagem-mini" title="Pedra comprada no Mercado fica presa na conta: o jogo não deixa anunciar de novo.">presa</span>' : comSinal(x.lucroUn)}</td><td class="n">${inteiro(x.vendidos)}</td><td><button type="button" class="botao-pequeno mk-comprar" data-item="${x.itemId}" data-nome="${esc(x.nome)}" data-moeda="${x.moeda === 'orb' ? 'orb' : 'gold'}"${x.preso ? ' data-preso="1"' : ''}>Comprar</button></td></tr>`);
   for (const b of document.querySelectorAll('#mercado-abas [data-mk-aba]')) { b.setAttribute('aria-pressed', String(b.dataset.mkAba === mercadoAba)); b.setAttribute('aria-selected', String(b.dataset.mkAba === mercadoAba)); b.tabIndex = b.dataset.mkAba === mercadoAba ? 0 : -1; }
   const leitura = '<p class="caca-nota">O monitor só LÊ o mercado, com a mesma consulta que a tela oficial faz, passando pelo Guardião. O hub nunca anuncia e nunca compra sozinho: o botão Comprar abre a compra, que só sai com o seu clique em Confirmar, numa conta que você escolhe. Com a tela do jogo aberta no hub a conexão leve fica pausada e a leitura espera.</p>';
   const abaItens = `
@@ -2316,9 +2366,27 @@ function blocoPotencial(d) {
     </div>
     <p class="caca-nota fica${pendente ? ' vt-pendente' : ''}" id="vt-aviso">${pendente ? `Filtro novo (${textoFiltro(esc0)}): aperte <b>Ler agora</b> para ler a vitrine com ele.` : `Lendo com: ${textoFiltro(ativo)}.`}</p>
     <p class="caca-nota fica">${status} ${inteiro(p.lidos)} anúncios com nota na lista.${cortada}${d.config.ativo && p.precos ? ` Valor de mercado: ${p.precos.fila ? `${inteiro(p.precos.fila)} ${p.precos.fila === 1 ? 'espécie' : 'espécies'} na fila da Tabela de Preços${p.precos.lendo ? ` (lendo ${esc(p.precos.lendo)})` : ''}` : 'fila da Tabela de Preços vazia'}${p.precos.motivo ? `; parada: ${esc(p.precos.motivo)}` : ''}. Radar: uma leitura a cada ${inteiro(p.precos.intervaloS ?? 10)} s com ${inteiro(p.precos.contas ?? 1)} ${p.precos.contas === 1 ? 'conta online' : 'contas online'} (cada conta lê no máximo a cada 10 s; o botão Atualizar do jogo espera 5 s).` : ''}</p>
+    ${blocoAlertaPk(d.config.alertaPk)}
     <div class="tab-potencial">${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Potência', n: true }, { t: 'Nota agora', n: true }, 'Evolução final', { t: 'Nota sobe', n: true }, 'Na Mega', { t: 'Preço', n: true }, { t: 'Valor de mercado (líquido)', n: true }, { t: 'Ganho na revenda', n: true }, 'Vendedor', 'Comprar'], linhas, !d.config.ativo ? 'Ligue o monitor do mercado para o hub ler a vitrine de pokémon.' : ordem !== 'nota' && p.lidos ? `Nenhum anúncio em ${ordem === 'ouro' ? 'ouro' : 'gemas'} na lista lida.` : 'Ainda sem leitura da vitrine.')}</div>
     <p class="caca-nota">Ganho na revenda: o valor de mercado da espécie (vendas reais dos últimos 30 dias na Tabela de Preços do jogo, mesma espécie e shiny, pesando nota e nível parecidos; é a mediana ponderada, que não se deixa puxar por uma venda fora da curva) já sem a taxa do jogo, menos o preço do anúncio, na moeda do anúncio. "na fila": o hub ainda vai ler a Tabela de Preços dessa espécie (as do topo da lista primeiro; enquanto a vitrine está sendo lida, duas páginas da vitrine para cada espécie). É uma estimativa, não garantia de venda. "Mostrar primeiro" troca a ordem na hora, sem nova leitura. Outland: "Sem Outland" usa a mesma opção da tela oficial; "Só Outland" lê a vitrine inteira e guarda só as variantes da Outland (como a leitura vai da maior nota para a menor, pode trazer poucos anúncios).</p>
     <p class="caca-nota">Nota N= da Calculadora do jogo (0 a 10, a força de nascimento dentro da espécie), refeita na forma final com os mesmos IVs, qualidade, potência e shiny: é a mesma conta do "Potencial" da Calculadora. Em linha com mais de um final (Eevee, por exemplo), vale o melhor deles. Mega em coluna à parte (shiny só conta a Mega que tem versão Shiny). Lendário e Mítico não têm nota e ficam fora. O hub folheia a vitrine de pokémon (a mesma consulta da tela oficial, com "Filtrar por: Maior Nota Calculadora", só leitura, pelo Guardião), uma página a cada 10 s, e repete a cada 20 min. Para trocar moeda, shiny, nota mínima ou Outland: escolha acima e aperte Ler agora. Ordem: a de "Mostrar primeiro"; clique no título da coluna para trocar só nesta tabela. Preço em gemas fica depois de todo preço em ouro na ordenação.</p>`;
+}
+
+// Aviso de pokémon da vitrine: ganho na revenda (ouro ou gemas) ou nota na forma final a partir do que você marcar.
+function blocoAlertaPk(a = {}) {
+  const v = (x) => (x == null ? '' : String(x).replace('.', ','));
+  return `<div class="vt-filtro alerta-pk">
+      <label class="chave vt-check"><input type="checkbox" id="alerta-pk-ligado"${a?.ligado ? ' checked' : ''}> Avisar quando aparecer</label>
+      <label class="vt-check">ganho em ouro a partir de <input type="number" min="0" step="10000" id="alerta-pk-ouro" class="alerta-pk-num" value="${v(a?.ganhoOuro)}" placeholder="—"></label>
+      <label class="vt-check">ganho em gemas a partir de <input type="number" min="0" step="10" id="alerta-pk-gemas" class="alerta-pk-num" value="${v(a?.ganhoGemas)}" placeholder="—"></label>
+      <label class="vt-check">ou nota final a partir de <input type="text" inputmode="decimal" maxlength="5" id="alerta-pk-nota" class="vt-nota" value="${v(a?.notaFinal)}" placeholder="—"></label>
+      <button type="button" class="botao-pequeno" id="alerta-pk-salvar">Salvar aviso</button>
+    </div>
+    <p class="caca-nota fica">O aviso sai depois de cada leitura completa da vitrine (monitor ligado), um por anúncio, no tipo "Mercado" das Preferências. Clicar no aviso abre a compra, que só sai com o seu clique em Confirmar.</p>`;
+}
+function lerAlertaPk() {
+  const n = (id) => { const t = String($(id)?.value ?? '').trim().replace(',', '.'); return t === '' || !(Number(t) > 0) ? null : Number(t); };
+  return { ligado: !!$('alerta-pk-ligado')?.checked, ganhoOuro: n('alerta-pk-ouro'), ganhoGemas: n('alerta-pk-gemas'), notaFinal: n('alerta-pk-nota') };
 }
 
 async function salvarMercadoTela(mudancas = {}) {
@@ -2331,7 +2399,7 @@ async function salvarMercadoTela(mudancas = {}) {
     };
     return { itemId: o.itemId, nome: o.nome, alvoGold: alvo('Gold'), alvoOrb: alvo('Orb') };
   });
-  const config = { ativo: d.config.ativo, aCadaMin: Number($('mercado-intervalo').value), observados, ordemPk: d.config.ordemPk ?? 'nota', ...mudancas };
+  const config = { ativo: d.config.ativo, aCadaMin: Number($('mercado-intervalo').value), observados, ordemPk: d.config.ordemPk ?? 'nota', alertaPk: d.config.alertaPk, ...mudancas };
   desenharMercado(await window.hub.salvarMercado(typeof mudancas.observados === 'function' ? { ...config, observados: mudancas.observados(observados) } : config));
 }
 
@@ -2391,7 +2459,7 @@ $('mercado-corpo').addEventListener('click', (e) => {
   const vtOrdem = e.target.closest('[data-vt-ordem]');
   if (vtOrdem) return vtOrdem.dataset.vtOrdem === (mercadoDados?.config?.ordemPk ?? 'nota') ? undefined : salvarMercadoTela({ ordemPk: vtOrdem.dataset.vtOrdem });
   const comprarItem = e.target.closest('.mk-comprar');
-  if (comprarItem) return abrirCompra({ tipo: 'lote', itemId: Number(comprarItem.dataset.item), nome: comprarItem.dataset.nome, moeda: comprarItem.dataset.moeda === 'orb' ? 'orb' : 'gold' });
+  if (comprarItem) return abrirCompra({ tipo: 'lote', itemId: Number(comprarItem.dataset.item), nome: comprarItem.dataset.nome, moeda: comprarItem.dataset.moeda === 'orb' ? 'orb' : 'gold', preso: comprarItem.dataset.preso === '1' });
   const comprarPk = e.target.closest('.mk-comprar-pk');
   if (comprarPk) {
     const x = (mercadoDados?.potencial?.melhores ?? []).find((a) => String(a.id) === comprarPk.dataset.anuncio);
@@ -2400,6 +2468,7 @@ $('mercado-corpo').addEventListener('click', (e) => {
   const tirar = e.target.closest('.mk-tirar');
   if (tirar) return salvarMercadoTela({ observados: (lista) => lista.filter((_, i) => i !== Number(tirar.dataset.i)) });
   if (e.target.id === 'mk-salvar') return salvarMercadoTela();
+  if (e.target.id === 'alerta-pk-salvar') { const a = lerAlertaPk(); return salvarMercadoTela({ alertaPk: a }).then(() => { $('mercado-status').textContent = a.ligado ? 'Aviso de pokémon salvo e ligado.' : 'Aviso de pokémon salvo (desligado).'; }); }
   if (e.target.id === 'mk-adicionar') {
     const nome = $('mk-busca').value.trim().toLowerCase();
     const item = mercadoDados.catalogo.find((c) => c.nome.toLowerCase() === nome) ?? mercadoDados.catalogo.find((c) => c.nome.toLowerCase().includes(nome));
@@ -2427,16 +2496,26 @@ function textoDoPlano(r) {
 }
 async function calcularPlano() {
   if (!contaDialogo.open || contaAba !== 'conta' || !contaAtual) return;
-  const alvos = { alvoTreinador: Number($('plano-treinador').value) || null, alvoPokemon: Number($('plano-pokemon').value) || null };
+  const alvos = { alvoTreinador: Number($('plano-treinador').value) || null, alvoPokemon: Number($('plano-pokemon').value) || null, alvoOuro: Number($('plano-ouro').value) || null };
   const r = await window.hub.planejar(contaAtual, alvos);
   if (!r?.ok) { $('plano-r-treinador').textContent = r?.erro ?? ''; $('plano-r-pokemon').textContent = ''; return; }
   $('plano-r-treinador').textContent = textoDoPlano(r.treinador);
   $('plano-r-pokemon').textContent = r.pokemon ? textoDoPlano(r.pokemon) : 'nenhum pokémon ativo';
   $('plano-nome-pokemon').textContent = r.nomePokemon ?? 'Pokémon';
   desenharEquipeDoPlano(r.equipe);
+  $('plano-r-ouro').textContent = textoDaMetaDeOuro(r.ouro);
   $('plano-nota').textContent = r.fonte === 'abates'
     ? 'Ritmo: abates por hora medidos nesta abertura × XP do abate na hunt × bônus de agora. Quando um bônus acaba (evento, lives, boosts), a conta já desconta dali em diante. Curva de XP conferida com o próprio jogo.'
     : r.fonte === 'medido' ? 'Ritmo: XP por hora medido nesta abertura do hub.' : 'Sem ritmo medido ainda.';
+}
+// Meta de ouro: quanto falta e quando chega no lucro por hora de agora (ouro da caça menos poções, revives e bolas).
+function textoDaMetaDeOuro(o) {
+  if (!o) return '';
+  if (o.falta == null) return `agora: ${inteiro(o.agora)} de ouro`;
+  if (o.falta === 0) return `já tem: ${inteiro(o.agora)} de ouro`;
+  if (o.horas == null) return `faltam ${inteiro(o.falta)} de ouro · ${o.motivo ?? 'sem ritmo medido'}`;
+  const quando = new Date(o.chegaEm).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return `faltam ${inteiro(o.falta)} de ouro · ~${duracao(o.horas)} (${quando}), no lucro de ${inteiro(o.lucroH)}/h: ${inteiro(o.ouroH)}/h da caça − ${inteiro(o.custoH ?? 0)}/h de poções, revives e bolas`;
 }
 function desenharEquipeDoPlano(equipe) {
   const lista = Array.isArray(equipe) ? equipe : [];
@@ -2461,7 +2540,7 @@ function desenharPlano(painel) {
   }
   calcularPlano();
 }
-for (const id of ['plano-treinador', 'plano-pokemon']) {
+for (const id of ['plano-treinador', 'plano-pokemon', 'plano-ouro']) {
   $(id).addEventListener('input', () => { clearTimeout(planoTimer); planoTimer = setTimeout(calcularPlano, 300); });
 }
 
@@ -2499,6 +2578,7 @@ function desenharPrefs() {
   $('prefs-chocadeira').checked = p.chocadeira?.ligado !== false;
   $('prefs-passe').checked = p.passe?.ligado === true;
   $('prefs-compras-gemas').checked = p.compras?.gemas === true;
+  $('prefs-icones-reserva').checked = p.icones?.reserva !== false;
   $('prefs-bandeja').checked = p.bandeja.fecharParaBandeja;
   $('prefs-windows').checked = p.abrirComWindowsReal ?? p.bandeja.abrirComWindows;
   const discord = p.avisos.discord ?? { ligado: false, tipos: {} };
@@ -2535,13 +2615,23 @@ async function salvarPrefsTela() {
     chocadeira: { ligado: $('prefs-chocadeira').checked },
     passe: { ligado: $('prefs-passe').checked },
     compras: { gemas: $('prefs-compras-gemas').checked },
+    icones: { reserva: $('prefs-icones-reserva').checked },
     vendaNpc: { ligado: $('prefs-venda-npc').checked, notaLimite: Number(String($('prefs-venda-nota').value).replace(',', '.')) || 3.5 },
     tema: document.documentElement.dataset.tema || 'pokeidle',
     idioma: $('prefs-idioma').value,
     bandeja: { fecharParaBandeja: $('prefs-bandeja').checked, abrirComWindows: $('prefs-windows').checked },
   });
   $('prefs-status').textContent = 'Salvo.';
+  if (prefsAtuais?.icones?.reserva === false && reservasUsadas.size) esquecerReservas();
+  else if (prefsAtuais?.icones?.reserva !== false && semDesenho.size) { for (const lt of semDesenho) retratos.delete(lt); semDesenho.clear(); repintarBolas(); }
   desenharPrefs();
+}
+// Reserva desligada: tira os sprites do PokeAPI da tela (voltam a pokébola ou o ícone do jogo).
+function esquecerReservas() {
+  for (const lt of reservasUsadas) { retratos.delete(lt); retratosProntos.delete(lt); }
+  reservasUsadas.clear();
+  document.querySelectorAll('.ic-pk.ic-pk-reserva').forEach((el) => { el.classList.remove('ic-pk-reserva', 'ic-pk-retrato'); delete el.dataset.pintado; });
+  pintarIcones(document.body);
 }
 async function abrirPrefs() {
   prefsAtuais = await window.hub.lerPrefs();
@@ -2928,6 +3018,8 @@ function abrirAlvo(alvo) {
   else if (alvo === 'novidades') abrirNovidades();
   else if (alvo === 'problema') abrirProblema();
   else if (alvo.startsWith('conta:')) abrirConta(alvo.slice(6));
+  else if (alvo.startsWith('compra:')) abrirCompraDoAviso(alvo);
+  else if (alvo === 'financas' || alvo === 'galeria') executarAcao(alvo);
   else if (dados?.contas?.some((c) => c.nick === alvo)) { contaAtual = alvo; desenharTopo(); desenharConta(); desenharFeed(); }
 }
 
@@ -3285,6 +3377,7 @@ function blocoCompraLote() {
   const a = compraAtual;
   const moedaBt = (m, rot) => `<button type="button" data-compra-moeda="${m}" aria-pressed="${a.moeda === m}"${m === 'orb' && !compraCtx.gemas ? ' disabled title="Ligue em Preferências > Compras"' : ''}>${rot}</button>`;
   return `<div class="compra-palco">${icItem(a.itemId, 40)}<div class="compra-ficha"><b>${esc(a.nome)}</b><span>Compra em quantidade: o jogo junta os anúncios mais baratos, cada um pelo preço dele, e mostra o total antes.</span></div></div>
+    ${a.preso || compraCotacao?.preso ? '<p class="conta-aviso">Pedra comprada no Mercado fica presa na conta: dá para usar (evoluir, refinar), mas o jogo não deixa anunciar de novo. Compre só o que for usar.</p>' : ''}
     <div class="compra-linha">
       <div class="caca-ordem" role="group" aria-label="Moeda da compra">${moedaBt('gold', 'Em ouro')}${moedaBt('orb', 'Em gemas')}</div>
       <label class="caca-campo">Quantas <input type="number" id="compra-qtd" min="1" max="1000000" step="1" value="${a.qtd ?? ''}" placeholder="ex.: 100"></label>
@@ -3475,3 +3568,172 @@ $('discord-area').addEventListener('click', async (e) => {
   $('discord-status').textContent = 'Código enviado. A resposta do jogo aparece na lista em instantes.';
 });
 $('discord-area').addEventListener('keydown', (e) => { if (e.target.id === 'discord-codigo' && e.key === 'Enter') $('discord-resgatar')?.click(); });
+
+// ---------- aviso do mercado → compra já preenchida ----------
+async function abrirCompraDoAviso(alvo) {
+  const [, tipo, id, moeda] = alvo.split(':');
+  if (tipo === 'item') {
+    await abrirMercado('itens');
+    const nome = mercadoDados?.catalogo?.find((c) => c.itemId === Number(id))?.nome ?? mercadoDados?.observados?.find((o) => o.itemId === Number(id))?.nome ?? `Item ${id}`;
+    const preso = !!mercadoDados?.observados?.find((o) => o.itemId === Number(id))?.preso || !!mercadoDados?.avaliados?.find((o) => o.itemId === Number(id))?.preso;
+    return abrirCompra({ tipo: 'lote', itemId: Number(id), nome, moeda: moeda === 'orb' ? 'orb' : 'gold', preso });
+  }
+  if (tipo === 'pk') {
+    await abrirMercado('pokemon');
+    const x = (mercadoDados?.potencial?.melhores ?? []).find((a) => String(a.id) === String(id));
+    if (x) return abrirCompra({ tipo: 'anuncio', anuncio: x });
+    $('mercado-status').textContent = 'Esse anúncio não está mais na lista lida (vendido, retirado ou fora das maiores notas). Aperte Ler agora.';
+  }
+}
+
+// ---------- finanças: extrato, lucro realizado e as contas lado a lado ----------
+const financasDialogo = $('financas');
+let financasAba = 'extrato';
+let financasDias = 30;
+let financasDados = null;
+const MOEDA_NOME = { ouro: 'Ouro', gemas: 'Gemas', diamantes: 'Diamantes' };
+const valorFin = (v, m) => `<span class="${v > 0 ? 'risco-ok' : v < 0 ? 'fin-saida' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${inteiro(Math.abs(v))}</span> <small class="unid">${m === 'ouro' ? 'ouro' : m}</small>`;
+const dataCurta = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+async function abrirFinancas(aba = null) {
+  if (aba && ['extrato', 'lucro', 'comparar'].includes(aba)) financasAba = aba;
+  if (!financasDialogo.open) { window.hub.sobreposicao(true); financasDialogo.showModal(); }
+  const sel = $('financas-conta');
+  const atual = sel.value;
+  sel.innerHTML = `<option value="">Todas</option>${(dados?.contas ?? []).map((c) => `<option value="${esc(c.nick)}" translate="no">${esc(c.nick)}</option>`).join('')}`;
+  sel.value = (dados?.contas ?? []).some((c) => c.nick === atual) ? atual : '';
+  await carregarFinancas();
+}
+async function carregarFinancas() {
+  for (const b of document.querySelectorAll('#financas-abas [data-fin-aba]')) { const sim = b.dataset.finAba === financasAba; b.setAttribute('aria-pressed', String(sim)); b.setAttribute('aria-selected', String(sim)); b.tabIndex = sim ? 0 : -1; }
+  for (const b of document.querySelectorAll('#financas-periodo [data-dias]')) b.setAttribute('aria-pressed', String(Number(b.dataset.dias) === financasDias));
+  $('financas-conta').closest('label').hidden = financasAba === 'comparar';
+  $('financas-status').textContent = '';
+  financasDados = financasAba === 'comparar' ? await window.hub.comparativo(financasDias) : await window.hub.extrato($('financas-conta').value || null, financasDias);
+  desenharFinancas();
+}
+function desenharFinancas() {
+  const r = financasDados;
+  const corpo = $('financas-corpo');
+  if (!r?.ok) { corpo.innerHTML = `<div class="caca-estado">${esc(r?.erro ?? 'Sem dados.')}</div>`; return; }
+  corpo.innerHTML = financasAba === 'comparar' ? htmlComparativo(r) : financasAba === 'lucro' ? htmlLucro(r) : htmlExtrato(r);
+  aplicarMedidas(corpo);
+  corpo.querySelectorAll('table.caca-tabela').forEach((t, i) => ligarTabela(t, `financas:${financasAba}:${i}`, { chips: [] }));
+}
+function graficoDoExtrato(dias) {
+  const max = Math.max(1, ...dias.map((d) => Math.max(d.entradas, d.saidas)));
+  const w = 100 / dias.length;
+  const barras = dias.map((d, i) => {
+    const he = (d.entradas / max) * 100;
+    const hs = (d.saidas / max) * 100;
+    const dia = `${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}`;
+    return `<rect class="fin-entra" x="${(i * w + w * 0.1).toFixed(2)}" y="${(100 - he).toFixed(2)}" width="${(w * 0.38).toFixed(2)}" height="${Math.max(he, d.entradas ? 0.8 : 0).toFixed(2)}" rx="0.5"><title>${dia}: entrou ${inteiro(d.entradas)} de ouro</title></rect>`
+      + `<rect class="fin-sai" x="${(i * w + w * 0.52).toFixed(2)}" y="${(100 - hs).toFixed(2)}" width="${(w * 0.38).toFixed(2)}" height="${Math.max(hs, d.saidas ? 0.8 : 0).toFixed(2)}" rx="0.5"><title>${dia}: saiu ${inteiro(d.saidas)} de ouro</title></rect>`;
+  }).join('');
+  const marcas = [0, Math.floor((dias.length - 1) / 2), dias.length - 1].map((i) => `<span data-esquerda="${((i + 0.5) * w).toFixed(2)}">${dias[i].dia.slice(8, 10)}/${dias[i].dia.slice(5, 7)}</span>`).join('');
+  return `<div class="pontos-grafico fin-grafico"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Ouro que entrou e que saiu por dia">${barras}</svg><div class="pontos-eixo">${marcas}</div></div>
+    <p class="fin-legenda"><span class="fin-entra-cor"></span>entrou <span class="fin-sai-cor"></span>saiu (ouro, por dia)</p>`;
+}
+function htmlExtrato(r) {
+  const cartao = (m) => {
+    const p = r.porMoeda[m];
+    return `<div><span class="rotulo">${MOEDA_NOME[m]}</span><b class="${p.saldo < 0 ? 'fin-saida' : ''}">${p.saldo > 0 ? '+' : p.saldo < 0 ? '−' : ''}${compacto(Math.abs(p.saldo))}</b><span class="rotulo">entrou ${compacto(p.entradas)} · saiu ${compacto(p.saidas)}</span></div>`;
+  };
+  const cats = r.porCategoria.map((c) => `<tr><td>${esc(c.nome)}</td><td>${esc(MOEDA_NOME[c.moeda])}</td><td class="n" data-v="${c.total}">${valorFin(c.total, c.moeda)}</td><td class="n">${inteiro(c.n)}</td></tr>`);
+  const lanc = r.lancamentos.map((l) => `<tr><td data-v="${l.em}">${esc(dataCurta(l.em))}</td><td translate="no">${esc(l.nick)}</td><td>${esc(r.porCategoria.find((c) => c.cat === l.cat)?.nome ?? l.cat)}</td><td class="quebra">${esc(l.desc)}</td><td class="n" data-v="${l.valor}">${valorFin(l.valor, l.moeda)}</td></tr>`);
+  return `<div class="caca-resumo">${['ouro', 'gemas', 'diamantes'].map(cartao).join('')}<div><span class="rotulo">Ouro por dia</span><b>${r.mediaOuroPorDia != null ? `${r.mediaOuroPorDia >= 0 ? '+' : '−'}${compacto(Math.abs(r.mediaOuroPorDia))}` : '—'}</b><span class="rotulo">${inteiro(r.diasComMovimento)} de ${inteiro(r.dias)} dias com movimento</span></div></div>
+    ${graficoDoExtrato(r.porDia)}
+    <h3 class="conta-sub">Por categoria</h3>
+    ${tabela(['Categoria', 'Moeda', { t: 'Total', n: true }, { t: 'Lançamentos', n: true }], cats, 'Nada registrado no período.')}
+    <h3 class="conta-sub">Lançamentos</h3>
+    ${tabela(['Quando', 'Conta', 'Categoria', 'Descrição', { t: 'Valor', n: true }], lanc, 'Nenhum lançamento no período (fora o ouro dos abates, que entra por dia).')}
+    <p class="caca-nota">Entra o que o hub vê: o ouro dos abates (por dia, do Histórico), as vendas no Mercado (o valor que o jogo diz que você recebeu, já sem a taxa), as vendas ao NPC, as compras no Mercado e na loja de ouro feitas pelo hub (só as que o jogo confirmou ou que entraram no estoque) e os diamantes do voto, do Discord e das compras de diamante. Fica de fora o que você faz na tela do jogo (Loja de diamantes, diárias de anúncio, banco, envio de ouro) e o tempo com a tela do jogo aberta no hub. Os lançamentos ficam em dados/livro-caixa.json por 400 dias.</p>`;
+}
+function htmlLucro(r) {
+  const l = r.lucro ?? { pares: [], totais: { ouro: 0, gemas: 0 }, semLigar: [] };
+  const pares = l.pares.map((p) => `<tr><td class="quebra"><b>${esc(p.desc)}</b><small>comprado: ${esc(p.compraDesc)}</small></td><td translate="no">${esc(p.nick)}</td><td data-v="${p.compradoEm}">${esc(dataCurta(p.compradoEm))}</td><td class="n" data-v="${p.custo}">${inteiro(p.custo)} <small class="unid">${p.moedaCompra}</small></td><td data-v="${p.vendidoEm}">${esc(dataCurta(p.vendidoEm))}</td><td class="n" data-v="${p.recebido}">${inteiro(p.recebido)} <small class="unid">${p.moedaVenda}</small></td><td class="n" data-v="${p.lucro ?? -1e18}">${p.lucro != null ? valorFin(p.lucro, p.moedaVenda) : '<span class="contagem-mini" title="Comprou numa moeda e vendeu na outra: sem lucro numa moeda só.">moedas diferentes</span>'}</td><td class="n">${inteiro(p.dias)}</td><td><button type="button" class="botao-pequeno" data-desligar="${p.vendaId}" title="Desfazer a ligação desta venda com a compra">Desligar</button></td></tr>`);
+  const soltas = l.semLigar.map((v) => `<li><span class="atividade-hora">${esc(dataCurta(v.em))}</span><span translate="no">${esc(v.nick)}</span><b>${esc(v.desc)}</b><span>${valorFin(v.valor, v.moeda)}</span>
+      <select data-ligar="${v.id}" aria-label="Compra de onde veio ${esc(v.desc)}"><option value="">De qual compra veio?</option>${v.opcoes.map((o) => `<option value="${o.id}">${esc(dataCurta(o.em))} · ${esc(o.desc)} · ${inteiro(Math.abs(o.valor))} ${o.moeda}${o.mesmoNome ? ' (mesmo nome)' : ''}</option>`).join('')}<option value="0">Não veio de compra feita pelo hub</option></select></li>`).join('');
+  return `<div class="caca-resumo">
+      <div><span class="rotulo">Lucro em ouro</span><b class="${l.totais.ouro < 0 ? 'fin-saida' : ''}">${l.totais.ouro >= 0 ? '+' : '−'}${compacto(Math.abs(l.totais.ouro))}</b><span class="rotulo">vendas ligadas a compras</span></div>
+      <div><span class="rotulo">Lucro em gemas</span><b class="${l.totais.gemas < 0 ? 'fin-saida' : ''}">${l.totais.gemas >= 0 ? '+' : '−'}${compacto(Math.abs(l.totais.gemas))}</b><span class="rotulo">já sem a taxa do jogo</span></div>
+      <div><span class="rotulo">Revendas</span><b>${inteiro(l.pares.length)}</b><span class="rotulo">no período</span></div>
+      <div><span class="rotulo">Vendas sem ligar</span><b>${inteiro(l.semLigar.length)}</b><span class="rotulo">com compra possível</span></div>
+    </div>
+    ${soltas ? `<h3 class="conta-sub">Vendas para ligar</h3><ol class="fin-soltas">${soltas}</ol>` : ''}
+    <h3 class="conta-sub">Compras revendidas</h3>
+    ${tabela(['Vendido', 'Conta', 'Comprado em', { t: 'Custo', n: true }, 'Vendido em', { t: 'Recebido', n: true }, { t: 'Lucro', n: true }, { t: 'Dias', n: true }, ''], pares, 'Nenhuma venda ligada a uma compra no período.')}
+    <p class="caca-nota">Lucro = o que você recebeu na venda (já sem a taxa do jogo) menos o que pagou na compra feita pelo hub, na mesma moeda. Compra de vários itens: o custo é proporcional à quantidade vendida. O hub liga sozinho quando só uma compra da mesma conta tem o mesmo nome; nos outros casos, escolha acima. Pedra comprada no Mercado fica presa na conta e não se revende.</p>`;
+}
+function htmlComparativo(r) {
+  const linhas = r.contas.map((c) => `<tr${c.principal ? ' class="atual"' : ''}><td class="hunt"><b translate="no">${esc(c.nick)}</b>${c.principal ? ' <span class="contagem-mini">principal</span>' : ''}</td>
+      <td class="n" data-v="${c.horas}">${duracao(c.horas) ?? '0 min'}</td>
+      <td class="n" data-v="${c.totais.xpTr}">${compacto(c.totais.xpTr)}</td><td class="n" data-v="${c.xpH ?? -1}">${c.xpH != null ? compacto(c.xpH) : '—'}</td>
+      <td class="n" data-v="${c.totais.ouro}">${compacto(c.totais.ouro)}</td><td class="n" data-v="${c.ouroH ?? -1}">${c.ouroH != null ? compacto(c.ouroH) : '—'}</td>
+      <td class="n" data-v="${c.vendasOuro}">${compacto(c.vendasOuro)}</td><td class="n" data-v="${c.gastoOuro}">${compacto(c.gastoOuro)}</td>
+      <td class="n" data-v="${c.resultadoOuro}">${valorFin(c.resultadoOuro, 'ouro')}</td>
+      <td class="n" data-v="${c.totais.capturas}">${inteiro(c.totais.capturas)}</td><td class="n" data-v="${c.totais.shinies}">${inteiro(c.totais.shinies)}</td>
+      <td class="n" data-v="${c.quedas}">${inteiro(c.quedas)}</td></tr>`);
+  return `${tabela(['Conta', { t: 'Online', n: true }, { t: 'XP treinador', n: true }, { t: 'XP/h', n: true }, { t: 'Ouro da caça', n: true }, { t: 'Ouro/h', n: true }, { t: 'Vendas', n: true }, { t: 'Gasto', n: true }, { t: 'Resultado (ouro)', n: true }, { t: 'Capturas', n: true }, { t: 'Shiny', n: true }, { t: 'Quedas', n: true }], linhas, 'Nenhuma conta no hub.')}
+    <p class="caca-nota">Por hora: só o tempo em que a conta esteve online pelo hub. Vendas: Mercado e NPC, em ouro. Gasto: loja de ouro e compras no Mercado feitas pelo hub, em ouro. Resultado: tudo o que entrou menos o que saiu de ouro no período, pelo Extrato. Clique no título de uma coluna para ordenar.</p>`;
+}
+$('financas-abas').addEventListener('click', (e) => { const b = e.target.closest('[data-fin-aba]'); if (b) { financasAba = b.dataset.finAba; carregarFinancas(); } });
+$('financas-periodo').addEventListener('click', (e) => { const b = e.target.closest('[data-dias]'); if (b) { financasDias = Number(b.dataset.dias); carregarFinancas(); } });
+$('financas-conta').addEventListener('change', carregarFinancas);
+$('financas-corpo').addEventListener('change', async (e) => {
+  const s = e.target.closest('[data-ligar]');
+  if (!s || s.value === '') return;
+  const r = await window.hub.ligarVenda(Number(s.dataset.ligar), Number(s.value));
+  const msg = r?.ok ? (Number(s.value) ? 'Venda ligada à compra.' : 'Marcado: não veio de compra feita pelo hub.') : 'Não deu para ligar.';
+  await carregarFinancas();
+  $('financas-status').textContent = msg;
+});
+$('financas-corpo').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-desligar]');
+  if (!b) return;
+  await window.hub.ligarVenda(Number(b.dataset.desligar), 0);
+  await carregarFinancas();
+  $('financas-status').textContent = 'Ligação desfeita: a venda ficou como "não veio de compra do hub".';
+});
+$('financas-fechar').addEventListener('click', () => financasDialogo.close());
+financasDialogo.addEventListener('close', () => window.hub.sobreposicao(!!document.querySelector('dialog[open]')));
+
+// ---------- galeria: shiny e drops raros ----------
+const galeriaDialogo = $('galeria');
+let galeriaTipo = '';
+let galeriaBuscaTimer = null;
+async function abrirGaleria() {
+  if (!galeriaDialogo.open) { window.hub.sobreposicao(true); galeriaDialogo.showModal(); }
+  const sel = $('galeria-conta');
+  const atual = sel.value;
+  sel.innerHTML = `<option value="">Todas</option>${(dados?.contas ?? []).map((c) => `<option value="${esc(c.nick)}" translate="no">${esc(c.nick)}</option>`).join('')}`;
+  sel.value = (dados?.contas ?? []).some((c) => c.nick === atual) ? atual : '';
+  await carregarGaleria();
+}
+async function carregarGaleria() {
+  for (const b of document.querySelectorAll('#galeria-tipo [data-tipo]')) b.setAttribute('aria-pressed', String(b.dataset.tipo === galeriaTipo));
+  const r = await window.hub.galeria({ tipo: galeriaTipo || null, nick: $('galeria-conta').value || null, dias: Number($('galeria-dias').value) || null, busca: $('galeria-busca').value });
+  const corpo = $('galeria-corpo');
+  if (!r?.ok) { corpo.innerHTML = '<div class="caca-estado">Sem dados.</div>'; return; }
+  const ROTULO = { shiny: 'Shiny', ovo: 'Shiny de ovo', drop: 'Drop raro' };
+  const cartao = (x) => `<li class="galeria-item galeria-${esc(x.tipo)}">
+      <span class="galeria-ic">${x.tipo === 'drop' ? icItem(x.itemId, 40) : icPk([...(x.lts ?? []), ltDoNome(x.nome)], 48)}</span>
+      <span class="galeria-txt"><b>${x.tipo !== 'drop' ? '✦ ' : ''}${esc(x.nome)}${x.qtd > 1 ? ` ×${inteiro(x.qtd)}` : ''}</b>
+      <small><span class="contagem-mini">${ROTULO[x.tipo]}</span>${x.nivel ? ` nível ${inteiro(x.nivel)}` : ''}${x.qualidade != null ? ` · q${String(x.qualidade).replace('.', ',')}` : ''}${x.potencia ? ` · P${inteiro(x.potencia)}` : ''}</small>
+      <small><span translate="no">${esc(x.nick)}</span> · ${esc(dataCurta(x.em))}${x.hunt ? ` · ${esc(x.hunt)}` : ''}${x.de ? `<span class="galeria-de">drop de ${esc(x.de)}</span>` : ''}</small></span></li>`;
+  corpo.innerHTML = `<div class="caca-resumo">
+      <div><span class="rotulo">Shiny capturados</span><b>${inteiro(r.contagem.shiny)}</b><span class="rotulo">no período e na conta escolhidos</span></div>
+      <div><span class="rotulo">Shiny de ovo</span><b>${inteiro(r.contagem.ovo)}</b><span class="rotulo">chocados na chocadeira</span></div>
+      <div><span class="rotulo">Drops raros</span><b>${inteiro(r.contagem.drop)}</b><span class="rotulo">fragmentos de chave, shiny, bicicleta e mega</span></div>
+    </div>
+    ${r.itens.length ? `<ul class="galeria-lista">${r.itens.map(cartao).join('')}</ul>${r.total > r.itens.length ? `<p class="caca-nota fica">Mostrando os ${inteiro(r.itens.length)} mais novos de ${inteiro(r.total)}.</p>` : ''}` : '<div class="caca-estado">Nada por aqui ainda. O hub anota cada shiny e cada drop raro que a conexão leve vê.</div>'}
+    <p class="caca-nota">O hub anota a partir desta versão, pelo que a conexão leve vê: com a tela do jogo aberta no hub, a captura aparece só no jogo. Fica em dados/galeria.json (até 3.000 registros).</p>`;
+  aplicarMedidas(corpo);
+  pintarIcones(corpo);
+}
+$('galeria-tipo').addEventListener('click', (e) => { const b = e.target.closest('[data-tipo]'); if (b) { galeriaTipo = b.dataset.tipo; carregarGaleria(); } });
+$('galeria-conta').addEventListener('change', carregarGaleria);
+$('galeria-dias').addEventListener('change', carregarGaleria);
+$('galeria-busca').addEventListener('input', () => { clearTimeout(galeriaBuscaTimer); galeriaBuscaTimer = setTimeout(carregarGaleria, 250); });
+$('galeria-fechar').addEventListener('click', () => galeriaDialogo.close());
+galeriaDialogo.addEventListener('close', () => window.hub.sobreposicao(!!document.querySelector('dialog[open]')));

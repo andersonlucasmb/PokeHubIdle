@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { ordenarVitrine } from '../src/mercado-potencial.js';
+import { LivroCaixa } from '../src/livro-caixa.js';
+import { Galeria } from '../src/galeria.js';
 // Dados de demonstração, só para revisar o visual (HUB_DEMO=1). Nunca usados com conta de verdade.
 const inicio = Date.now() - 47 * 60_000;
 let abates = 0;
@@ -301,7 +303,7 @@ export function mercadoDemo() {
       todos: [
         { id: 901, speciesId: 147, nome: 'Dratini', lt: null, shiny: false, nivel: 62, potencia: 4, preco: 2_400_000, moeda: 'gold', vendedor: 'TreinadorA', notaAtual: 8.71, final: { speciesId: 149, nome: 'Dragonite', nota: 9.42, lt: 99777 }, mega: null, jaFinal: false, mercado: { valor: 3_100_000, liquido: 2_635_000, parecidas: 14, poucas: false }, ganho: 235_000, precoLido: true },
         { id: 902, speciesId: 448, nome: 'Lucario', lt: null, shiny: true, nivel: 80, potencia: 3, preco: 950, moeda: 'orb', vendedor: 'TreinadorB', notaAtual: 9.05, final: { speciesId: 448, nome: 'Lucario', nota: 9.05 }, mega: { speciesId: 3448, nome: 'Mega Lucario', nota: 9.31, lt: 99001 }, jaFinal: true, mercado: { valor: 1400, liquido: 1250, parecidas: 3, poucas: true }, ganho: 300, precoLido: true },
-        { id: 903, speciesId: 133, nome: 'Eevee', lt: null, shiny: false, nivel: 55, potencia: 2, preco: 380_000, moeda: 'gold', vendedor: 'TreinadorC', compravelEm: agora + 95_000, notaAtual: 6.2, final: { speciesId: 197, nome: 'Umbreon', nota: 7.88 }, mega: null, jaFinal: false, mercado: { valor: 300_000, liquido: 255_000, parecidas: 22, poucas: false }, ganho: -125_000, precoLido: true },
+        { id: 903, speciesId: 133, nome: 'Eevee', lt: null, shiny: false, nivel: 55, potencia: 2, preco: 380_000, moeda: 'gold', vendedor: 'TreinadorC', compravelEm: agora + 95_000, notaAtual: 6.2, final: { speciesId: 197, nome: 'Umbreon', nota: 7.88, lt: 99002 }, mega: null, jaFinal: false, mercado: { valor: 300_000, liquido: 255_000, parecidas: 22, poucas: false }, ganho: -125_000, precoLido: true },
         { id: 904, speciesId: 2005, nome: 'Charmander', lt: null, shiny: false, nivel: 70, potencia: 2, preco: 900_000, moeda: 'gold', vendedor: 'Reserva1', notaAtual: 7.1, final: { speciesId: 2007, nome: 'Charizard', nota: 7.6 }, mega: null, jaFinal: false, outland: true, mercado: null, ganho: null, precoLido: false, filaPos: 2 },
       ],
     },
@@ -350,8 +352,70 @@ export function resgatesDemo(nick = 'Treinador', enviar = false) {
   return { ok: true, nick, online: true, diamantes: 412, situacao: { situacao: 'contando', texto: 'tag IDLE contando', em: agora - 2 * 3_600_000 }, registros, diamantes30d: 10, pendente: enviado };
 }
 
+// Finanças e galeria na demonstração: os mesmos cálculos de verdade, com lançamentos de mentira.
+let livroDemo = null;
+function montarLivroDemo() {
+  if (livroDemo) return livroDemo;
+  const agora = Date.now();
+  const h = 3_600_000;
+  livroDemo = new LivroCaixa({});
+  const l = (horasAtras, x) => livroDemo.lancar({ ...x, em: agora - horasAtras * h });
+  l(70, { nick: 'Treinador', moeda: 'ouro', valor: -2_100_000, cat: 'compraMercado', desc: 'Dratini nível 61', ref: 'c1', qtd: 1 });
+  l(50, { nick: 'Treinador', moeda: 'ouro', valor: 2_650_000, cat: 'vendaMercado', desc: 'Dratini Nv63' });
+  l(30, { nick: 'Treinador', moeda: 'ouro', valor: -250_000, cat: 'lojaOuro', desc: '5.000 Small Potion (reabastecer)' });
+  l(26, { nick: 'Treinador', moeda: 'gemas', valor: -950, cat: 'compraMercado', desc: 'Shiny Lucario nível 80', ref: 'c2', qtd: 1 });
+  l(20, { nick: 'Treinador', moeda: 'gemas', valor: 870, cat: 'vendaMercado', desc: 'Shiny Lucario Nv80' });
+  l(18, { nick: 'Treinador', moeda: 'gemas', valor: 410, cat: 'vendaMercado', desc: 'Key Fragment ×3' });
+  l(12, { nick: 'Treinador', moeda: 'ouro', valor: 38_400, cat: 'vendaNpc', desc: 'Rattata' });
+  l(8, { nick: 'Treinador', moeda: 'diamantes', valor: 5, cat: 'diamantesDiscord', desc: 'Tag IDLE do Discord' });
+  l(6, { nick: 'Treinador', moeda: 'diamantes', valor: 3, cat: 'diamantesVoto', desc: 'Voto no IdleHub' });
+  l(4, { nick: 'Treinador', moeda: 'ouro', valor: -900_000, cat: 'compraMercado', desc: 'Charmander nível 70', ref: 'c3', qtd: 1 });
+  l(3, { nick: 'Treinador', moeda: 'ouro', valor: 1_020_000, cat: 'vendaMercado', desc: 'Eevee Nv55' });
+  return livroDemo;
+}
+const ouroDaCacaDemo = () => {
+  const r = {};
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(Date.now() - i * 86_400_000);
+    const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (i % 4 === 3) continue;
+    r[dia] = Object.fromEntries(contasDemo().map((n, j) => [n, 3_000_000 + ((i * 7 + j * 3) % 9) * 450_000]));
+  }
+  return r;
+};
+export function extratoDemo(nick = null, dias = 30) {
+  const n = contasDemo().includes(nick) ? nick : null;
+  return { ok: true, contas: contasDemo(), nick: n, ...montarLivroDemo().extrato({ nick: n, dias, ouroDaCaca: ouroDaCacaDemo() }) };
+}
+export function comparativoDemo(dias = 30) {
+  return {
+    ok: true, dias,
+    contas: contasDemo().map((nick, i) => ({
+      nick, principal: i === 0, horas: 180 - i * 40, xpH: 1_900_000 - i * 300_000, ouroH: 520_000 - i * 60_000, diasAtivos: 28 - i * 3, quedas: i,
+      totais: { xpTr: (1_900_000 - i * 300_000) * (180 - i * 40), ouro: (520_000 - i * 60_000) * (180 - i * 40), capturas: 410 - i * 70, shinies: 3 - Math.min(i, 3), abates: 90_000 - i * 9000, ms: (180 - i * 40) * 3_600_000, xpPk: 0 },
+      vendasOuro: 3_708_400 - i * 400_000, gastoOuro: 3_250_000 - i * 200_000, resultadoOuro: 94_000_000 - i * 9_000_000, gemas: 330 - i * 100, diamantes: 8,
+    })),
+  };
+}
+let galeriaDemoObj = null;
+export function galeriaDemo(filtro = {}) {
+  if (!galeriaDemoObj) {
+    const agora = Date.now();
+    let t = agora - 9 * 86_400_000;
+    galeriaDemoObj = new Galeria([], { agora: () => t });
+    const ev = (nick, e, hunt) => { galeriaDemoObj.aoEvento(nick, e, { hunt: { nome: hunt }, nomeDoItem: (id) => ({ 70011: 'Key Fragment', 70012: 'Shiny Stone Fragment' })[id] }); t += 26 * 3_600_000; };
+    ev('Treinador', { k: 'capturado', pokemon: { shiny: true, nome: 'Rattata', level: 18, quality: 3.1, potencia: 2 } }, 'Viridian Forest');
+    ev('Treinador', { k: 'morte', quem: 'selvagem', nome: 'Graveler', drops: [{ itemId: 70011, qtd: 1 }] }, 'Mt. Moon');
+    ev(contasDemo().at(-1), { k: 'ovoChocou', pokemon: { shiny: true, nome: 'Eevee', level: 1, quality: 4.2, potencia: 3 } }, null);
+    ev('Treinador', { k: 'morte', quem: 'selvagem', nome: 'Haunter', drops: [{ itemId: 70012, qtd: 2 }] }, 'Lavender Tower');
+    ev('Treinador', { k: 'capturado', pokemon: { shiny: true, nome: 'Pidgey', level: 22, quality: 2.4, potencia: 1 } }, 'Viridian Forest');
+    galeriaDemoObj.agora = () => agora;
+  }
+  return { ok: true, contas: contasDemo(), ...galeriaDemoObj.lista({ nick: filtro.nick || null, tipo: filtro.tipo || null, dias: Number(filtro.dias) || null, busca: filtro.busca ?? '' }) };
+}
+
 // Planejador na demonstração: mesma conta do planejador de verdade, com números de mentira.
-export function planejarDemo({ alvoTreinador, alvoPokemon } = {}) {
+export function planejarDemo({ alvoTreinador, alvoPokemon, alvoOuro } = {}) {
   const agora = Date.now();
   const um = (nivel, alvo, falta, horas, semFim) => ({
     nivel, alvo: alvo || nivel + 10, xpFalta: falta, horasRitmoAtual: semFim, horas, chegaEm: agora + horas * 3_600_000,
@@ -361,6 +425,14 @@ export function planejarDemo({ alvoTreinador, alvoPokemon } = {}) {
     ok: true, fonte: 'abates', nomePokemon: 'Nincada',
     treinador: um(120, alvoTreinador, 2_150_000, 1.9, 1.7),
     pokemon: um(150, alvoPokemon, 1_900_000, 1.6, 1.6),
+    ouro: (() => {
+      const agora = 62_975_590;
+      const o = { agora, ouroH: 884_920, custoH: 304_500 };
+      if (!(Number(alvoOuro) > 0)) return { ...o, falta: null, motivo: 'digite quanto ouro quer ter' };
+      const falta = Math.max(0, Math.round(alvoOuro - agora));
+      const lucroH = 580_420;
+      return { ...o, falta, lucroH, horas: falta / lucroH, chegaEm: Date.now() + (falta / lucroH) * 3_600_000 };
+    })(),
     equipe: [
       { id: 2, nome: 'Pidgey', looktypes: [], nivel: 40, fatia: 0.05, item: false, naCasa: false, xpH: 65_560, plano: { horas: 0.7 } },
       { id: 3, nome: 'Oddish', looktypes: [], nivel: 33, fatia: 0.1, item: true, naCasa: false, xpH: 131_120, plano: { horas: 0.2 } },
@@ -373,6 +445,10 @@ export function planejarDemo({ alvoTreinador, alvoPokemon } = {}) {
 // Retrato fora da folha (Megas): no modo demonstração, só o looktype 99001 tem desenho.
 export function retratoDemo(lt) {
   return Number(lt) === 99001 ? { imagem: 'demo-icones/atlas.png', x: 64, y: 0, w: 64, h: 64 } : null;
+}
+// Reserva no demo: um desenho da folha de teste no lugar do sprite do PokeAPI (o demo nunca baixa nada).
+export function reservaDemo(lt) {
+  return Number(lt) === 99002 ? { imagem: 'demo-icones/atlas.png', x: 128, y: 0, w: 64, h: 64, reserva: true } : null;
 }
 export function iconesDemo() {
   // Teste local do recorte com a folha de verdade já guardada (HUB_DEMO_ATLAS=<versão>); nunca baixa nada.

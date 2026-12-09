@@ -51,8 +51,18 @@
           <button type="button" data-acao="conta:bolsa">Bolsa e loot</button>
           <button type="button" data-acao="conta:online">Horas online</button>
           <button type="button" data-acao="conta:relogios">Relógios</button>
+          <button type="button" data-acao="galeria">Shiny e drops raros</button>
           <button type="button" data-acao="passe">Passe de Batalha</button>
           <button type="button" data-acao="auto">Automações do jogo</button>
+        </div>
+      </div>
+      <div class="lat-grupo" data-grupo="financas">
+        <button type="button" class="lat-cabeca" data-abre="financas" aria-expanded="false" aria-controls="lat-financas" title="Finanças" aria-label="Finanças"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="lat-nome">Finanças</span></button>
+        <div class="lat-itens" id="lat-financas" role="group" aria-label="Finanças">
+          <p class="lat-titulo-flutuante">Finanças</p>
+          <button type="button" data-acao="financas:extrato">Extrato</button>
+          <button type="button" data-acao="financas:lucro">Lucro realizado</button>
+          <button type="button" data-acao="financas:comparar">Comparar contas</button>
         </div>
       </div>
       <div class="lat-grupo" data-grupo="mercado">
@@ -288,7 +298,7 @@
       <section class="reab discord-area" id="discord-area" aria-labelledby="discord-titulo" hidden></section>
       <div class="conta-corpo" id="conta-corpo"></div>
       <section class="reab plano" id="plano-area" aria-labelledby="plano-titulo" hidden>
-        <h3 class="conta-sub" id="plano-titulo">Planejar nível</h3>
+        <h3 class="conta-sub" id="plano-titulo">Planejar nível e ouro</h3>
         <div class="plano-linha">
           <label class="caca-campo">Treinador até o nível <input type="number" id="plano-treinador" min="2" max="5000" step="1"></label>
           <span class="plano-resultado" id="plano-r-treinador" aria-live="polite"></span>
@@ -296,6 +306,10 @@
         <div class="plano-linha">
           <label class="caca-campo"><span id="plano-nome-pokemon">Pokémon</span> até o nível <input type="number" id="plano-pokemon" min="2" max="5000" step="1"></label>
           <span class="plano-resultado" id="plano-r-pokemon" aria-live="polite"></span>
+        </div>
+        <div class="plano-linha">
+          <label class="caca-campo">Ouro até <input type="number" id="plano-ouro" min="0" step="1000000" placeholder="ex.: 100000000"></label>
+          <span class="plano-resultado" id="plano-r-ouro" aria-live="polite"></span>
         </div>
         <p class="caca-nota" id="plano-nota"></p>
         <div class="plano-equipe" id="plano-equipe" hidden>
@@ -415,6 +429,8 @@
           <button type="button" class="tema-op" data-tema="mistica" aria-pressed="false">Mística<span class="tema-cores tc-mistica"><i></i><i></i><i></i><i></i><i></i></span></button>
           <button type="button" class="tema-op" data-tema="pokebola" aria-pressed="false">Pokébola<span class="tema-cores tc-pokebola"><i></i><i></i><i></i><i></i><i></i></span></button>
         </div>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-icones-reserva"> Ícones de reserva quando o ícone do jogo não carrega</label>
+        <p class="caca-nota">Os ícones do jogo vêm sempre primeiro. Só quando um não carrega (a folha de ícones do jogo não veio, ou o pokémon não tem desenho nela), o hub usa o sprite do projeto aberto PokeAPI, pelo número da Pokédex. Megas e formas especiais ficam com a pokébola. Cada sprite é baixado uma vez, só o que faltou, e fica guardado no seu PC. Nada é enviado ao jogo.</p>
         <p class="caca-nota">Todos com as cores do pokeidle.io: PokeIdle (o xadrez azul e a madeira das janelas do jogo) e a versão escura dele; Campeonato (o azul-noite, o dourado e o turquesa do Campeonato e do chat); Mística (os roxos da Arena Mística); Pokébola (carvão, vermelho e creme). Só muda as cores, e todo texto passa no teste de contraste.</p>
       </section>
       <section class="reab">
@@ -580,6 +596,38 @@
         <pre id="problema-texto" translate="no"></pre>
       </details>
     </div>
+  </dialog>
+
+  <dialog class="caca financas-dialogo" id="financas" aria-labelledby="financas-titulo">
+    <div class="caca-cabeca">
+      <h2 id="financas-titulo">Finanças</h2>
+      <label class="caca-campo">Conta <select id="financas-conta"><option value="">Todas</option></select></label>
+      <div class="caca-ordem" role="group" aria-label="Período" id="financas-periodo"><button type="button" data-dias="7" aria-pressed="false">7 dias</button><button type="button" data-dias="30" aria-pressed="true">30 dias</button><button type="button" data-dias="90" aria-pressed="false">90 dias</button></div>
+      <button type="button" class="caca-fechar" id="financas-fechar">Fechar</button>
+    </div>
+    <div class="abas-linha">
+      <div class="abas" role="tablist" aria-label="Seções das finanças" id="financas-abas">
+        <button type="button" role="tab" data-fin-aba="extrato" aria-pressed="true">Extrato</button>
+        <button type="button" role="tab" data-fin-aba="lucro" aria-pressed="false">Lucro realizado</button>
+        <button type="button" role="tab" data-fin-aba="comparar" aria-pressed="false">Comparar contas</button>
+      </div>
+    </div>
+    <p class="caca-status" id="financas-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo" id="financas-corpo"></div>
+  </dialog>
+
+  <dialog class="caca galeria-dialogo" id="galeria" aria-labelledby="galeria-titulo">
+    <div class="caca-cabeca">
+      <h2 id="galeria-titulo">Shiny e drops raros</h2>
+      <button type="button" class="caca-fechar" id="galeria-fechar">Fechar</button>
+    </div>
+    <div class="galeria-filtros">
+      <div class="caca-ordem" role="group" aria-label="O que mostrar" id="galeria-tipo"><button type="button" data-tipo="" aria-pressed="true">Tudo</button><button type="button" data-tipo="shiny" aria-pressed="false">Shiny capturados</button><button type="button" data-tipo="ovo" aria-pressed="false">Shiny de ovo</button><button type="button" data-tipo="drop" aria-pressed="false">Drops raros</button></div>
+      <label class="caca-campo">Conta <select id="galeria-conta"><option value="">Todas</option></select></label>
+      <label class="caca-campo">Período <select id="galeria-dias"><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option><option value="365">1 ano</option><option value="" selected>tudo</option></select></label>
+      <input type="search" id="galeria-busca" placeholder="Procurar pelo nome" autocomplete="off" aria-label="Procurar pelo nome">
+    </div>
+    <div class="caca-corpo" id="galeria-corpo"></div>
   </dialog>
 
   <dialog class="caca compra-dialogo" id="compra" aria-labelledby="compra-titulo">

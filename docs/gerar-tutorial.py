@@ -91,7 +91,7 @@ c.drawImage(f'{PRINTS}/1366x768-principal.png', L - MARGEM - 410, 70, 410, 410 *
 capa = ParagraphStyle('capa', parent=corpo, textColor=HexColor('#cfdad6'), fontSize=11, leading=16)
 texto([
     'Mantém as suas contas do PokeIdle caçando sem abrir o jogo no navegador, mostra onde caçar, '
-    'acompanha conta, mercado e lives, e muda as automações do próprio jogo.',
+    'acompanha conta, finanças, mercado e lives, e muda as automações do próprio jogo.',
     'Feito por <b>Anderson Lucas Moreira</b> (PernasTortas no PokeIdle) · andersonlucasmb@gmail.com',
     'Projeto não oficial, gratuito e de código aberto (licença MIT). Sem ligação com o Pokeidle.io '
     'nem com a Nintendo, a Game Freak, a Creatures ou a The Pokémon Company.',
@@ -111,44 +111,53 @@ c.setFont('Sans', 10.5)
 c.drawString(MARGEM, A - 55, 'Instalar, abrir e colocar a primeira conta')
 col = (L - 2 * MARGEM - 30) / 2
 y = texto([
-    '<b>Baixe o projeto</b> do GitHub (botão Code &gt; Download ZIP) e descompacte numa pasta sua, por exemplo Documentos\\pokeidle-hub.',
-    '<b>Instale o Node.js</b> (versão 20 ou mais nova) pelo site nodejs.org, se ainda não tiver.',
-    '<b>Dê dois cliques em iniciar.bat.</b> Na primeira vez ele baixa o que falta (1 a 3 minutos). Depois, abre direto.',
+    '<b>Baixe o hub</b> na página de versões (Releases) do GitHub: o <b>instalador</b> (se atualiza sozinho) ou a versão '
+    '<b>portátil</b> (sem instalar; atualiza com um clique). No Linux, AppImage ou .deb.',
+    'Se o Windows mostrar "O Windows protegeu o computador", clique em <b>Mais informações › Executar assim mesmo</b> '
+    '(o instalador ainda não tem assinatura digital paga).',
+    'Quem prefere rodar pelo código: instale o Node.js (20 ou mais novo), baixe o projeto e dê dois cliques em <b>iniciar.bat</b>.',
     '<b>Aperte Adicionar conta</b>, entre no PokeIdle na janela que abrir (com o captcha, como sempre) e pronto: '
     'a conta aparece online no topo. Repita para até 4 contas.',
 ], MARGEM, A - 90, col)
 texto([
     '<b>Rode só no seu PC</b>, na internet de casa ou nos dados móveis. Nunca em VPS, servidor na nuvem, VPN ou proxy: '
     'os Termos do jogo proíbem e isso dá banimento.',
-    '<b>A sessão vale como senha.</b> Fica só no seu PC, cifrada pelo Windows. Ninguém deve pedir que você cole comandos '
+    '<b>A sessão vale como senha.</b> Fica só no seu PC, cifrada pelo sistema. Ninguém deve pedir que você cole comandos '
     'no Console do navegador ou envie a sua sessão: é golpe.',
     '<b>Limites do jogo:</b> até 4 contas por pessoa e 4 por rede. O hub recusa a 5ª conta.',
-    '<b>O hub nunca</b> gasta diamantes ou gemas, compra, vende ou anuncia no Mercado, nem troca a hunt sem o seu clique '
+    '<b>O hub nunca</b> gasta diamantes, nunca compra sozinho (a compra no Mercado sai só do seu clique em Confirmar; '
+    'em Gemas, só com a opção ligada), nunca anuncia e não troca a hunt sem o seu clique '
     '(a não ser para voltar à mesma hunt depois de desmaiar, se você ligar).',
 ], MARGEM + col + 30, A - 90, col, ParagraphStyle('reg', parent=passo), numerar=False)
 rodape()
 c.showPage()
 
 secao('1. A tela principal', 'A conta caçando ao vivo, o ritmo por hora e as lives', 'principal', [
-    'No topo ficam as contas: clique numa para ver a dela. A estrela marca a conta principal.',
-    'Ao lado do nome aparece se a conta é <b>VIP</b> (e por quanto tempo) ou "sem VIP".',
-    'O visor mostra o pokémon que está caçando, o selvagem da vez e o que acabou de acontecer.',
+    'No topo ficam as contas: clique numa para ver a dela. A estrela marca a conta principal; o número em cima da aba '
+    'mostra os avisos novos daquela conta.',
+    'O visor mostra o pokémon que está caçando, o selvagem da vez e o que acabou de acontecer, com os níveis do treinador e do pokémon.',
     'Os quadros mostram poções e bolas (quanto tempo duram), o tempo online e XP, ouro e abates por hora.',
     '<b>Ver o jogo</b> troca o visor pela tela oficial; <b>Pausar</b> solta a conta para você jogar no navegador.',
     'À direita, as lives da Twitch e da Kick com os pontos de canal. Elas vêm <b>desligadas</b>: '
-    '<b>Ligar as lives</b> mostra antes um aviso sobre os termos da Twitch e da Kick. Na Kick, o Automático espera de 30 s a 2 min '
-    'antes de abrir cada live. Marque a ★ nos canais em que você é sub; o login, o modo leve e o baú ficam em <b>⚙ Opções</b>.',
+    '<b>Ligar as lives</b> mostra antes um aviso sobre os termos da Twitch e da Kick.',
 ], 'Parar tudo, no topo, trava qualquer comando para o jogo na hora. O botão de desligar fecha o hub inteiro.')
 
-secao('2. O menu', 'Tudo o que o hub faz, em grupos', 'menu', [
-    'Aperte <b>Menu</b> no canto de cima.',
-    '<b>Caçar</b>: Onde caçar por XP, por shiny ou na Outland.',
-    '<b>Sua conta</b>: Resumo, XP, capturas, estoque, bolsa, tempo online, relógios e Automações do jogo.',
-    '<b>Mercado</b>: itens observados e pokémon à venda. <b>Hub</b>: Preferências (temas, avisos) e o registro.',
-    'Os links do pokeidleguide.io abrem no navegador.',
-], 'Dá para andar no menu pelas setas do teclado.')
+secao('2. A barra lateral', 'Tudo o que o hub faz, em grupos, sempre à vista', 'lateral-grupo', [
+    'A barra da esquerda tem os grupos: <b>Caçar</b>, <b>Sua conta</b>, <b>Finanças</b>, <b>Mercado</b> e <b>Hub</b>.',
+    'Em janela larga ela mostra os nomes; o botão do topo recolhe para só os ícones (cada ícone abre a lista do grupo ao lado).',
+    'Atalhos: Ctrl 1 a 4 (contas), Ctrl G (visão geral), Ctrl J (jogo), Ctrl H (Onde caçar), Ctrl K (Conta), '
+    'Ctrl L (Atividade), F1 (lista de atalhos).',
+    'Em <b>Hub › Novidades</b> você revê o que mudou em cada versão.',
+])
 
-secao('3. Onde caçar', 'As hunts liberadas em ordem de XP/h, ouro/h ou shiny/h', 'caca-xp', [
+secao('3. Visão geral das contas', 'As 4 contas lado a lado (Ctrl G)', 'visao-geral', [
+    'Aperte <b>Ctrl G</b> (ou ligue a visão geral nas Preferências).',
+    'Cada conta aparece num mini aparelho: o pokémon que está caçando, os níveis, XP/h, ouro/h, estoque e ouro.',
+    'Com quatro contas, ficam em 2 × 2 ocupando a coluna inteira.',
+    'Clique no cartão para abrir a conta.',
+])
+
+secao('4. Onde caçar', 'As hunts liberadas em ordem de XP/h, ouro/h ou shiny/h', 'caca-xp', [
     'Escolha o pokémon no topo (por padrão, o que está caçando agora).',
     'Troque a ordem em <b>XP/h, Ouro/h, Shiny/h</b> ou <b>Outland</b>.',
     'O quadro claro compara a hunt de agora com a melhor da lista.',
@@ -156,55 +165,101 @@ secao('3. Onde caçar', 'As hunts liberadas em ordem de XP/h, ouro/h ou shiny/h'
     'Aperte <b>Ir</b> para levar a conta para a hunt. A troca é sempre você quem faz.',
 ], 'Os números são sem bônus (VIP, lives, boosts): eles multiplicam todas as hunts por igual e não mudam a ordem.')
 
-secao('4. Farmar na Outland', 'Drops raros: Boss Token, fragmentos e ossos', 'caca-outland', [
+secao('5. Farmar na Outland', 'Drops raros: Boss Token, fragmentos e ossos', 'caca-outland', [
     'No Onde caçar, aperte <b>Outland</b>.',
     'O quadro mostra a sua Outland (o degrau e o multiplicador) e se o seu nível já libera a próxima.',
-    'A coluna <b>Outland</b> mostra o degrau da conta em cada hunt de lá, como o jogo escreve.',
     'A lista vem na ordem dos abates por hora: na Outland, quem mata mais rápido acha mais drops raros.',
     'Para subir de degrau, troque no seletor da Outland, no Mapa do jogo.',
 ])
 
-secao('5. Conta', 'Resumo, XP, capturas, estoque e bolsa', 'conta-capturas', [
-    'Aperte <b>Conta</b> na tela principal ou escolha uma aba no menu.',
-    '<b>Capturas</b> lista o que a conta pegou, com a chance de captura e de shiny agora (com os bônus).',
-    '<b>Estoque</b> mostra quanto tempo duram as poções e as bolas no ritmo da última hora.',
-    '<b>Bolsa</b> mostra quanto vale o que você tem, pela média do mercado.',
-    'Troque de aba pelas setas do teclado ou clicando.',
+secao('6. Conta', 'Resumo, XP, capturas, estoque e bolsa', 'conta-capturas', [
+    'Abra <b>Sua conta</b> na barra lateral ou aperte Ctrl K.',
+    '<b>Capturas</b> lista o que a conta pegou, com a nota, a chance de captura e de shiny agora (com os bônus).',
+    '<b>Poções e bolas</b> mostra quanto tempo duram, e o botão <b>Comprar agora</b> na loja de ouro.',
+    '<b>Bolsa</b> mostra quanto vale o que você tem, pela média do mercado. <b>Histórico</b> mostra 7, 30 ou 90 dias.',
 ])
 
-secao('6. Automações do jogo', 'Bola, poção e revive automáticos, pelo hub', 'automacoes', [
-    'Aperte <b>Automações</b> na tela principal (ou no menu, em Sua conta).',
+secao('7. Planejar nível e meta de ouro', 'Quando a conta chega no nível e no ouro que você quer', 'conta-plano-ouro', [
+    'Na janela da conta, aba <b>Resumo</b>, desça até <b>Planejar nível e ouro</b>.',
+    'Digite o nível que quer alcançar: o hub mostra quanto XP falta e em quanto tempo, no ritmo de agora.',
+    'Em <b>Ouro até</b>, digite quanto ouro quer ter.',
+    'O hub calcula pelo lucro por hora de agora: o ouro da caça menos o que você gasta em poções, revives e bolas.',
+], 'Com menos de 15 minutos medidos, o hub espera ter dados antes de dar a data.')
+
+secao('8. Automações do jogo', 'Bola, poção e revive automáticos, pelo hub', 'automacoes', [
+    'Abra <b>Automações</b> em Sua conta.',
     '<b>Arremessar bola</b>: desligada, sem parar ou até capturar. Só funciona com VIP, como no jogo.',
     'Clique nas bolas, poções e revives para marcar quais o jogo pode usar. O número é quanto você tem.',
     'Ajuste em quanto de vida a poção entra (de 10% a 100%).',
-    'São as mesmas opções do painel de automações do jogo, mudadas pelo mesmo comando.',
-], 'Com a tela do jogo aberta no hub, mude pela própria tela do jogo.')
+], 'São as mesmas opções do painel de automações do jogo. Com a tela do jogo aberta no hub, mude pela própria tela do jogo.')
 
-secao('7. Mercado de itens', 'O radar avisa quando um item está abaixo da média', 'mercado', [
-    'Abra <b>Mercado</b> no menu e ligue o monitor.',
+secao('9. Mercado de itens', 'O radar avisa quando um item está abaixo da média', 'mercado', [
+    'Abra <b>Mercado</b> na barra lateral e ligue o monitor.',
     'Escolha os itens para observar pelo nome e, se quiser, um preço alvo em ouro ou gemas.',
     'A tabela mostra o menor anúncio, a média de 7 dias e o <b>ganho na revenda</b> já sem a taxa do jogo.',
-    'Quando um item cai bem abaixo da média, o hub avisa.',
-], 'O mercado é só lido. O hub nunca compra, vende nem anuncia.')
+    'Quando um item cai abaixo do alvo ou da média, o aviso <b>abre a compra já preenchida</b>.',
+], 'Pedra comprada no Mercado fica presa na conta (não dá para anunciar de novo): o hub não conta revenda de pedra.')
 
-secao('8. Pokémon à venda', 'Os anúncios com a maior nota na evolução final', 'mercado-pokemon', [
+secao('10. Pokémon à venda', 'Os anúncios com a maior nota na evolução final', 'mercado-pokemon', [
     'Na aba <b>Pokémon à venda</b>, escolha moeda, shiny, nota mínima e <b>Outland</b> (com, sem ou só Outland).',
-    'Aperte <b>Ler agora</b>. Com duas contas online, o radar lê no dobro da velocidade.',
     'Em <b>Mostrar primeiro</b>, ordene pela maior nota final ou pelo maior ganho em ouro ou em gemas.',
     'O <b>valor de mercado</b> vem das vendas reais dos últimos 30 dias; "na fila" quer dizer que o hub ainda vai ler.',
+    'Ligue <b>Avisar quando aparecer</b> e escolha o ganho mínimo em ouro ou em gemas, ou a nota final: o aviso abre a compra.',
 ])
 
-secao('9. Preferências', 'Idioma, temas, avisos e bandeja', 'prefs', [
-    'Abra <b>Preferências</b> no menu.',
-    'Em <b>Aparência</b>, escolha o idioma (português, inglês ou espanhol) e um dos temas de cor (o Clássico é o primeiro).',
-    'Ligue ou desligue os avisos e o ícone na bandeja do Windows.',
+secao('11. Comprar no Mercado', 'Sempre com o seu clique em Confirmar', 'compra-anuncio', [
+    'Aperte <b>Comprar</b> num anúncio da vitrine ou num item observado (compra em quantidade).',
+    'Escolha a conta que vai comprar e confira o preço, a quantidade e o total.',
+    'Aperte <b>Confirmar</b>. O hub manda o mesmo pedido da tela do jogo, respeitando a retenção de 2 min e o sorteio.',
+    'Em Gemas, só com a opção ligada em <b>Preferências › Compras</b> (desligada por padrão).',
+], 'O hub avisa quando o vendedor é uma conta sua. Se a conta pedir o código de duas etapas, a compra termina na janela do jogo.')
+
+secao('12. Finanças: Extrato', 'O que entrou e saiu de ouro, gemas e diamantes', 'financas-extrato', [
+    'Abra <b>Finanças › Extrato</b> na barra lateral.',
+    'Escolha a conta (ou todas) e o período: 7, 30 ou 90 dias.',
+    'O gráfico mostra o que entrou e o que saiu em cada dia; as tabelas separam por categoria: caça, vendas no Mercado e ao NPC, '
+    'loja de ouro, compras no Mercado e diamantes do voto e do Discord.',
+    'Tudo fica no seu PC, em dados/livro-caixa.json.',
 ])
 
-secao('10. Apoie o projeto', 'O hub é gratuito; qualquer doação é bem-vinda', 'apoie', [
+secao('13. Finanças: Lucro realizado', 'Quanto cada revenda deu de verdade', 'financas-lucro', [
+    'Abra <b>Finanças › Lucro realizado</b>.',
+    'Cada venda no Mercado aparece ligada à compra do mesmo item, com o lucro já sem a taxa do jogo.',
+    'Quando só há uma compra possível, o hub liga sozinho. Nas outras, escolha a compra na lista.',
+    'Para desfazer uma ligação, use <b>Desligar</b>.',
+])
+
+secao('14. Finanças: Comparar contas', 'As contas lado a lado', 'financas-comparar', [
+    'Abra <b>Finanças › Comparar contas</b>.',
+    'A tabela mostra, por conta: tempo online, XP e XP/h, ouro da caça e ouro/h, vendas, gasto e o resultado em ouro.',
+    'No fim da linha: capturas, shinies e quedas no período. Use para ver qual conta rende mais e qual cai mais.',
+], 'Com menos de 15 minutos online no período, o ritmo por hora fica em branco.')
+
+secao('15. Shiny e drops raros', 'A galeria da conta', 'galeria', [
+    'Abra <b>Shiny e drops raros</b> em Sua conta.',
+    'Cada shiny capturado, shiny de ovo e drop raro aparece com data, conta e hunt.',
+    'Filtre por tipo, conta e período, ou busque pelo nome.',
+])
+
+secao('16. Diamantes do Discord', 'Resgatar o código do servidor oficial', 'conta-discord', [
+    'No Discord do jogo, copie o código do canal <b>#reedem-codes</b> (tag IDLE ou convites).',
+    'Na janela da conta, abra a aba <b>Discord</b>, cole o código e aperte <b>Resgatar</b>.',
+    'A aba mostra o que o jogo respondeu e como está a tag IDLE.',
+], 'O hub não entra no seu Discord, não clica no bot e não lê o seu privado. O código vale uma vez só.')
+
+secao('17. Preferências', 'Idioma, temas, avisos, compras e ícones', 'prefs', [
+    'Abra <b>Hub › Preferências</b>.',
+    'Em <b>Aparência</b>, escolha o idioma (português, inglês ou espanhol) e o tema de cor.',
+    '<b>Ícones de reserva</b> (ligado): só quando o ícone do jogo não carrega, o hub usa o sprite do PokeAPI.',
+    'Ligue ou desligue os avisos, o Discord e o Telegram, as compras em Gemas e o ícone na bandeja.',
+])
+
+secao('18. Apoie o projeto', 'O hub é gratuito; qualquer doação é bem-vinda', 'apoie', [
     'Aperte <b>♥ Apoie</b> no topo da tela.',
     'Aponte a câmera do app do banco para o QR Code, ou copie o Pix copia e cola ou a chave.',
     'Confira o nome (Anderson Lucas Moreira) no app do banco antes de confirmar.',
-], 'Doar não libera nada a mais: todas as funções são para todo mundo.')
+], 'Doar não libera nada a mais: todas as funções são para todo mundo. A doação é para o software: o autor nunca troca '
+   'doação por pokémon, item, ouro ou serviço no jogo.')
 
 # ---------- problemas comuns ----------
 c.setFillColor(FUNDO_FAIXA)

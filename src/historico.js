@@ -113,3 +113,18 @@ export function resumoDoHistorico(h, nick, { dias = 30, hoje }) {
 
 /** Os eventos de queda da conta, o mais novo primeiro. */
 export const quedasDaConta = (h, nick, n = 30) => [...(h.quedas[nick] ?? [])].reverse().slice(0, n);
+
+/**
+ * As contas lado a lado no período: totais, horas online, XP e ouro por hora online e quantas quedas.
+ * Devolve [{ nick, totais, horas, xpH, ouroH, capturasDia, diasAtivos, quedas }] na ordem de `nicks`.
+ */
+export function comparativoDasContas(h, nicks, { dias = 30, hoje }) {
+  const desde = new Date(`${somarDias(hoje, -(dias - 1))}T00:00:00`).getTime();
+  return nicks.map((nick) => {
+    const r = resumoDoHistorico(h, nick, { dias, hoje });
+    const horas = r.totais.ms / 3_600_000;
+    const porHora = (v) => (horas >= 0.25 ? v / horas : null);
+    const quedas = (h.quedas[nick] ?? []).filter((e) => e.em >= desde && e.tipo === 'caiu').length;
+    return { nick, totais: r.totais, horas, xpH: porHora(r.totais.xpTr), ouroH: porHora(r.totais.ouro), diasAtivos: r.diasAtivos, quedas };
+  });
+}

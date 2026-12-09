@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { dirname, join } from 'node:path';
 import { nomesParaIcones, quadroDoRetrato } from '../src/icones.js';
 import { iconesDeItens, ICONE_ITEM_GENERICO } from '../src/icones-itens.js';
+import { CAMINHO_RESERVA, caminhoDaReserva, ehPng, mapaDaReserva, reservaDoLooktype, urlDaReserva } from '../src/sprites-reserva.js';
 
 export const ESQUEMA = 'hubimg';
 const ORIGEM = 'https://pokeidle.io';
@@ -31,8 +32,12 @@ export function registrarEsquema() {
 }
 
 export class ImagensDoJogo {
-  constructor({ pasta, log = () => {} }) {
+  constructor({ pasta, log = () => {}, reservaLigada = () => true }) {
     this.pasta = join(pasta, 'img');
+    this.pastaReserva = join(pasta, 'reserva-pokeapi');
+    this.reservaLigada = reservaLigada;
+    this.mapaReserva = null;
+    this.especiesDoMapa = null;
     this.log = log;
     this.baixando = new Map();
     this.falhou = new Map();
@@ -59,6 +64,48 @@ export class ImagensDoJogo {
       if (this.retratos.size > 2000) this.retratos.delete(this.retratos.keys().next().value);
     }
     return this.retratos.get(lt);
+  }
+
+  /**
+   * Ícone de reserva (PokeAPI/sprites) para um looktype sem ícone do jogo. Só o endereço hubimg://reserva/...;
+   * a imagem é baixada quando a janela a pede. null: reserva desligada ou pokémon sem número da Pokédex.
+   */
+  reserva(looktype, especies = null) {
+    if (!this.reservaLigada()) return null;
+    if (especies && especies !== this.especiesDoMapa) { this.mapaReserva = mapaDaReserva(especies); this.especiesDoMapa = especies; }
+    const r = reservaDoLooktype(looktype, this.mapaReserva);
+    const caminho = r ? caminhoDaReserva(r) : null;
+    return caminho ? { imagem: `${ESQUEMA}://reserva${caminho}`, reserva: true } : null;
+  }
+
+  // Bytes do sprite de reserva: do disco, ou baixa do GitHub do PokeAPI (uma vez) e guarda.
+  async arquivoReserva(caminho) {
+    const url = urlDaReserva(caminho);
+    if (!url || !this.reservaLigada()) return null;
+    const destino = join(this.pastaReserva, caminho);
+    if (existsSync(destino)) return readFileSync(destino);
+    const chave = `reserva:${caminho}`;
+    if (Date.now() - (this.falhou.get(chave) ?? 0) < 30 * 60_000) return null;
+    if (!this.baixando.has(chave)) {
+      this.baixando.set(chave, (async () => {
+        try {
+          const r = await net.fetch(url, { redirect: 'error' });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const b = Buffer.from(await r.arrayBuffer());
+          if (!ehPng(b)) throw new Error('não é um PNG');
+          mkdirSync(dirname(destino), { recursive: true });
+          writeFileSync(destino, b);
+          return b;
+        } catch (e) {
+          this.falhou.set(chave, Date.now());
+          this.log(`Ícones de reserva: não consegui baixar ${caminho} (${e.message})`);
+          return null;
+        } finally {
+          this.baixando.delete(chave);
+        }
+      })());
+    }
+    return this.baixando.get(chave);
   }
 
   // Bytes da imagem: do disco, ou baixa do site do jogo (uma vez) e guarda.
@@ -94,6 +141,11 @@ export class ImagensDoJogo {
     sessao.protocol.handle(ESQUEMA, async (pedido) => {
       let u;
       try { u = new URL(pedido.url); } catch { return new Response(null, { status: 400 }); }
+      if (u.hostname === 'reserva') {
+        const c = u.pathname;
+        const b = CAMINHO_RESERVA.test(c) ? await this.arquivoReserva(c) : null;
+        return b ? new Response(b, { headers: { 'content-type': 'image/png', 'cache-control': 'max-age=86400', 'access-control-allow-origin': '*' } }) : new Response(null, { status: 404 });
+      }
       if (u.hostname !== 'jogo') return new Response(null, { status: 404 });
       const caminho = decodeURIComponent(u.pathname);
       const b = await this.arquivo(caminho, u.searchParams.get('v'));

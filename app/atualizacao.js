@@ -3,12 +3,19 @@
 // ("build.publish"). A versão nova baixa em segundo plano, o hub avisa e ela é instalada quando você
 // reinicia (ou fecha) o hub. O electron-updater confere o arquivo baixado pelo resumo SHA-512 publicado
 // junto com a versão (latest.yml) antes de instalar.
-// A versão portátil e o hub aberto pelo iniciar.bat não se atualizam sozinhos: o hub só avisa que tem
-// versão nova e mostra o link da página de versões.
+// A versão portátil se atualiza com um clique: o hub baixa o portátil novo para a mesma pasta, confere o
+// SHA-256 publicado pelo GitHub e abre a versão nova (src/atualizacao-portatil.js).
+// O hub aberto pelo iniciar.bat (pelo código) não se atualiza: o hub avisa e mostra o link da página de versões.
 
 import { app } from 'electron';
-import { readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createWriteStream, existsSync, readFileSync, renameSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { Transform } from 'node:stream';
+import { assetDoPortatil } from '../src/atualizacao-portatil.js';
 
 const SEIS_HORAS = 6 * 3_600_000;
 
@@ -72,10 +79,54 @@ export class Atualizacao {
       const r = await fetch(`https://api.github.com/repos/${this.repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'pokeidle-hub' } });
       if (!r.ok) return;
       const j = await r.json();
+      this.release = j;
       const nova = String(j.tag_name ?? '').replace(/^v/, '');
+      if (this.estado.situacao === 'portatil-pronta' || this.estado.situacao === 'baixando-portatil') return;
       this.estado = { ...this.estado, situacao: versaoMaior(nova, this.versao) ? 'disponivel' : 'em-dia', versaoNova: versaoMaior(nova, this.versao) ? nova : null };
       if (this.estado.situacao === 'disponivel') this.log(`Atualização: versão ${nova} publicada no GitHub (esta é a ${this.versao})`);
     } catch { /* sem rede */ }
+  }
+
+  // Versão portátil: baixa o .exe novo para a pasta do portátil de agora e confere o SHA-256 do GitHub.
+  async baixarPortatil() {
+    if (this.modo !== 'portatil' || this.estado.situacao !== 'disponivel' || !this.release) return { ok: false, motivo: 'nada para baixar' };
+    const a = assetDoPortatil(this.release, this.repo);
+    if (!a.ok) { this.estado = { ...this.estado, erro: a.motivo }; return a; }
+    const pasta = process.env.PORTABLE_EXECUTABLE_DIR;
+    const destino = join(pasta, a.nome);
+    const parcial = `${destino}.parcial`;
+    this.estado = { ...this.estado, situacao: 'baixando-portatil', progresso: 0, erro: null };
+    this.log(`Atualização: baixando ${a.nome} do GitHub`);
+    try {
+      const r = await fetch(a.url, { redirect: 'follow', headers: { 'User-Agent': 'pokeidle-hub' } });
+      if (!r.ok || !r.body) throw new Error(`download respondeu ${r.status}`);
+      const total = Number(r.headers.get('content-length')) || a.tamanho || 0;
+      const hash = createHash('sha256');
+      let lidos = 0;
+      const contar = new Transform({ transform: (pedaco, _c, cb) => { hash.update(pedaco); lidos += pedaco.length; if (total) this.estado.progresso = Math.min(99, Math.floor((lidos / total) * 100)); cb(null, pedaco); } });
+      await pipeline(Readable.fromWeb(r.body), contar, createWriteStream(parcial));
+      const resumo = hash.digest('hex');
+      if (resumo !== a.sha256) throw new Error('o arquivo baixado não bate com o SHA-256 publicado no GitHub');
+      if (existsSync(destino)) unlinkSync(destino);
+      renameSync(parcial, destino);
+      this.estado = { ...this.estado, situacao: 'portatil-pronta', progresso: 100, caminho: destino, arquivo: a.nome };
+      this.log(`Atualização: ${a.nome} baixado e conferido (SHA-256), na mesma pasta do portátil`);
+      return { ok: true };
+    } catch (e) {
+      try { if (existsSync(parcial)) unlinkSync(parcial); } catch { /* sem permissão */ }
+      this.estado = { ...this.estado, situacao: 'disponivel', progresso: null, erro: String(e?.message ?? e).slice(0, 160) };
+      this.log(`Atualização: não baixou a versão portátil (${this.estado.erro})`);
+      return { ok: false, motivo: this.estado.erro };
+    }
+  }
+
+  // Abre o portátil novo (já conferido) e fecha este.
+  abrirPortatil() {
+    if (this.estado.situacao !== 'portatil-pronta' || !this.estado.caminho || !existsSync(this.estado.caminho)) return false;
+    this.log(`Atualização: abrindo ${this.estado.arquivo}`);
+    spawn(this.estado.caminho, [], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => app.quit(), 500);
+    return true;
   }
 
   instalarAgora() {
@@ -86,7 +137,8 @@ export class Atualizacao {
   }
 
   resumo() {
-    return { versao: this.versao, modo: this.modo, repo: this.repo, ...this.estado };
+    const { caminho, ...estado } = this.estado; // o caminho no PC não vai para a tela
+    return { versao: this.versao, modo: this.modo, repo: this.repo, ...estado };
   }
 
   encerrar() { clearInterval(this.timer); }
