@@ -1,3 +1,4 @@
+import { situacaoDoInicial } from './inicial.js';
 import { precoDe } from './reabastecer.js';
 import { gastoNaJanela } from './metricas.js';
 // O que o painel da conta mostra além do ritmo: estoque de poções e bolas, todos os bônus de XP
@@ -284,7 +285,7 @@ function progresso(xp, xpNivel, xpProximo, xpH) {
  * Painel "Conta": números do treinador e do pokémon que está caçando, só do que o estado do jogo traz.
  * Calculado só quando a janela é aberta. `ritmo`: XP/h medido nesta abertura (para "próximo nível em").
  */
-export function painelDaConta({ conta, ritmo = null, catalogos = {}, hunt = null }) {
+export function painelDaConta({ conta, ritmo = null, catalogos = {}, hunt = null, modInicial = null }) {
   const c = conta ?? {};
   const pk = (Array.isArray(c.pokemons) ? c.pokemons : []).find((p) => p.id === c.activeId) ?? null;
   const nomesItens = indexarItens(catalogos.itens);
@@ -317,6 +318,8 @@ export function painelDaConta({ conta, ritmo = null, catalogos = {}, hunt = null
     hunt: hunt ? { slug: c.huntSlug ?? null, nome: hunt.nome ?? c.huntSlug, nivel: hunt.nivel ?? null, xpPorAbate: hunt.xp ?? null } : (c.huntSlug ? { slug: c.huntSlug, nome: c.huntSlug } : null),
     ritmo: ritmo ? { xpTreinadorH: ritmo.xpTreinadorH, xpPokemonH: ritmo.xpPokemonH, ouroH: ritmo.ouroH } : null,
     pokemon,
+    // Habilidades do Inicial: abates até o Ao2 e o TM (e quando chega, se o inicial é o ativo)
+    inicial: situacaoDoInicial(c, modInicial, ritmo?.abatesH),
   };
 }
 

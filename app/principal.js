@@ -12,9 +12,10 @@ import { montarRelatorio, nomeDoRelatorio } from '../src/relatorio-erro.js';
 import { diaLocal, pontosDeHoje, resumoDoPeriodo } from '../src/pontos-dia.js';
 import { SUGESTOES, VIRADAS, condicoesDeObjetivos, marcar as marcarObjetivo, normalizarObjetivos, quadroDeObjetivos } from '../src/objetivos.js';
 import { EnvioDiscord, mascararWebhook, webhookValido } from '../src/discord.js';
-import { anotarAtividade, naoVistos, normalizarAtividade } from '../src/atividade.js';
+import { anotarAtividade, naoVistos, naoVistosPorConta, nickDoAviso, normalizarAtividade, verConta } from '../src/atividade.js';
 import { PARTES, anotarAmostra, cpuDoSistema, porParte } from '../src/monitor.js';
 import { condicoesDoVoto, lerVoto, precisaConsultarVoto, situacaoDoVoto } from '../src/voto.js';
+import { condicoesDoInicial, situacaoDoInicial } from '../src/inicial.js';
 import { PasseAuto, avisoDoResgate, condicoesDoPremium, situacaoDoPasse, textoDoPremio } from '../src/passe-auto.js';
 import { VoltaAposDesmaio } from '../src/volta-hunt.js';
 import {
@@ -39,7 +40,7 @@ import { CONFIG_PADRAO as MERCADO_PADRAO, PRECO_PISO, anunciosNoPiso, descontos,
 import { CONFIG_PADRAO, ESPERA_CONFIRMACAO_MS, FALHAS_PARA_DESLIGAR, diaDe, estoqueDe, normalizarConfig, opcoesDeCompra, planejar, precoDe, projecaoDoDia, validarRegras } from '../src/reabastecer.js';
 import { PREFS_PADRAO, TIPOS_AVISO, Vigia, condicoesDoHub, normalizarPrefs } from '../src/avisos.js';
 import { AvisosDeEventos, avisoDeHuntMelhor, avisoDeMensagem, huntsLiberadas } from '../src/avisos-eventos.js';
-import { curvaConfere, planejarNivel } from '../src/planejador.js';
+import { curvaConfere, equipeComXpShare, planejarNivel } from '../src/planejador.js';
 import { Bandeja, notificar } from './bandeja.js';
 import { ImagensDoJogo, registrarEsquema } from './imagens.js';
 import { VisorDoJogo, entrarNoPokeIdle, particaoDoJogo } from './jogo.js';
@@ -1050,7 +1051,7 @@ function mostrarAviso(aviso, { forcar = false } = {}) {
     // Venda: só a moeda escolhida (as duas, só gemas ou só ouro).
     if (aviso.tipo === 'venda' && aviso.moeda && prefs.avisos.vendaMoeda !== 'ambas' && prefs.avisos.vendaMoeda !== aviso.moeda) return null;
     // Atividade: guarda todo aviso de um tipo ligado, mesmo os que não viram notificação (hub na tela).
-    atividade = anotarAtividade(atividade, aviso);
+    atividade = anotarAtividade(atividade, { ...aviso, nick: nickDoAviso(aviso, hub ? [...hub.sessoes.keys()] : []) });
     salvarAtividade();
     // "Na tela" é a janela do hub em primeiro plano E você mexendo no PC: com 2 min sem teclado e mouse, avisa mesmo assim.
     let ocioso = 0;
@@ -1101,7 +1102,9 @@ async function rodadaAvisos() {
   }));
   const nicks = [...hub.sessoes.keys()];
   const premiumDasContas = nicks.map((nick) => ({ nick, premiumAte: situacaoDoPasse(hub.sessoes.get(nick)?.conta, caca?.jogo?.mod?.passe).premiumAte }));
-  const extrasDeAviso = [...condicoesDeObjetivos(objetivos, nicks), ...condicoesDoVoto(votos), ...condicoesDoPremium(premiumDasContas)];
+  // Habilidades do Inicial: um aviso por marco (Ao2 e TM), de toda conta com o estado do jogo carregado.
+  const inicialDasContas = nicks.filter((nick) => hub.sessoes.get(nick)?.conta).map((nick) => ({ nick, inicial: situacaoDoInicial(hub.sessoes.get(nick).conta, caca?.jogo?.mod?.inicial) }));
+  const extrasDeAviso = [...condicoesDeObjetivos(objetivos, nicks), ...condicoesDoVoto(votos), ...condicoesDoPremium(premiumDasContas), ...condicoesDoInicial(inicialDasContas)];
   const antes = JSON.stringify(vigia.avisados);
   for (const a of vigia.verificar(condicoes.concat(extrasDeAviso))) mostrarAviso(a);
   for (const [nick, s] of hub.sessoes) if (s.status === 'online') await conferirHuntMelhor(nick, s).catch((e) => log(`Hunt melhor: ${e.message}`));
@@ -1157,12 +1160,21 @@ function planejarConta(nick, { alvoTreinador, alvoPokemon } = {}) {
     const a = Math.max(Number(nivel) + 1, Math.min(5000, Math.floor(Number(alvo) || Number(nivel) + 10)));
     return { nivel: Number(nivel), alvo: a, ...planejarNivel({ xpAtual: Number(xp), nivelAlvo: a, xpH: xpH(quem), bonus: fins(quem) }) };
   };
+  // XP Share da Equipe: cada um leva a fatia dele do XP do pokémon de batalha (os mesmos bônus e os mesmos fins).
+  const xpPk = pk ? xpH('pokemon') : null;
+  const equipe = equipeComXpShare(conta, caca?.jogo?.mod?.xpShareHeld).map((m) => {
+    const base = { id: m.id, nome: m.nome, looktypes: m.looktypes, nivel: m.nivel, fatia: m.fatia, item: m.item, naCasa: m.naCasa };
+    if (m.naCasa || !(xpPk > 0) || !curvaConfere(m.nivel, m.xpNivel, m.xpProximo)) return base;
+    const xpHm = xpPk * m.fatia;
+    return { ...base, xpH: xpHm, plano: planejarNivel({ xpAtual: m.xp, nivelAlvo: m.nivel + 1, xpH: xpHm, bonus: fins('pokemon') }) };
+  });
   return {
     ok: true,
     fonte: porAbates ? 'abates' : ritmo ? 'medido' : null,
     treinador: um('treinador', conta.level, conta.xp, conta.xpNivel, conta.xpProximo, alvoTreinador),
     pokemon: pk ? um('pokemon', pk.level, pk.xp, pk.xpNivel, pk.xpProximo, alvoPokemon) : null,
     nomePokemon: pk?.nome ?? null,
+    equipe,
   };
 }
 
@@ -1214,7 +1226,7 @@ function detalhesDaConta(nick) {
     custos: custosDaSessao({ metricas: s.metricas, catalogos: cat, horas }),
     online: resumoOnline(tempoOnline, nick, s.msOnline()),
     relogios: relogiosDaConta(conta, { ovos: caca.jogo?.mod?.chocadeira?.OVO_POR_ID, torre: s.torre }),
-    painel: painelDaConta({ conta, ritmo: s.resumo().ritmo, catalogos: cat, hunt: base }),
+    painel: painelDaConta({ conta, ritmo: s.resumo().ritmo, catalogos: cat, hunt: base, modInicial: caca?.jogo?.mod?.inicial }),
     principal: nick === contaPrincipal(),
     visorAberto: visor?.nick === nick,
   };
@@ -1231,6 +1243,7 @@ async function atualizarJanela() {
     memoriaMB: memoriaMB(),
     monitor: monitorAmostras.at(-1) ? { cpuPc: monitorAmostras.at(-1).cpuPc, mb: monitorAmostras.at(-1).mbHub } : null,
     atividadeNova: naoVistos(atividade),
+    atividadePorConta: modoDemo ? (await import('./demo.js')).atividadePorContaDemo(atividade) : naoVistosPorConta(atividade),
     flutuanteAberto: !!(flutuante && !flutuante.isDestroyed()),
     lives: modoDemo ? painel.lives.map((l) => ({ ...l, sub: !!l.canal && (lives?.subs[l.plataforma] ?? []).includes(l.canal) })) : livesComResgate(),
     livesSubs: lives?.subs ?? { twitch: [], kick: [] },
@@ -1470,13 +1483,22 @@ function registrarAcoes() {
     return { ok: r.ok, erro: r.ok ? null : (r.erro ?? `O Discord respondeu ${r.status}.`) };
   });
   // Atividade: a lista (e marca como vista).
-  ipcMain.handle('atividade:ler', async () => {
+  // Com `nick` (o número em cima da aba da conta), só os avisos daquela conta contam como vistos.
+  ipcMain.handle('atividade:ler', async (_e, nick = null) => {
     const lista = modoDemo && !atividade.lista.length ? (await import('./demo.js')).atividadeDemo() : atividade.lista;
-    atividade = { ...atividade, vistoEm: Date.now() };
+    atividade = typeof nick === 'string' && nick ? verConta(atividade, nick.slice(0, 40)) : { ...atividade, vistoEm: Date.now() };
     salvarAtividade();
     return { lista, vistoEm: atividade.vistoEm };
   });
-  ipcMain.handle('atividade:limpar', () => { atividade = { lista: [], vistoEm: Date.now() }; salvarAtividade(); return true; });
+  ipcMain.handle('atividade:limpar', () => { atividade = { ...atividade, lista: [], vistoEm: Date.now() }; salvarAtividade(); return true; });
+  // A aba de uma conta foi aberta: os avisos novos dela contam como vistos (o número em cima da aba some).
+  ipcMain.handle('atividade:verConta', (_e, nick) => {
+    if (typeof nick !== 'string' || !nick) return false;
+    const tinha = (modoDemo ? 1 : naoVistosPorConta(atividade)[nick] ?? 0) > 0;
+    atividade = verConta(atividade, nick.slice(0, 40));
+    if (tinha && !modoDemo) salvarAtividade();
+    return true;
+  });
   // Pontos das lives por dia.
   ipcMain.handle('pontos:resumo', (_e, { dias = 30, plataforma = 'todas' } = {}) => {
     const d = [7, 30, 90].includes(Number(dias)) ? Number(dias) : 30;

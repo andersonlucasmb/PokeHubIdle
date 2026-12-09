@@ -47,6 +47,26 @@ function resumoLive(x, chaveCanal) {
   };
 }
 
+// Fração do nível atual (0 a 1) pelo XP; null se o jogo não mandou os três números.
+function fracaoDoNivel(xp, ini, fim) {
+  const [x, a, b] = [xp, ini, fim].map(Number);
+  if (![x, a, b].every(Number.isFinite) || b <= a) return null;
+  return Math.min(1, Math.max(0, (x - a) / (b - a)));
+}
+// O pokémon que está caçando, só o que o cabeçalho mostra.
+function ativoDoResumo(c) {
+  const pk = (Array.isArray(c.pokemons) ? c.pokemons : []).find((p) => p.id === c.activeId);
+  if (!pk) return null;
+  return {
+    nome: pk.nome ?? null,
+    nivel: Number.isFinite(Number(pk.level)) ? Number(pk.level) : null,
+    pct: fracaoDoNivel(pk.xp, pk.xpNivel, pk.xpProximo),
+    looktypes: [pk.shiny ? pk.lookShiny : null, pk.looktype].map(Number).filter((x) => x > 1),
+    shiny: !!pk.shiny,
+    inicial: !!pk.starter,
+  };
+}
+
 export class Sessao extends EventEmitter {
   constructor({
     nick, token, dispositivo,
@@ -436,6 +456,10 @@ export class Sessao extends EventEmitter {
       ouro: c.gold ?? null,
       gemas: c.orbs ?? null,
       pokemonsNaConta: Array.isArray(c.pokemons) ? c.pokemons.length : null,
+      // Níveis no cabeçalho da conta: o treinador e o pokémon que está caçando, com a fração do nível atual.
+      nivel: Number.isFinite(Number(c.level)) && c.level != null ? Number(c.level) : null,
+      nivelPct: fracaoDoNivel(c.xp, c.xpNivel, c.xpProximo),
+      ativo: ativoDoResumo(c),
       lives: {
         twitch: resumoLive(c.twitch, 'login'),
         kick: resumoLive(c.kick, 'slug'),

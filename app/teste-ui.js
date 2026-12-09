@@ -42,11 +42,21 @@ export async function rodarTesteUI(janela, { arquivo, lives, visor }) {
   await esperar(2500);
   // ---------- Novidades depois de atualizar (só com HUB_DEMO_VERSAO_VISTA, num teste à parte) ----------
   if (process.env.HUB_DEMO_VERSAO_VISTA) {
-    await conferir('Novidades abrem sozinhas depois de atualizar, só com as versões novas', "const c = document.getElementById('novidades-corpo'); const v = [...c.querySelectorAll('.novidades-versao h3')].map((h) => h.textContent); return (document.getElementById('novidades').open && c.querySelector('.novidades-intro') && v.length === 2 && v[0].startsWith('Versão 1.0.3') && v[1].startsWith('Versão 1.0.2')) || v;");
+    await conferir('Novidades abrem sozinhas depois de atualizar, só com as versões novas', "const c = document.getElementById('novidades-corpo'); const v = [...c.querySelectorAll('.novidades-versao h3')].map((h) => h.textContent); return (document.getElementById('novidades').open && c.querySelector('.novidades-intro') && v.length === 2 && v[0].startsWith('Versão 1.0.4') && v[1].startsWith('Versão 1.0.3')) || v;");
     await passo('fechar Novidades', "document.getElementById('novidades').close(); return true;", 200);
     await conferir('Novidades não abrem de novo na mesma abertura', "const r = await window.hub.novidades(); return r.mostrar.length === 0 || r.mostrar;");
     writeFileSync(arquivo, JSON.stringify({ passos: passos.length, falhas: passos.filter((p) => !p.ok), erros, detalhes: passos }, null, 1));
     return;
+  }
+  // ---------- avisos novos por conta (antes de abrir a Atividade em outro teste) ----------
+  if (Number(process.env.HUB_DEMO_CONTAS) >= 3) {
+    await conferir('número de avisos novos em cima da aba de cada conta', "const n = (k) => document.querySelector(`.conta-aba[data-nick=\"${k}\"] .aba-selo`)?.textContent ?? null; return (n('Reserva1') === '2' && n('Reserva2') === '9+' && n('Treinador') === null) || [n('Treinador'), n('Reserva1'), n('Reserva2')];");
+    await passo('clicar no número da Reserva2', "document.querySelector('.conta-aba[data-nick=\"Reserva2\"] .aba-selo').click(); await new Promise(r => setTimeout(r, 900)); return document.getElementById('atividade').open;", 100);
+    await conferir('Atividade abre só com os avisos da Reserva2', "const t = [...document.querySelectorAll('#atividade-lista .atividade-item b')].map((b) => b.textContent); return (document.getElementById('atividade').open && !document.getElementById('atividade-filtro').hidden && document.getElementById('atividade-filtro-nick').textContent === 'Reserva2' && t.length === 12 && t.every((x) => x.startsWith('Reserva2:'))) || t;");
+    await passo('Ver todos tira o filtro', "document.getElementById('atividade-todas').click(); await new Promise(r => setTimeout(r, 600)); return document.querySelectorAll('#atividade-lista .atividade-item').length;", 100);
+    await conferir('lista inteira de volta', "return (document.getElementById('atividade-filtro').hidden && document.querySelectorAll('#atividade-lista .atividade-item').length > 12) || document.querySelectorAll('#atividade-lista .atividade-item').length;");
+    await passo('fechar Atividade e voltar para a principal', "document.getElementById('atividade').close(); document.querySelector('.conta-aba[data-nick=\"Treinador\"]').click(); await new Promise(r => setTimeout(r, 1600)); return true;", 100);
+    await conferir('números somem depois de ver', "return !document.querySelector('.conta-aba .aba-selo') || [...document.querySelectorAll('.conta-aba .aba-selo')].map((e) => e.textContent);");
   }
   // ---------- tamanhos de janela ----------
   for (const [w, h] of [[1440, 900], [1280, 760], [1120, 720], [1920, 1080]]) {
@@ -203,7 +213,7 @@ export async function rodarTesteUI(janela, { arquivo, lives, visor }) {
   await conferir('rodapé mostra CPU, memória e contas online', "return /CPU \\d+% · .* MB · \\d+\\/\\d+ online/.test(document.getElementById('memoria').textContent) || document.getElementById('memoria').textContent;");
   await passo('fechar Monitor', "document.getElementById('monitor').close(); return true;", 200);
   await passo('lateral abre as Novidades', "document.querySelector('[data-acao=\"novidades\"]').click(); return true;", 500);
-  await conferir('Novidades: todas as versões, a instalada marcada, a mais nova no topo', "const c = document.getElementById('novidades-corpo'); const v = [...c.querySelectorAll('.novidades-versao h3')].map((h) => h.textContent); return (document.getElementById('novidades').open && v.length >= 4 && v[0].startsWith('Versão 1.0.3') && c.querySelectorAll('.novidades-atual').length === 1 && c.textContent.includes('última chamada')) || v;");
+  await conferir('Novidades: todas as versões, a instalada marcada, a mais nova no topo', "const c = document.getElementById('novidades-corpo'); const v = [...c.querySelectorAll('.novidades-versao h3')].map((h) => h.textContent); return (document.getElementById('novidades').open && v.length >= 4 && v[0].startsWith('Versão 1.0.4') && c.querySelectorAll('.novidades-atual').length === 1 && c.textContent.includes('última chamada')) || v;");
   await passo('fechar Novidades', "document.getElementById('novidades').close(); return true;", 200);
   await passo('lateral abre Relatar um problema', "document.querySelector('[data-acao=\"problema\"]').click(); return true;", 600);
   await conferir('Relatório de erro: sem nicks nem segredos na prévia', "const t = document.getElementById('problema-texto').textContent; const nicks = (dados?.contas ?? []).map((c) => c.nick).filter((n) => n && n.length >= 2); return (document.getElementById('problema').open && t.startsWith('Relatório de erro do PokeIdle Hub') && t.includes('== Registro do hub') && !/token\\s*[:=]\\s*[^\\s\\[]/i.test(t) && !nicks.some((n) => t.includes(n))) || t.slice(0, 300);");
@@ -364,15 +374,21 @@ export async function rodarTesteUI(janela, { arquivo, lives, visor }) {
   await conferir('dica do saldo diz o esperado', "return [...document.querySelectorAll('.v-saldo')].some((e) => /Esperado: 120 por hora/.test(e.title) && /82% do esperado/.test(e.title));");
   await conferir('ouro por hora mostra o líquido', "const u = document.getElementById('r-ouro-un'); return (u.textContent === 'por hora · líquido 884.920' && /custo/.test(u.title)) || u.textContent;");
 
+  // ---------- níveis no cabeçalho da conta ----------
+  await conferir('cabeçalho mostra o nível do treinador e do pokémon, à direita', "const el = document.getElementById('cabeca-niveis'); const p = [...el.querySelectorAll('.nivel-pill')]; const nick = document.getElementById('titulo-conta').getBoundingClientRect(); const r = el.getBoundingClientRect(); return (!el.hidden && p.length === 2 && /Treinador/.test(p[0].textContent) && /1\.234/.test(p[0].textContent) && /Nincada/.test(p[1].textContent) && /150/.test(p[1].textContent) && r.left > nick.right) || [el.hidden, p.map((x) => x.textContent)];");
+  await conferir('barra do nível do treinador com a fração', "const b = document.querySelector('#cabeca-niveis .treinador .nivel-barra > span'); return (!!b && Math.abs(parseFloat(b.style.width) - 62) < 0.5) || b?.style.width;");
+
   // ---------- botão Conta perto da tela do jogo ----------
   await passo('botão Conta abre a aba Conta', "document.getElementById('abrir-conta').click(); await new Promise(r => setTimeout(r, 800)); return document.querySelector('#conta-dialogo [data-aba=\"conta\"]').getAttribute('aria-pressed');", 200);
   await conferir('aba Conta mostra ouro, gemas, diamantes e o pokémon', "const t = document.getElementById('conta-corpo').textContent; return ['Ouro', 'Gemas', 'Diamantes', 'nível 120', 'Nincada', 'Velocidade'].every((x) => t.includes(x)) || t.slice(0, 300);");
   await conferir('barra de nível com largura', "const b = document.querySelector('#conta-corpo .barra-nivel span'); return !!b && parseFloat(b.style.width) > 50;");
+  await conferir('Habilidades do Inicial com o que falta para o Ao2', "const t = document.getElementById('conta-corpo').textContent; const b = document.querySelector('#conta-corpo .inicial-barra > span'); return (t.includes('Habilidades do Inicial') && t.includes('Faltam 62.570 abates para o Ao2') && !!b && Math.abs(parseFloat(b.style.width) - 58.3) < 0.2) || t.slice(t.indexOf('Habilidades'), t.indexOf('Habilidades') + 200);");
   await passo('fechar conta', "document.getElementById('conta-dialogo').close(); return true;");
 
   // ---------- planejador e avisos ----------
   await passo('planejador aparece na aba Conta', "document.getElementById('abrir-conta').click(); await new Promise(r => setTimeout(r, 1200)); return !document.getElementById('plano-area').hidden && document.getElementById('plano-r-treinador').textContent;", 200);
   await conferir('planejador sugeriu nível e calculou', "return Number(document.getElementById('plano-treinador').value) === 130 && /faltam/.test(document.getElementById('plano-r-treinador').textContent) && /fim de/.test(document.getElementById('plano-r-treinador').textContent);");
+  await conferir('planejador mostra a equipe pelo XP Share', "const li = [...document.querySelectorAll('#plano-equipe-lista li')].map((x) => x.textContent); return (!document.getElementById('plano-equipe').hidden && li.length === 3 && li[0].includes('5%') && li[1].includes('10% com o Exp. Share') && li[2].includes('na casa')) || li;");
   await passo('mudar o nível alvo', "const i = document.getElementById('plano-pokemon'); i.value = '200'; i.dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 700)); return document.getElementById('plano-r-pokemon').textContent;", 100);
   await passo('aba XP esconde o planejador', "document.querySelector('#conta-dialogo [data-aba=\"xp\"]').click(); await new Promise(r => setTimeout(r, 400)); return document.getElementById('plano-area').hidden;", 100);
   await conferir('planejador escondido fora da aba Conta', "return document.getElementById('plano-area').hidden === true;");
@@ -384,7 +400,7 @@ export async function rodarTesteUI(janela, { arquivo, lives, visor }) {
   await conferir('idioma: espanhol na tela', "return (document.getElementById('parar').textContent === 'Parar todo' && document.documentElement.lang === 'es' && /\\d\\.\\d{3}/.test(document.getElementById('r-xpt').textContent)) || document.getElementById('parar').textContent + ' ' + document.getElementById('r-xpt').textContent;");
   await passo('idioma: de volta ao português', "const s = document.getElementById('prefs-idioma'); s.value = 'pt'; s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 1500)); return document.getElementById('parar').textContent;", 100);
   await conferir('idioma: português de novo, sem sobras', "return (document.getElementById('parar').textContent === 'Parar tudo' && document.documentElement.lang === 'pt-BR' && document.getElementById('titulo-lives').textContent.startsWith('Lives') && document.getElementById('prefs-idioma').value === 'pt') || document.getElementById('parar').textContent + ' ' + document.getElementById('titulo-lives').textContent;");
-  await conferir('lista de tipos de aviso montada', "return document.querySelectorAll('#prefs-tipos input[data-tipo]').length === 20;");
+  await conferir('lista de tipos de aviso montada', "return document.querySelectorAll('#prefs-tipos input[data-tipo]').length === 21;");
   await conferir('avisos novos: ritmo, Prey e Passe', "return ['ritmo', 'prey', 'passe'].every((t) => !!document.querySelector('#prefs-tipos input[data-tipo=' + t + ']'));");
   await passo('desligar um tipo', "document.querySelector('#prefs-tipos input[data-tipo=\"bonus\"]').click(); await new Promise(r => setTimeout(r, 500)); return document.getElementById('prefs-status').textContent;", 100);
   await conferir('tipo desligado ficou salvo', "return document.querySelector('#prefs-tipos input[data-tipo=\"bonus\"]').checked === false;");

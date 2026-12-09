@@ -323,8 +323,12 @@ export function simularHunt(h, pk, ctx) {
     mortesH = 3600 / (vidaS + morteS);
     abatesH *= vidaS / (vidaS + morteS);
   }
+  // Ao2 do inicial (150 mil abates): cada golpe acerta o alvo e mais 1 selvagem colado nele, menos na Outland.
+  // Conta o teto (sempre há um selvagem colado); o ajuste pelo ritmo medido corrige para o que a hunt dá de fato.
+  const ao2 = !!ctx.ao2 && !ctx.ao2.foraDe?.has(h.slug);
+  if (ao2) abatesH *= ctx.ao2.alvos ?? 2;
   return {
-    ...base, inviavel: false,
+    ...base, inviavel: false, ao2,
     lutaS: luta, porAbateS: porAbate, abatesH, mortesH, umHit, riscoPct: pior / pk.hpCombate,
     xpAbate, ouroAbate, xpH: abatesH * xpAbate, ouroH: abatesH * ouroAbate,
     ritmo: origemRitmo, sMapa,
@@ -337,9 +341,9 @@ export function simularHunt(h, pk, ctx) {
  * Ranking de todas as hunts para o pokémon. `nivelTreinador` separa as liberadas.
  * `aoPasso(feitas, total)` deixa quem chama ceder a vez (a simulação inteira leva alguns segundos).
  */
-export async function ranquear({ pokemon, especies, hunts, consts, mod, nivelTreinador = Infinity, ritmoMedido = null, tabelaDeMapas = null, captura = null, sazonal = null, prey = [], aoPasso = null }) {
+export async function ranquear({ pokemon, especies, hunts, consts, mod, nivelTreinador = Infinity, ritmoMedido = null, tabelaDeMapas = null, captura = null, sazonal = null, prey = [], ao2 = null, aoPasso = null }) {
   const pk = prepararPokemon(pokemon, especies, mod);
-  const ctx = { especies, consts, mod, ef: criarEfetividade(consts, mod), ritmoMedido, tabelaDeMapas, captura, sazonal, prey: Array.isArray(prey) ? prey : [] };
+  const ctx = { especies, consts, mod, ef: criarEfetividade(consts, mod), ritmoMedido, tabelaDeMapas, captura, sazonal, prey: Array.isArray(prey) ? prey : [], ao2 };
   const linhas = [];
   for (let i = 0; i < hunts.length; i++) {
     const l = simularHunt(hunts[i], pk, ctx);

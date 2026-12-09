@@ -25,6 +25,7 @@ export const TIPOS_AVISO = [
   ['mensagem', 'Mensagem privada de outro jogador (amigo ou comércio)'],
   ['voto', 'Voto do IdleHub liberado de novo'],
   ['objetivos', 'Objetivo da sua lista vencendo em 1 h sem marcar'],
+  ['inicial', 'Inicial liberou o Ao2 ou o TM pelos abates (Habilidades do Inicial)'],
 ];
 // Quais avisos de venda: dos dois tipos, só em gemas ou só em ouro.
 // Os que vão para o Discord quando você liga ele (dá para mudar cada um).

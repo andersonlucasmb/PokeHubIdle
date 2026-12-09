@@ -31,6 +31,7 @@ function estadoDemoUma(agora) {
     contas: [{
       nick: 'Treinador', status: 'online', rotulo: 'online', motivo: '',
       mapa: 'viridian-forest', ouro: 182340, gemas: 0, pokemonsNaConta: 37,
+      nivel: 1234, nivelPct: 0.62, ativo: { nome: 'Nincada', nivel: 150, pct: 0.31, looktypes: [], shiny: false, inicial: false },
       lives: {
         twitch: { vinculado: true, conta: 'treinador_tw', aoVivo: [], bonusAte: { xp: agora + 38 * 60_000, captura: 0, shiny: 0 }, pct: 15 },
         kick: { vinculado: true, conta: 'treinador_kk', aoVivo: [], bonusAte: { xp: 0, captura: agora + 12 * 60_000, shiny: 0 }, pct: 15 },
@@ -232,6 +233,11 @@ export function detalhesDemo() {
         ],
         refinoTotal: 2, item: null, tmElemental: null, tmAoe: false, inicial: false, capturadoEm: agora - 9 * 86_400_000,
       },
+      inicial: {
+        id: 7, nome: 'Charmander', looktypes: [], abates: 87_430, temCampo: true, ativo: false, fracao: 87_430 / 300_000, liberados: 0, horas: null,
+        marcos: [{ chave: 'aoe', nome: 'Ao2', abates: 150_000, ok: false, falta: 62_570 }, { chave: 'zmove', nome: 'TM', abates: 300_000, ok: false, falta: 212_570 }],
+        proximo: { chave: 'aoe', nome: 'Ao2', abates: 150_000, ok: false, falta: 62_570 },
+      },
     },
     relogios: [
       { grupo: 'Chocadeira', nome: 'Mystery Egg P3', ate: agora - 1000, pronto: true, detalhe: 'slot 1' },
@@ -319,6 +325,11 @@ export function planejarDemo({ alvoTreinador, alvoPokemon } = {}) {
     ok: true, fonte: 'abates', nomePokemon: 'Nincada',
     treinador: um(120, alvoTreinador, 2_150_000, 1.9, 1.7),
     pokemon: um(150, alvoPokemon, 1_900_000, 1.6, 1.6),
+    equipe: [
+      { id: 2, nome: 'Pidgey', looktypes: [], nivel: 40, fatia: 0.05, item: false, naCasa: false, xpH: 65_560, plano: { horas: 0.7 } },
+      { id: 3, nome: 'Oddish', looktypes: [], nivel: 33, fatia: 0.1, item: true, naCasa: false, xpH: 131_120, plano: { horas: 0.2 } },
+      { id: 4, nome: 'Rattata', looktypes: [], nivel: 61, fatia: null, item: false, naCasa: true },
+    ],
   };
 }
 
@@ -404,10 +415,22 @@ export function pontosDemo(dias = 30, plataforma = 'todas') {
 export function atividadeDemo() {
   const agora = Date.now();
   return [
-    { em: agora - 4 * 60_000, tipo: 'shiny', titulo: 'Treinador: shiny capturado!', texto: 'Rattata shiny, nível 18, qualidade 3,1.', alvo: 'conta:capturas' },
+    { em: agora - 4 * 60_000, tipo: 'shiny', titulo: 'Treinador: shiny capturado!', texto: 'Rattata shiny, nível 18, qualidade 3,1.', alvo: 'conta:capturas', nick: 'Treinador' },
     { em: agora - 38 * 60_000, tipo: 'venda', titulo: 'Treinador: venda no mercado', texto: 'Ultra Ball ×50 vendido por 120 gemas.', alvo: 'hub' },
     { em: agora - 2 * 3_600_000, tipo: 'lives', titulo: 'Kick desconectada', texto: 'Entre de novo na Kick pelo ⚙ Opções.', alvo: 'hub' },
+    ...(Number(process.env.HUB_DEMO_CONTAS ?? 1) >= 3 ? AVISOS_DEMO_POR_CONTA.map((a) => ({ ...a, tipo: 'voto', texto: '', alvo: a.nick })) : []),
   ];
+}
+
+// Avisos por conta na demonstração (com HUB_DEMO_CONTAS ≥ 3): Reserva1 com 2 e Reserva2 com 12 avisos novos.
+const AVISOS_DEMO_POR_CONTA = [
+  ...[0, 1].map((i) => ({ em: INICIO_DEMO - (5 + i) * 60_000, nick: 'Reserva1', titulo: 'Reserva1: voto liberado' })),
+  ...Array.from({ length: 12 }, (_, i) => ({ em: INICIO_DEMO - (10 + i) * 60_000, nick: 'Reserva2', titulo: 'Reserva2: ficou no Centro Pokémon' })),
+];
+export function atividadePorContaDemo(at) {
+  const r = {};
+  for (const a of AVISOS_DEMO_POR_CONTA) if (a.em > Math.max(at.vistoEm ?? 0, at.vistoPorConta?.[a.nick] ?? 0) && Number(process.env.HUB_DEMO_CONTAS ?? 1) >= 3) r[a.nick] = (r[a.nick] ?? 0) + 1;
+  return r;
 }
 
 export function votoDemo() {

@@ -5,6 +5,16 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.0.4',
+    itens: [
+      'Níveis no topo da conta: o treinador e o pokémon que está caçando, com a barra do nível atual.',
+      'Avisos por conta: um número em cima da aba de cada conta mostra os avisos novos dela. Clique no número para ver só os daquela conta.',
+      'Habilidades do Inicial: os abates até o Ao2 e o TM na janela da conta, com aviso quando cada um liberar.',
+      'Onde caçar conta o Ao2 do inicial: 2 alvos por golpe, fora da Outland.',
+      'Planejar nível mostra a equipe pelo XP Share: 5% do XP do pokémon de batalha, ou 10% com o Exp. Share.',
+    ],
+  },
+  {
     versao: '1.0.3',
     itens: [
       'Passe de Batalha: última chamada às 23:00 para as contas que ainda não resgataram o dia (a trilha volta ao Dia 1 à meia-noite).',

@@ -45,6 +45,9 @@ export const MODULOS = {
   // Passe de Batalha: a trilha de 30 dias e as contas do dia (estadoDoPasse)
   passe: 'shared/passe-batalha.mjs',
   termos: 'shared/termos.mjs',
+  // Habilidades do Inicial (abates até o Ao2 e o TM) e a fatia do Exp. Share segurado (XP Share da Equipe)
+  inicial: 'shared/habilidades-inicial.mjs',
+  xpShareHeld: 'shared/xp-share-held.mjs',
 };
 
 const CATALOGOS = {
@@ -56,7 +59,7 @@ const CATALOGOS = {
   itens: { caminho: 'assets/items.json', opcional: true }, // nomes, categoria (heal, revive) e cura dos itens
 };
 
-const OPCIONAIS = new Set(['ajustes', 'ramificadas', 'tetoCaptura', 'capturaDegrau', 'analyser', 'sazonal', 'chocadeira', 'taxa', 'ginasios', 'potencial', 'vendaEspeciais', 'torre', 'termos', 'prey', 'passe']);
+const OPCIONAIS = new Set(['ajustes', 'ramificadas', 'tetoCaptura', 'capturaDegrau', 'analyser', 'sazonal', 'chocadeira', 'taxa', 'ginasios', 'potencial', 'vendaEspeciais', 'torre', 'termos', 'prey', 'passe', 'inicial', 'xpShareHeld']);
 
 // Onde um arquivo do site fica no disco. Arquivos da raiz do site vão para raiz/.
 const localDe = (pasta, caminhoNoSite) => join(pasta, ...(caminhoNoSite.includes('/') ? caminhoNoSite : `raiz/${caminhoNoSite}`).split('/'));

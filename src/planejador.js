@@ -43,3 +43,37 @@ export function planejarNivel({ xpAtual, nivelAlvo, xpH, bonus = [], agora = Dat
   t += (resta / ritmo) * 3_600_000;
   return { xpFalta, horasRitmoAtual: xpFalta / xpH, horas: (t - agora) / 3_600_000, chegaEm: Math.round(t), trechos };
 }
+
+// ---------- XP Share da Equipe (update de 06/12/2026) ----------
+// Os pokémon da equipe que não estão lutando (até 4: o 5º é o de batalha) recebem 5% do XP que o pokémon de
+// batalha ganha, abate a abate, sem casa, item nem VIP. Segurando o Exp. Share da Loja, levam as duas
+// fatias (10%). Quem está registrado num posto de casa fica só com a fatia da casa (25% a 100%), sem somar
+// a da equipe. A fatia do item vem do módulo do jogo (shared/xp-share-held.mjs); a da equipe, das
+// novidades do jogo.
+export const XP_SHARE_EQUIPE = 0.05;
+
+/**
+ * Quem da equipe ganha XP pelo XP Share e com que fatia.
+ * → [{ id, nome, looktypes, nivel, xp, xpNivel, xpProximo, fatia, item, naCasa }] (naCasa: fatia null, é a da casa)
+ */
+export function equipeComXpShare(conta, modHeld = null) {
+  const pokemons = Array.isArray(conta?.pokemons) ? conta.pokemons : [];
+  const naCasa = new Set((conta?.xpShare?.slots ?? []).map((s) => s?.id).filter((id) => id != null));
+  const idItem = Number(modHeld?.XP_SHARE_HELD_ID ?? 70050);
+  const fatiaItem = Number(modHeld?.XP_SHARE_HELD_PCT ?? 0.05);
+  return pokemons
+    .filter((p) => p.slot != null && p.id !== conta?.activeId)
+    .sort((a, b) => Number(a.slot) - Number(b.slot))
+    .slice(0, 4)
+    .map((p) => {
+      const casa = naCasa.has(p.id);
+      const item = Number(p.heldItemId) === idItem;
+      return {
+        id: p.id, nome: p.nome ?? `#${p.speciesId}`,
+        looktypes: [p.shiny ? p.lookShiny : null, p.looktype].map(Number).filter((x) => x > 1),
+        nivel: Number(p.level), xp: Number(p.xp), xpNivel: p.xpNivel, xpProximo: p.xpProximo,
+        item, naCasa: casa,
+        fatia: casa ? null : XP_SHARE_EQUIPE + (item ? fatiaItem : 0),
+      };
+    });
+}

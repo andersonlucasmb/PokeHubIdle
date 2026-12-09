@@ -11,6 +11,7 @@ function preyDaConta(conta, jogo, agora) {
   return efeitosDoPreyDaConta(conta, jogo?.mod?.prey, chaveDoDia, agora);
 }
 import { ehHuntOutland, infoOutland, rarosPorHora } from './outland.js';
+import { temAo2 } from '../inicial.js';
 
 const STATS = ['hp', 'atk', 'def', 'spAtk', 'spDef', 'speed'];
 const BASE = { hp: 'baseHp', atk: 'baseAtk', def: 'baseDef', spAtk: 'baseSpAtk', spDef: 'baseSpDef', speed: 'baseSpeed' };
@@ -294,10 +295,13 @@ export class ConsultaDeHunt {
       escudo: !!jogo.mod.sazonal.escudoSazonal?.(conta?.level, conta?.loja?.alvoAtrasados),
       mult: jogo.mod.sazonal.multDanoSazonal,
     } : null;
-    const chave = JSON.stringify([nick, pk.speciesId, pk.level, pk.stats, nivelTreinador, doWelcome.em, captura && [captura.bola.id, captura.multCaptura, captura.multShiny], sazonal && [sazonal.tipo, sazonal.escudo], prey.map((e) => [e.pk, e.bonus, e.valor])]);
+    // Ao2 do inicial: 2 alvos por golpe fora da Outland.
+    const deOutland = new Set(doWelcome.hunts.filter((h) => ehHuntOutland(h, jogo.mod.outland?.isOutlandPokeId)).map((h) => h.slug));
+    const ao2 = temAo2(bruto, jogo.mod.inicial) ? { alvos: Number(jogo.mod.inicial?.AOE_INICIAL_MAX_ALVOS) || 2, foraDe: deOutland } : null;
+    const chave = JSON.stringify([nick, pk.speciesId, pk.level, pk.stats, nivelTreinador, doWelcome.em, captura && [captura.bola.id, captura.multCaptura, captura.multShiny], sazonal && [sazonal.tipo, sazonal.escudo], prey.map((e) => [e.pk, e.bonus, e.valor]), ao2?.alvos ?? 0]);
     let r = this.cache.get(chave);
     if (!r) {
-      r = await ranquear({ pokemon: pk, especies: jogo.especies, hunts: doWelcome.hunts, consts: doWelcome.consts, mod, nivelTreinador, tabelaDeMapas: jogo.tabelaDeMapas, captura, sazonal, prey, aoPasso });
+      r = await ranquear({ pokemon: pk, especies: jogo.especies, hunts: doWelcome.hunts, consts: doWelcome.consts, mod, nivelTreinador, tabelaDeMapas: jogo.tabelaDeMapas, captura, sazonal, prey, ao2, aoPasso });
       this.cache.set(chave, r);
       if (this.cache.size > 12) this.cache.delete(this.cache.keys().next().value);
     }
@@ -305,7 +309,6 @@ export class ConsultaDeHunt {
     // Outland: só as hunts de lá, na ordem dos abates/h (cada abate tem a mesma chance de drop raro em
     // qualquer hunt da Outland; mais abates, mais drops), com os drops raros por hora da conta.
     const emOutland = ordem === 'outland';
-    const deOutland = new Set(doWelcome.hunts.filter((h) => ehHuntOutland(h, jogo.mod.outland?.isOutlandPokeId)).map((h) => h.slug));
     const outland = deOutland.size ? infoOutland({ conta, cat, agora }) : null;
     // Ajuste pelo ritmo real: o hub mede os abates/h da hunt de agora com o pokémon ativo. A razão entre o
     // medido e o estimado entra em todas as linhas (é o que o jogo tem a mais ou a menos que o modelo:
@@ -330,6 +333,7 @@ export class ConsultaDeHunt {
     const posicaoAtual = atual ? liberadas.findIndex((l) => l.slug === atualSlug) + 1 : null;
     const avisos = [];
     if (pk.origem === 'formula') avisos.push('Stats calculados pela fórmula do jogo a partir de IV, qualidade e potência.');
+    if (ao2) avisos.push('Este é o inicial com o Ao2: fora da Outland, cada golpe acerta o alvo e mais 1 selvagem colado nele. A conta usa o teto (2 abates por golpe); na hunt de agora, o ritmo medido corrige para o que ela dá de fato.');
     const tabela = jogo.tabelaDeMapas;
     return {
       pokemon: { ...pk, golpes: r.pokemon.golpes, tipos: r.pokemon.tipos },

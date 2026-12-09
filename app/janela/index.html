@@ -111,6 +111,7 @@
           <span class="selo-principal" id="selo-principal" hidden title="A conta principal fica em destaque e recebe os bônus das lives">★ principal</span>
           <span class="selo-vip" id="selo-vip" hidden></span>
           <span class="aparelho-situacao" id="situacao"></span>
+          <div class="cabeca-niveis" id="cabeca-niveis" hidden></div>
         </div>
 
         <div class="visor" id="visor">
@@ -287,6 +288,11 @@
           <span class="plano-resultado" id="plano-r-pokemon" aria-live="polite"></span>
         </div>
         <p class="caca-nota" id="plano-nota"></p>
+        <div class="plano-equipe" id="plano-equipe" hidden>
+          <h4 class="plano-equipe-titulo">Equipe pelo XP Share</h4>
+          <ul class="plano-equipe-lista" id="plano-equipe-lista"></ul>
+          <p class="caca-nota">Os da equipe que não lutam (até 4) levam 5% do XP do pokémon de batalha; segurando o Exp. Share da Loja, 10%. Quem está registrado numa casa fica só com a fatia da casa.</p>
+        </div>
       </section>
     </div>
   </dialog>
@@ -456,6 +462,7 @@
     </div>
     <div class="caca-corpo">
       <p class="caca-nota">O que aconteceu enquanto você não olhava: os últimos 60 avisos dos tipos ligados nas Preferências, mesmo os que não viraram notificação porque o hub estava na tela. Clique num aviso para abrir a parte do hub que ele fala.</p>
+      <p class="atividade-filtro" id="atividade-filtro" hidden>Só os avisos de <b id="atividade-filtro-nick"></b> <button type="button" class="botao-pequeno" id="atividade-todas">Ver todos</button></p>
       <ol class="atividade-lista" id="atividade-lista"></ol>
     </div>
   </dialog>

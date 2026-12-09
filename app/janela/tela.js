@@ -334,8 +334,12 @@ function desenharTopo() {
   const varias = dados.contas.length > 1; // com uma conta só, não há o que destacar
   trocarHTML($('contas'), dados.contas.map((c) => {
     const p = varias && c.principal;
-    return `<button class="conta-aba${p ? ' aba-principal' : ''}" data-nick="${esc(c.nick)}" aria-current="${c.nick === contaAtual}"${p ? ' title="Conta principal: em destaque e com os bônus das lives"' : ''}><span class="ponto ${classeDe(c.status)}"></span>${p ? '<span class="estrela" aria-label="principal">★</span>' : ''}${esc(c.nick)}${c.termosPendentes ? '<span class="aba-alerta" title="Falta aceitar os Termos novos no jogo" aria-label="falta aceitar os Termos">!</span>' : ''}</button>`;
+    const novos = c.nick === contaAtual ? 0 : (dados.atividadePorConta?.[c.nick] ?? 0);
+    const selo = novos ? `<span class="aba-selo" data-atividade-nick="${esc(c.nick)}" title="${novos === 1 ? '1 aviso novo desta conta' : `${novos} avisos novos desta conta`}: clique para ver" aria-label="${novos === 1 ? '1 aviso novo' : `${novos} avisos novos`}">${novos > 9 ? '9+' : novos}</span>` : '';
+    return `<button class="conta-aba${p ? ' aba-principal' : ''}" data-nick="${esc(c.nick)}" aria-current="${c.nick === contaAtual}"${p ? ' title="Conta principal: em destaque e com os bônus das lives"' : ''}><span class="ponto ${classeDe(c.status)}"></span>${p ? '<span class="estrela" aria-label="principal">★</span>' : ''}<span translate="no">${esc(c.nick)}</span>${c.termosPendentes ? '<span class="aba-alerta" title="Falta aceitar os Termos novos no jogo" aria-label="falta aceitar os Termos">!</span>' : ''}${selo}</button>`;
   }).join(''));
+  // A conta aberta na tela já está sendo vista: os avisos novos dela contam como vistos.
+  if (contaAtual && (dados.atividadePorConta?.[contaAtual] ?? 0) > 0 && document.visibilityState === 'visible') window.hub.verContaNaAtividade(contaAtual);
   // Até 4 contas (Termos do PokeIdle): com 4, o botão explica em vez de abrir o login.
   const cheio = dados.contas.length >= 4;
   $('adicionar').disabled = cheio;
@@ -358,16 +362,20 @@ function desenharConta() {
   $('ver-jogo').disabled = semConta;
   $('pausar').disabled = semConta;
   if (semConta) {
+    $('cabeca-niveis').hidden = true;
+    $('titulo-conta').removeAttribute('translate'); // o texto é do hub, não um nick
     $('titulo-conta').textContent = 'Nenhuma conta';
     $('situacao').textContent = '';
     $('luz').className = 'luz';
     $('visor-mapa').textContent = 'sem hunt';
     return;
   }
+  $('titulo-conta').setAttribute('translate', 'no'); // nick não se traduz
   $('titulo-conta').textContent = c.nick;
   $('selo-principal').hidden = !(c.principal && dados.contas.length > 1);
   desenharSeloVip(c);
   $('situacao').textContent = c.rotulo + (c.motivo && c.status !== 'online' ? `: ${c.motivo}` : '');
+  desenharNiveisDoCabecalho(c);
   $('luz').className = `luz ${classeDe(c.status)}`;
   $('visor-mapa').textContent = c.mapa ? c.mapa.replace(/-/g, ' ') : 'escolha uma hunt no jogo';
   $('visor-relogio').textContent = new Date(dados.agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -443,6 +451,24 @@ function desenharEstoque(c) {
   const o = c.extras?.online;
   $('e-online').textContent = o ? horasMs(o.hojeMs) : '—';
   $('e-online-sessao').textContent = o ? `nesta abertura ${horasMs(o.sessaoMs)}` : '';
+}
+
+// Níveis no cabeçalho: o treinador e o pokémon que está caçando, com a barra do nível atual.
+function nivelPill({ classe, icone = '', rotulo, nivel, pct, titulo }) {
+  const p = pct == null ? null : Math.round(pct * 1000) / 10;
+  return `<div class="nivel-pill ${classe}" title="${esc(titulo)}">${icone}<span class="nivel-texto"><span class="nivel-rotulo">${esc(rotulo)}</span><span class="nivel-num"><small>Nv</small> ${inteiro(nivel)}</span></span>${p == null ? '' : `<span class="nivel-barra" aria-hidden="true"><span data-largura="${p}"></span></span>`}</div>`;
+}
+function desenharNiveisDoCabecalho(c) {
+  const el = $('cabeca-niveis');
+  const pk = c.ativo;
+  if (c.nivel == null && !pk) { el.hidden = true; return; }
+  el.hidden = false;
+  const pct = (v) => (v == null ? '' : ` · ${dec(v * 100, 1)}% do nível`);
+  const partes = [];
+  if (c.nivel != null) partes.push(nivelPill({ classe: 'treinador sem-ic', rotulo: 'Treinador', nivel: c.nivel, pct: c.nivelPct, titulo: `Treinador no nível ${inteiro(c.nivel)}${pct(c.nivelPct)}` }));
+  if (pk?.nivel != null) partes.push(nivelPill({ classe: 'pokemon', icone: icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], 26), rotulo: pk.nome ?? 'Pokémon', nivel: pk.nivel, pct: pk.pct, titulo: `${pk.nome ?? 'Pokémon'}${pk.shiny ? ' (shiny)' : ''}${pk.inicial ? ', o inicial,' : ''} caçando no nível ${inteiro(pk.nivel)}${pct(pk.pct)}` }));
+  trocarHTML(el, partes.join(''));
+  aplicarMedidas(el);
 }
 
 // VIP da conta no cabeçalho: o da loja (que libera a bola automática) e o do Passe.
@@ -833,7 +859,11 @@ document.querySelectorAll('.coluna-conta, .coluna-lives').forEach((c) => c.addEv
 $('contas').addEventListener('click', (ev) => {
   const b = ev.target.closest('.conta-aba');
   if (!b) return;
+  // O número em cima da aba abre a Atividade só com os avisos daquela conta.
+  const selo = ev.target.closest('[data-atividade-nick]');
+  if (selo) abrirAtividade(selo.dataset.atividadeNick);
   contaAtual = b.dataset.nick;
+  window.hub.verContaNaAtividade(contaAtual);
   desenharTopo();
   desenharConta();
   desenharFeed();
@@ -1530,6 +1560,7 @@ async function desenharContaDialogo() {
   const rolagem = $('conta-rolagem').scrollTop;
   trocarHTML($('conta-corpo'), d.ok ? ABAS[contaAba](d) : `<div class="caca-estado">${esc(d.erro)}</div>`);
   $('conta-corpo').querySelectorAll('.barra-nivel span[data-pct]').forEach((b) => { b.style.width = `${b.dataset.pct}%`; });
+  aplicarMedidas($('conta-corpo'));
   const chipsDaAba = contaAba === 'capturas' ? [
     { id: 'shiny', rotulo: 'Só shiny', teste: (tr) => tr.dataset.shiny === '1' },
     { id: 'mercado', rotulo: 'Nota 3,5+ (Mercado)', teste: (tr) => Number(tr.dataset.nota) >= 3.5 },
@@ -1962,6 +1993,23 @@ function blocoRemover(d) {
   return `<div class="remover-conta"><button type="button" class="botao-perigo" id="remover-conta">Remover ${esc(contaAtual)} do hub</button>
     <small class="espera" id="remover-status">Só tira do hub: o cadastro, a conexão e os dados da tela do jogo desta conta. A conta no jogo não é alterada. Use para conta excluída, sem personagem ou que você não quer mais aqui.</small></div>`;
 }
+// Habilidades do Inicial: a trilha de abates até o Ao2 (150 mil) e o TM (300 mil), em dois trechos.
+function blocoInicial(ini) {
+  if (!ini) return '';
+  if (!ini.temCampo) return `<h3 class="conta-sub">Habilidades do Inicial</h3><p class="caca-nota fica">O jogo ainda não mandou os abates do inicial desta conta.</p>`;
+  const trechos = ini.marcos.map((m, i) => {
+    const antes = i ? ini.marcos[i - 1].abates : 0;
+    const p = Math.max(0, Math.min(1, (ini.abates - antes) / (m.abates - antes)));
+    return `<div class="inicial-trecho${m.ok ? ' ok' : ''}"><span class="inicial-barra" aria-hidden="true"><span data-largura="${(p * 100).toFixed(1)}"></span></span><span class="inicial-marco"><b>${esc(m.nome)}</b> <small>${m.ok ? 'liberado' : `${inteiro(m.abates)} abates`}</small></span></div>`;
+  }).join('');
+  const falta = ini.proximo
+    ? `Faltam ${inteiro(ini.proximo.falta)} abates para o ${esc(ini.proximo.nome)}${ini.horas != null ? ` · ~${duracao(ini.horas)} no ritmo de agora` : ini.ativo ? '' : ' · só contam os abates com o inicial caçando'}.`
+    : 'Os dois marcos liberados: o Ao2 e o TM do tipo dele.';
+  return `<h3 class="conta-sub conta-pokemon">${icPk([...(ini.looktypes ?? []), ltDoNome(ini.nome)], 32)}Habilidades do Inicial <small>${esc(ini.nome ?? '')} · ${inteiro(ini.abates)} abates</small></h3>
+  <div class="inicial-trilha" role="img" aria-label="${esc(`${inteiro(ini.abates)} abates do inicial; ${ini.liberados} de ${ini.marcos.length} marcos liberados`)}">${trechos}</div>
+  <p class="caca-nota fica">${falta}</p>
+  <p class="caca-nota">Ao2: cada golpe do inicial acerta o alvo e mais 1 selvagem colado nele, em toda caça menos na Outland. TM: o golpe TM do tipo principal da espécie, com metade do dano de um Z-Move, que vale em toda luta. Contam os selvagens que o inicial derruba sendo o pokémon ativo; a contagem começou do zero em 06/12.</p>`;
+}
 function abaConta(d) {
   const c = d.painel;
   const remover = blocoRemover(d);
@@ -1981,7 +2029,7 @@ function abaConta(d) {
     ${c.guild?.bonusPct ? `<div><dt>Bônus da guild (ranking)</dt><dd>+${dec(c.guild.bonusPct, 1)}%${c.guild.rank != null ? ` <small>posição ${esc(String(c.guild.rank))}</small>` : ''}</dd></div>` : ''}
     ${c.outlandTier != null ? `<div><dt>Tier do Outland</dt><dd>${esc(String(c.outlandTier))}</dd></div>` : ''}
   </dl>`;
-  if (!pk) return `${remover}${cabeca}${conta}<p class="caca-nota fica">Nenhum pokémon ativo no estado do jogo.</p>`;
+  if (!pk) return `${remover}${cabeca}${conta}${blocoInicial(c.inicial)}<p class="caca-nota fica">Nenhum pokémon ativo no estado do jogo.</p>`;
   const stats = pk.stats.map((s) => `<tr><td>${esc(s.nome)}</td><td class="n">${inteiro(s.valor)}</td><td class="n">${inteiro(s.iv)}</td><td class="n">${s.refino == null ? '—' : inteiro(s.refino)}</td></tr>`);
   const pokemon = `<h3 class="conta-sub conta-pokemon">${icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], 48)}${esc(pk.nome)}${pk.shiny ? ' <span class="marca-shiny">✦ shiny</span>' : ''} <small>${pk.tipos.map((x) => esc(TIPO_PT[x] ?? x)).join(' / ')}</small></h3>
   <div class="caca-resumo">
@@ -2000,7 +2048,7 @@ function abaConta(d) {
   const principal = (dados?.contas?.length ?? 0) > 1
     ? (d.principal ? '<p class="caca-nota fica">★ Esta é a conta principal: fica em destaque e recebe os bônus das lives.</p>' : '<p><button type="button" class="caca-fechar" id="tornar-principal">Tornar esta a conta principal</button> <small class="espera">a principal fica em destaque e recebe os bônus das lives</small></p>')
     : '';
-  return `${principal}${cabeca}${conta}${pokemon}${blocoPvp(d)}${remover}<p class="caca-nota">Tudo vem do estado que o jogo manda para a conexão leve, lido só com esta janela aberta (atualiza a cada 5 s). "Próximo nível em" usa o XP por hora medido nesta abertura do hub.</p>`;
+  return `${principal}${cabeca}${conta}${pokemon}${blocoInicial(c.inicial)}${blocoPvp(d)}${remover}<p class="caca-nota">Tudo vem do estado que o jogo manda para a conexão leve, lido só com esta janela aberta (atualiza a cada 5 s). "Próximo nível em" usa o XP por hora medido nesta abertura do hub.</p>`;
 }
 ABAS.conta = abaConta;
 
@@ -2243,9 +2291,23 @@ async function calcularPlano() {
   $('plano-r-treinador').textContent = textoDoPlano(r.treinador);
   $('plano-r-pokemon').textContent = r.pokemon ? textoDoPlano(r.pokemon) : 'nenhum pokémon ativo';
   $('plano-nome-pokemon').textContent = r.nomePokemon ?? 'Pokémon';
+  desenharEquipeDoPlano(r.equipe);
   $('plano-nota').textContent = r.fonte === 'abates'
     ? 'Ritmo: abates por hora medidos nesta abertura × XP do abate na hunt × bônus de agora. Quando um bônus acaba (evento, lives, boosts), a conta já desconta dali em diante. Curva de XP conferida com o próprio jogo.'
     : r.fonte === 'medido' ? 'Ritmo: XP por hora medido nesta abertura do hub.' : 'Sem ritmo medido ainda.';
+}
+function desenharEquipeDoPlano(equipe) {
+  const lista = Array.isArray(equipe) ? equipe : [];
+  $('plano-equipe').hidden = !lista.length;
+  if (!lista.length) return;
+  trocarHTML($('plano-equipe-lista'), lista.map((m) => {
+    const fatia = m.naCasa ? 'na casa' : `${Math.round(m.fatia * 100)}%${m.item ? ' com o Exp. Share' : ''}`;
+    const quando = m.naCasa ? 'leva a fatia da casa (25% a 100%), não a da equipe'
+      : m.plano ? (m.plano.horas == null ? 'medindo o ritmo' : `+${inteiro(m.xpH)} XP/h · nível ${inteiro(m.nivel + 1)} em ~${duracao(m.plano.horas)}`)
+      : 'medindo o ritmo';
+    return `<li>${icPk([...(m.looktypes ?? []), ltDoNome(m.nome)], 28)}<span class="plano-equipe-nome">${esc(m.nome)} <small>nível ${inteiro(m.nivel)}</small></span><span class="plano-equipe-fatia${m.naCasa ? ' casa' : ''}">${esc(fatia)}</span><span class="plano-equipe-quando">${esc(quando)}</span></li>`;
+  }).join(''));
+  pintarIcones($('plano-equipe-lista'));
 }
 function desenharPlano(painel) {
   if (!planoIniciado && painel) {
@@ -2437,11 +2499,14 @@ const quandoFoi = (t) => {
 };
 
 // Atividade
-async function abrirAtividade() {
-  const r = await window.hub.atividade();
-  $('atividade-lista').innerHTML = (r?.lista ?? []).map((a) => `<li><button type="button" class="atividade-item" data-tipo="${esc(a.tipo)}"${a.alvo ? ` data-alvo="${esc(a.alvo)}"` : ''}>
+async function abrirAtividade(soDaConta = null) {
+  const r = await window.hub.atividade(soDaConta);
+  const lista = soDaConta ? (r?.lista ?? []).filter((a) => a.nick === soDaConta) : (r?.lista ?? []);
+  $('atividade-filtro').hidden = !soDaConta;
+  if (soDaConta) $('atividade-filtro-nick').textContent = soDaConta;
+  $('atividade-lista').innerHTML = lista.map((a) => `<li><button type="button" class="atividade-item" data-tipo="${esc(a.tipo)}"${a.alvo ? ` data-alvo="${esc(a.alvo)}"` : ''}>
     <span class="atividade-hora">${esc(quandoFoi(a.em))}</span><b>${esc(a.titulo)}</b>${a.texto ? `<small>${esc(a.texto)}</small>` : ''}</button></li>`).join('')
-    || '<li class="lista-vazia">Ainda nada por aqui. Assim que algo acontecer nas contas ou nas lives, aparece nesta lista.</li>';
+    || (soDaConta ? '<li class="lista-vazia">Nenhum aviso desta conta na lista.</li>' : '<li class="lista-vazia">Ainda nada por aqui. Assim que algo acontecer nas contas ou nas lives, aparece nesta lista.</li>');
   $('atividade-limpar').disabled = !(r?.lista ?? []).length;
   abrirDialogo($('atividade'));
 }
@@ -2452,6 +2517,7 @@ $('atividade-lista').addEventListener('click', (e) => {
   abrirAlvo(b.dataset.alvo);
 });
 $('atividade-limpar').addEventListener('click', async () => { await window.hub.limparAtividade(); abrirAtividade(); });
+$('atividade-todas').addEventListener('click', () => abrirAtividade());
 
 // Pontos das lives
 let pontosDias = 30;

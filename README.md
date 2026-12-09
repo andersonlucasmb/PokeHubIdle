@@ -107,6 +107,8 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Votar:** mostra quando o voto do IdleHub libera em cada conta e avisa. O botão abre a página no seu navegador; votar é com você.
 - **Discord:** em Preferências, cole o webhook de um canal seu e escolha quais avisos vão para lá (chega no celular). O endereço fica cifrado no PC. Mensagem privada vai sem o conteúdo.
 - **Leveza:** limite de quadros por segundo na tela do jogo e recarga das lives de tempos em tempos (uma por vez).
+- **Níveis e avisos por conta:** no topo de cada conta, o nível do treinador e do pokémon que está caçando, com a barra do nível. Em cima da aba de cada conta, um número mostra os avisos novos dela; clicar no número abre a Atividade só com os daquela conta.
+- **Habilidades do Inicial e XP Share da Equipe (update do jogo de 06/12):** a janela da conta mostra os abates do inicial até o Ao2 e o TM e avisa quando cada um libera. O "Onde caçar" conta o Ao2 (2 alvos por golpe, fora da Outland). O "Planejar nível" mostra quanto XP cada um da equipe leva pelo XP Share (5%, ou 10% com o Exp. Share) e quando sobe.
 - **Novidades:** depois de cada atualização, o hub mostra uma vez o que mudou. Para ver de novo: **Hub > Novidades**.
 - **Relatar um problema (Hub > Relatar um problema):** salva um relatório de erro em texto (versão, sistema e as últimas linhas do registro) para anexar no GitHub. Sessões, senhas, cookies, o webhook, e-mails, o seu usuário do PC e os nicks ficam de fora; a janela mostra o texto inteiro antes. O hub não envia nada sozinho.
 - Avisos novos: venda no mercado (gemas, ouro ou os dois), mensagem privada, voto liberado e objetivo vencendo.
