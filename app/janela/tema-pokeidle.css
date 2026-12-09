@@ -278,3 +278,75 @@ body {
 .bonus-live, .selo-auto { background: var(--petroleo-claro); }
 /* rodapé: a faixa de brilho vira sombra, para o texto ficar só sobre a madeira */
 .rodape { background: var(--petroleo); box-shadow: inset 0 3px 0 var(--madeira-quente); }
+
+/* ================= 1.0.5: janelas no mesmo estilo retrô da tela inicial =================
+   Visor (painéis de resumo), teclas (abas e botões), madeira (cabeçalhos de tabela e cartões) e a letra
+   pixelada nos números e títulos, como no aparelho da tela inicial. Só aparência: nada muda de lugar. */
+
+/* Abas: as teclas do aparelho; a escolhida acende em âmbar como o "Onde caçar?" */
+.caca > .abas-linha { background: var(--petroleo-fundo); border-bottom: 2px solid var(--madeira-linha); padding: 10px 12px; }
+.abas { gap: 6px; }
+.abas button {
+  padding: 7px 14px; border-radius: 999px; border: 0; background: var(--petroleo-claro); color: var(--texto-suave);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .45), 0 0 0 1px var(--madeira-linha);
+}
+.abas button:hover { background: var(--tecla-hover); color: var(--texto); }
+.abas button[aria-pressed="true"] { background: var(--ambar); color: var(--sobre-ambar); font-weight: 700; border-bottom-color: transparent; }
+
+/* Painéis de resumo: o visor do aparelho (moldura escura, grade fina, números na letra pixelada) */
+.caca-resumo {
+  position: relative; border-radius: 12px; border: 3px solid var(--madeira-linha);
+  box-shadow: inset 0 2px 0 var(--lcd-sombra), inset 0 0 0 1px rgba(0, 0, 0, .08), 0 3px 0 rgba(0, 0, 0, .3);
+  background-image:
+    repeating-linear-gradient(0deg, var(--grade-visor) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, var(--grade-visor) 0 1px, transparent 1px 3px);
+  background-color: var(--lcd);
+}
+.caca-resumo > div + div { border-left: 1px dashed color-mix(in srgb, var(--tinta) 22%, transparent); padding-left: 14px; }
+.caca-resumo .rotulo { color: var(--tinta-suave); opacity: 1; }
+.caca-resumo b { font-family: var(--titulo-fonte); font-size: 22px; letter-spacing: .02em; color: var(--tinta); }
+.caca-resumo .destaque { font-family: var(--titulo-fonte); font-size: 16px; color: var(--tinta); }
+
+/* Títulos de seção: letra pixelada em âmbar, com o traço pontilhado da tela inicial */
+.conta-sub, .reab h3, .plano-equipe-titulo {
+  font-family: var(--titulo-fonte); color: var(--ambar); font-weight: 600; letter-spacing: .02em;
+  text-shadow: 1px 1px 0 var(--madeira-linha); padding-bottom: 4px; border-bottom: 1px dashed var(--linha);
+}
+.conta-sub small { font-family: inherit; text-shadow: none; }
+
+/* Listas de dados (Pokémons na conta, Caçando em…): cartõezinhos como os do estoque */
+.conta-lista { gap: 8px; }
+.conta-lista div {
+  padding: 8px 12px; border-radius: 10px; background: var(--petroleo-claro);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .35), 0 0 0 1px var(--madeira-linha);
+}
+.conta-lista dd { font-family: var(--titulo-fonte); font-weight: 600; letter-spacing: .02em; }
+
+/* Tabelas: cabeçalho em madeira, linhas com o vão alternado e destaque ao passar o mouse */
+.caca-tabela { border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 2px var(--madeira-linha); }
+.caca-tabela th {
+  background: var(--petroleo); color: var(--texto); font-weight: 600; border-bottom: 2px solid var(--madeira-linha);
+}
+.caca-tabela tbody tr:hover td { background: rgba(255, 255, 255, .035); }
+.caca-tabela tr.atual td { background: color-mix(in srgb, var(--ambar) 14%, transparent); }
+
+/* Barras de nível: moldura escura e o preenchimento em faixas, como uma barra de jogo */
+.barra-nivel, .inicial-barra, .nivel-barra {
+  border: 2px solid var(--madeira-linha); background: rgba(0, 0, 0, .35); border-radius: 4px; box-sizing: content-box;
+}
+.barra-nivel { height: 6px; }
+.barra-nivel span, .inicial-barra > span, .nivel-barra > span {
+  border-radius: 1px;
+  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, .22) 0 4px, transparent 4px 8px);
+}
+
+/* Blocos de configuração (planejador, reabastecer, preferências): madeira por fora, vão por dentro */
+.reab { background: var(--petroleo-claro); border: 0; box-shadow: inset 0 0 0 2px var(--madeira-linha), 0 3px 0 rgba(0, 0, 0, .25); border-radius: 12px; }
+
+/* Itens de lista (Atividade e parecidos): teclas baixas */
+.atividade-item { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .35), 0 0 0 1px var(--madeira-linha); }
+.atividade-item b { font-weight: 700; }
+
+/* Botão Fechar e botões pequenos das janelas: teclas */
+.caca-fechar, .botao-pequeno { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .45), 0 0 0 1px var(--madeira-linha); border-color: transparent; }
+.caca-fechar:hover, .botao-pequeno:hover { background: var(--tecla-hover); }

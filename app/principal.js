@@ -12,10 +12,12 @@ import { montarRelatorio, nomeDoRelatorio } from '../src/relatorio-erro.js';
 import { diaLocal, pontosDeHoje, resumoDoPeriodo } from '../src/pontos-dia.js';
 import { SUGESTOES, VIRADAS, condicoesDeObjetivos, marcar as marcarObjetivo, normalizarObjetivos, quadroDeObjetivos } from '../src/objetivos.js';
 import { EnvioDiscord, mascararWebhook, webhookValido } from '../src/discord.js';
+import { EnvioTelegram, chatValido, mascararToken, tokenValido } from '../src/telegram.js';
 import { anotarAtividade, naoVistos, naoVistosPorConta, nickDoAviso, normalizarAtividade, verConta } from '../src/atividade.js';
 import { PARTES, anotarAmostra, cpuDoSistema, porParte } from '../src/monitor.js';
 import { condicoesDoVoto, lerVoto, precisaConsultarVoto, situacaoDoVoto } from '../src/voto.js';
 import { condicoesDoInicial, situacaoDoInicial } from '../src/inicial.js';
+import { anotarDeltas, anotarStatus, deltaDasMetricas, normalizarHistorico, podarHistorico, quedasDaConta, resumoDoHistorico } from '../src/historico.js';
 import { PasseAuto, avisoDoResgate, condicoesDoPremium, situacaoDoPasse, textoDoPremio } from '../src/passe-auto.js';
 import { VoltaAposDesmaio } from '../src/volta-hunt.js';
 import {
@@ -51,6 +53,13 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const ARQUIVO_CONTAS = join(PASTA_DADOS, 'contas.json');
 const ARQUIVO_LOG = join(PASTA_DADOS, 'hub.log');
 const ARQUIVO_ONLINE = join(PASTA_DADOS, 'tempo-online.json');
+// Histórico por conta (90 dias) e a linha do tempo das quedas.
+const ARQUIVO_HISTORICO = join(PASTA_DADOS, 'historico.json');
+let historico = normalizarHistorico(null);
+try { historico = normalizarHistorico(JSON.parse(readFileSync(ARQUIVO_HISTORICO, 'utf8'))); } catch { /* primeira vez */ }
+const ultimasMetricas = new Map(); // nick -> última leitura das métricas da sessão (para somar só o que entrou)
+const statusAnterior = new Map();
+function gravarHistorico() { try { podarHistorico(historico, diaLocal()); writeFileSync(ARQUIVO_HISTORICO, JSON.stringify(historico)); } catch { /* sem disco */ } }
 let tempoOnline = {};
 try { tempoOnline = JSON.parse(readFileSync(ARQUIVO_ONLINE, 'utf8')); } catch { tempoOnline = {}; }
 mkdirSync(PASTA_DADOS, { recursive: true });
@@ -77,6 +86,7 @@ let janela = null;
 let hub = null;
 let visor = null;
 let lives = null;
+const LINK_INDICACAO = 'https://pokeidle.io/?ref=HAJ4EJQ';
 let atualizacao = null;
 let novidadesDaAbertura = null;
 let relatorioSalvo = null;
@@ -126,6 +136,31 @@ let objetivos = normalizarObjetivos(lerJsonDe(ARQUIVO_OBJETIVOS, {}));
 const salvarObjetivos = () => { try { writeFileSync(ARQUIVO_OBJETIVOS, JSON.stringify(objetivos, null, 1)); } catch { /* sem disco */ } };
 // O endereço do webhook é uma senha: cifrado no disco (como as sessões das contas), nunca na tela nem no registro.
 const ARQUIVO_DISCORD = join(PASTA_DADOS, 'discord.json');
+// Telegram: o token do bot (cifrado, como o webhook) e o chat.
+const ARQUIVO_TELEGRAM = join(PASTA_DADOS, 'telegram.json');
+let envioTelegram = null;
+function lerTelegram() {
+  const g = lerJsonDe(ARQUIVO_TELEGRAM, null);
+  if (!g?.token) return { token: null, chat: null };
+  try { const token = decifrar(g.token); return { token: tokenValido(token) ? token : null, chat: chatValido(g.chat) ? String(g.chat) : null }; } catch { return { token: null, chat: null }; }
+}
+function gravarTelegram({ token, chat }) { writeFileSync(ARQUIVO_TELEGRAM, JSON.stringify(token ? { token: cifrar(token), chat: chat ?? null } : {})); }
+const telegramSalvo = () => { const t = lerTelegram(); return t.token ? { bot: mascararToken(t.token), chat: !!t.chat } : null; };
+
+// Ícone do aviso (pokémon ou item, do próprio jogo) para o Discord e o Telegram: a janela recorta e devolve PNG.
+const pedidosIcone = new Map();
+let proximoIcone = 1;
+function imagemDoAviso(aviso) {
+  const p = aviso?.imagem;
+  if (!p || !janela || janela.isDestroyed()) return Promise.resolve(null);
+  const id = proximoIcone++;
+  return new Promise((resolver) => {
+    const t = setTimeout(() => { pedidosIcone.delete(id); resolver(null); }, 4000);
+    pedidosIcone.set(id, (b) => { clearTimeout(t); resolver(b); });
+    janela.webContents.send('icone:pedir', { id, pokemon: Array.isArray(p.pokemon) ? p.pokemon.slice(0, 3) : null, nome: typeof p.nome === 'string' ? p.nome.slice(0, 60) : null, item: Number.isFinite(p.item) ? p.item : null });
+  });
+}
+
 function lerWebhook() {
   const g = lerJsonDe(ARQUIVO_DISCORD, null);
   if (!g?.webhook) return null;
@@ -233,6 +268,10 @@ function iniciarNucleo() {
     atualizarToken(ARQUIVO_CONTAS, nick, token);
     log(`${nick}: sessão renovada pelo servidor e guardada no cofre`);
   });
+  hub.on('status', ({ nick, status, motivo }) => {
+    anotarStatus(historico, { nick, de: statusAnterior.get(nick), para: status, motivo });
+    statusAnterior.set(nick, status);
+  });
   hub.on('passe', ({ nick, resgate }) => {
     passeAuto.confirmar(nick);
     const aviso = avisoDoResgate(nick, resgate, nomesDoPasse(nick));
@@ -254,7 +293,7 @@ function iniciarNucleo() {
     if (evento?.k === 'ovoChocou') {
       const pk = evento.pokemon ?? {};
       log(`${nick}: o ovo chocou: ${pk.shiny ? 'Shiny ' : ''}${pk.nome ?? 'pokémon'} (nível ${pk.level ?? '?'}, P${pk.potencia ?? '?'})`);
-      if (pk.shiny) mostrarAviso({ tipo: 'shiny', titulo: `${nick}: Shiny ${pk.nome ?? ''} saiu do ovo!`, texto: `Chocou na chocadeira (nível ${pk.level ?? '?'}, P${pk.potencia ?? '?'}).`, alvo: 'hub' });
+      if (pk.shiny) mostrarAviso({ tipo: 'shiny', titulo: `${nick}: Shiny ${pk.nome ?? ''} saiu do ovo!`, texto: `Chocou na chocadeira (nível ${pk.level ?? '?'}, P${pk.potencia ?? '?'}).`, alvo: 'hub', imagem: { pokemon: [pk.lookShiny, pk.looktype].map(Number).filter((x) => x > 1), nome: pk.nome ?? null } });
     }
     if (evento?.k === 'xpPerdido' && Number(evento.qtd) > 0) log(`${nick}: perdeu ${Number(evento.qtd).toLocaleString('pt-BR')} de XP do treinador no nocaute`);
     // Shiny, drop raro e desmaio avisam na hora.
@@ -1060,10 +1099,17 @@ function mostrarAviso(aviso, { forcar = false } = {}) {
     if (naTela && !prefs.avisos.mesmoNaTela) { log(`Aviso (hub na tela, sem notificação): ${aviso.titulo}`); return null; }
   }
   log(`Aviso: ${aviso.titulo}${aviso.texto ? ` — ${aviso.texto}` : ''}`);
-  // Discord: os tipos marcados para lá (com o webhook salvo).
-  if (!forcar && prefs.avisos.discord.ligado && prefs.avisos.discord.tipos[aviso.tipo] && envioDiscord) {
-    const url = lerWebhook();
-    if (url) envioDiscord.enviar(url, { ...aviso, em: Date.now() });
+  // Discord e Telegram: os tipos marcados na coluna "Celular" (com o webhook ou o bot salvo), com o ícone do jogo.
+  const paraDiscord = !forcar && prefs.avisos.discord.ligado && envioDiscord;
+  const paraTelegram = !forcar && prefs.avisos.telegram?.ligado && envioTelegram;
+  if ((paraDiscord || paraTelegram) && prefs.avisos.discord.tipos[aviso.tipo]) {
+    const em = Date.now();
+    imagemDoAviso(aviso).catch(() => null).then((imagem) => {
+      const url = paraDiscord ? lerWebhook() : null;
+      if (url) envioDiscord.enviar(url, { ...aviso, em }, imagem);
+      const tg = paraTelegram ? lerTelegram() : null;
+      if (tg?.token && tg.chat) envioTelegram.enviar(tg.token, tg.chat, { ...aviso, em }, imagem);
+    });
   }
   return notificar({ titulo: aviso.titulo, texto: aviso.texto ?? '', icone: bandeja?.icone, bandeja, aoClicar: () => mostrarJanela(aviso.alvo) });
 }
@@ -1194,7 +1240,14 @@ function contarOnline() {
   ultimoOnline = agora;
   if (!hub) return;
   for (const [nick, s] of hub.sessoes) {
-    if (s.status === 'online' || visor?.nick === nick) somarOnline(tempoOnline, nick, passou, agora);
+    const online = s.status === 'online' || visor?.nick === nick;
+    if (online) somarOnline(tempoOnline, nick, passou, agora);
+    // Histórico do dia: o que a sessão ganhou desde a última leitura, e na hunt de agora.
+    const m = s.metricas;
+    if (!m) continue;
+    const delta = deltaDasMetricas(ultimasMetricas.get(nick), m);
+    ultimasMetricas.set(nick, { xpTreinador: m.xpTreinador, xpPokemon: m.xpPokemon, ouro: m.ouro, abates: m.abates, capturas: m.capturas, shinies: m.shinies });
+    anotarDeltas(historico, { nick, dia: diaLocal(agora), delta: { ...delta, ms: online ? passou : 0 }, hunt: s.conta?.huntSlug ?? null });
   }
 }
 
@@ -1441,12 +1494,17 @@ function registrarAcoes() {
   // Apoie o projeto: a chave Pix do autor e o "Pix copia e cola" (o QR da janela é este mesmo texto).
   ipcMain.handle('apoio:dados', () => ({ chave: APOIO.chave, codigo: codigoPix() }));
   ipcMain.handle('apoio:copiar', (_e, qual) => { clipboard.writeText(qual === 'chave' ? APOIO.chave : codigoPix()); return true; });
+  // Link de indicação do autor (fixo: o hub nunca abre outro endereço por aqui).
+  ipcMain.handle('apoio:indicacao', (_e, acao) => {
+    if (acao === 'abrir') { if (!process.env.HUB_TESTE_UI) shell.openExternal(LINK_INDICACAO); } else clipboard.writeText(LINK_INDICACAO);
+    return true;
+  });
   ipcMain.handle('icones:retrato', async (_e, lt) => (modoDemo ? (await import('./demo.js')).retratoDemo(lt) : imagens.retrato(lt)));
   ipcMain.handle('icones:ler', async () => {
     if (modoDemo) return (await import('./demo.js')).iconesDemo(AQUI);
     try { return await imagens.catalogo(caca.jogo?.especies, itensDoCatalogo()); } catch (e) { log(`Ícones: ${e.message}`); return null; }
   });
-  ipcMain.handle('prefs:ler', () => ({ ...prefs, idiomaDaTela: idiomaDaTela(), tipos: TIPOS_AVISO, discordSalvo: mascararWebhook(lerWebhook()), abrirComWindowsReal: process.platform === 'win32' && !modoDemo ? app.getLoginItemSettings({ path: process.execPath, args: [app.getAppPath(), '--na-bandeja'] }).openAtLogin : prefs.bandeja.abrirComWindows }));
+  ipcMain.handle('prefs:ler', () => ({ ...prefs, idiomaDaTela: idiomaDaTela(), tipos: TIPOS_AVISO, discordSalvo: mascararWebhook(lerWebhook()), telegramSalvo: telegramSalvo(), abrirComWindowsReal: process.platform === 'win32' && !modoDemo ? app.getLoginItemSettings({ path: process.execPath, args: [app.getAppPath(), '--na-bandeja'] }).openAtLogin : prefs.bandeja.abrirComWindows }));
   ipcMain.handle('prefs:salvar', (_e, novas) => {
     const n = normalizarPrefs({ ...novas, contaPrincipal: prefs.contaPrincipal, bandeja: { ...novas?.bandeja, avisouBandeja: prefs.bandeja.avisouBandeja } });
     if (n.bandeja.abrirComWindows !== prefs.bandeja.abrirComWindows) {
@@ -1454,14 +1512,15 @@ function registrarAcoes() {
       log(`Abrir com o Windows: ${real ? 'ligado (começa minimizado)' : 'desligado'}`);
     }
     const fpsMudou = n.leveza.fps !== prefs.leveza.fps;
-    prefs = { ...n, flutuante: prefs.flutuante, lateralAberta: novas?.lateralAberta === undefined ? prefs.lateralAberta : n.lateralAberta };
+    prefs = { ...n, flutuante: prefs.flutuante, lateralAberta: novas?.lateralAberta === undefined ? prefs.lateralAberta : n.lateralAberta, visaoGeral: novas?.visaoGeral === undefined ? prefs.visaoGeral : n.visaoGeral };
     salvarPrefs();
     atualizarBandeja();
     if (fpsMudou) { visor?.aplicarFps(prefs.leveza.fps); log(`Leveza: tela do jogo ${prefs.leveza.fps ? `limitada a ${prefs.leveza.fps} quadros por segundo` : 'sem limite de quadros'}`); }
-    return { ...prefs, tipos: TIPOS_AVISO, idiomaDaTela: idiomaDaTela(), discordSalvo: mascararWebhook(lerWebhook()) };
+    return { ...prefs, tipos: TIPOS_AVISO, idiomaDaTela: idiomaDaTela(), discordSalvo: mascararWebhook(lerWebhook()), telegramSalvo: telegramSalvo() };
   });
   // Barra lateral: com os nomes ou só os ícones (fica guardado).
   ipcMain.handle('lateral:salvar', (_e, aberta) => { prefs.lateralAberta = !!aberta; salvarPrefs(); return prefs.lateralAberta; });
+  ipcMain.handle('visao:salvar', (_e, geral) => { prefs.visaoGeral = !!geral; salvarPrefs(); return prefs.visaoGeral; });
   // Discord: salvar, apagar e testar o webhook. O endereço nunca volta para a tela (só "webhook …1234").
   ipcMain.handle('discord:salvar', (_e, url) => {
     const limpo = String(url ?? '').trim();
@@ -1481,6 +1540,40 @@ function registrarAcoes() {
     const r = await envioDiscord.testar(url);
     log(`Discord: teste ${r.ok ? 'enviado' : `falhou (${r.erro ?? `status ${r.status}`})`}`);
     return { ok: r.ok, erro: r.ok ? null : (r.erro ?? `O Discord respondeu ${r.status}.`) };
+  });
+  // Telegram: salvar o token, descobrir o chat, testar e apagar. O token nunca volta para a tela (só "bot …1234").
+  ipcMain.handle('telegram:salvar', (_e, token) => {
+    const limpo = String(token ?? '').trim();
+    if (!tokenValido(limpo)) return { ok: false, erro: 'Token inválido: no Telegram, fale com o @BotFather, crie o bot com /newbot e copie o token que ele mandar.' };
+    try { gravarTelegram({ token: limpo, chat: null }); } catch (e) { return { ok: false, erro: e.message }; }
+    log('Telegram: token do bot salvo no cofre');
+    return { ok: true, salvo: telegramSalvo() };
+  });
+  ipcMain.handle('telegram:descobrir', async () => {
+    const t = lerTelegram();
+    const r = await envioTelegram.descobrirChat(t.token);
+    if (!r.ok) return r;
+    try { gravarTelegram({ token: t.token, chat: r.chat.id }); } catch (e) { return { ok: false, erro: e.message }; }
+    log('Telegram: chat encontrado e salvo');
+    return { ok: true, nome: r.chat.nome, salvo: telegramSalvo() };
+  });
+  ipcMain.handle('telegram:testar', async () => {
+    const t = lerTelegram();
+    const r = await envioTelegram.testar(t.token, t.chat);
+    log(`Telegram: teste ${r.ok ? 'enviado' : `falhou (${r.erro ?? `status ${r.status}`})`}`);
+    return { ok: r.ok, erro: r.ok ? null : (r.erro ?? `O Telegram respondeu ${r.status}.`) };
+  });
+  ipcMain.handle('telegram:apagar', () => {
+    try { gravarTelegram({ token: null }); } catch { /* sem disco */ }
+    log('Telegram: token apagado');
+    return { ok: true, salvo: null };
+  });
+  ipcMain.on('icone:resposta', (_e, id, dataUrl) => {
+    const f = pedidosIcone.get(id);
+    if (!f) return;
+    pedidosIcone.delete(id);
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl ?? ''));
+    f(m && m[1].length < 3e6 ? Buffer.from(m[1], 'base64') : null);
   });
   // Atividade: a lista (e marca como vista).
   // Com `nick` (o número em cima da aba da conta), só os avisos daquela conta contam como vistos.
@@ -1584,6 +1677,15 @@ function registrarAcoes() {
     const repo = repositorioDoGitHub(lerPacote(join(AQUI, '..'))) ?? 'andersonlucasmb/pokeidle-hub';
     if (!process.env.HUB_TESTE_UI) shell.openExternal(`https://github.com/${repo}/issues/new/choose`);
     return repo;
+  });
+  // Histórico da conta (7, 30 ou 90 dias) e a linha do tempo das quedas.
+  ipcMain.handle('historico:ler', async (_e, nick, dias = 30) => {
+    const d = [7, 30, 90].includes(Number(dias)) ? Number(dias) : 30;
+    if (modoDemo) return (await import('./demo.js')).historicoDemo(d);
+    if (typeof nick !== 'string' || !hub?.sessoes.has(nick)) return { ok: false, erro: 'conta desconhecida' };
+    const r = resumoDoHistorico(historico, nick, { dias: d, hoje: diaLocal() });
+    const nomeDaHunt = (slug) => { try { return caca.xpBaseDaHunt(nick, slug)?.nome ?? null; } catch { return null; } };
+    return { ok: true, periodo: d, ...r, hunts: r.hunts.slice(0, 15).map((h) => ({ ...h, nome: nomeDaHunt(h.slug) })), quedas: quedasDaConta(historico, nick) };
   });
   // Monitor.
   ipcMain.handle('monitor:ler', () => ({ amostras: monitorAmostras, partes: PARTES }));
@@ -1759,6 +1861,22 @@ function registrarAcoes() {
     if (modoDemo) return { ok: true, pokemons: (await import('./demo.js')).cacaDemo().pokemons };
     try { return { ok: true, pokemons: await caca.opcoes(nick, contaBruta(nick)) }; } catch (e) { return { ok: false, erro: e.message }; }
   });
+  ipcMain.handle('caca:ranking', async (e, nick) => {
+    if (modoDemo) return (await import('./demo.js')).rankingDemo();
+    try {
+      const r = await caca.ranking({
+        nick, conta: contaBruta(nick),
+        medidor: (slug, pk) => hub.sessoes.get(nick)?.ritmoMedido(slug, pk) ?? null,
+        metricas: hub.sessoes.get(nick)?.metricas ?? null,
+        aoPokemon: (feitos, total) => e.sender.send('ranking:progresso', { feitos, total }),
+        aoPasso: async () => { await new Promise((ok) => setImmediate(ok)); },
+      });
+      return { ok: !r.erro, ...r };
+    } catch (erro) {
+      log(`Ranking da conta: ${erro.message}`);
+      return { ok: false, erro: `Não deu para calcular: ${erro.message}` };
+    }
+  });
   ipcMain.handle('caca:consultar', async (e, nick, pedido = {}) => {
     if (modoDemo) return (await import('./demo.js')).cacaDemo(pedido.ordem).resultado;
     try {
@@ -1857,6 +1975,7 @@ app.whenReady().then(() => {
   for (const ev of ['restore', 'show', 'focus']) janela.on(ev, () => atualizarJanela().catch(() => {}));
   setInterval(contarOnline, 10_000);
   envioDiscord = new EnvioDiscord({ fetch: (url, opcoes) => net.fetch(url, opcoes), log });
+  envioTelegram = new EnvioTelegram({ fetch: (url, opcoes) => net.fetch(url, opcoes), log });
   lerMonitor();
   setInterval(() => { try { lerMonitor(); } catch (e) { log(`Monitor: ${e.message}`); } }, 5_000);
   setInterval(() => { try { rodadaLeveza(); } catch (e) { log(`Leveza: ${e.message}`); } }, 60_000);
@@ -1870,6 +1989,7 @@ app.whenReady().then(() => {
   setInterval(() => { try { rodadaPasse(); } catch (e) { log(`Passe: ${e.message}`); } }, 10_000);
   setInterval(() => { try { rodadaVendaNpc(); } catch (e) { log(`Venda ao NPC: ${e.message}`); } }, 3_000);
   setInterval(() => { try { writeFileSync(ARQUIVO_ONLINE, JSON.stringify(tempoOnline)); } catch { /* sem disco */ } }, 60_000);
+  setInterval(gravarHistorico, 60_000);
   log('Hub aberto');
   if (modoDemo) iniciarDemo();
   iniciarDiagnostico();
@@ -2055,6 +2175,7 @@ function encerrarTudo() {
   if (encerrado) return;
   encerrado = true;
   try { contarOnline(); writeFileSync(ARQUIVO_ONLINE, JSON.stringify(tempoOnline)); } catch { /* sem disco */ }
+  gravarHistorico();
   hub?.encerrar();
   try { lives?.gravarPorDia(); } catch { /* sem disco */ }
   lives?.encerrar();

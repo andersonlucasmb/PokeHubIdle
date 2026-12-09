@@ -55,6 +55,8 @@ export function normalizarPrefs(p = {}) {
       tipos: Object.fromEntries(TIPOS_AVISO.map(([t]) => [t, a.tipos?.[t] !== false])),
       vendaMoeda: MOEDAS_VENDA.includes(a.vendaMoeda) ? a.vendaMoeda : 'ambas',
       // Discord: ligado e quais tipos vão para lá (o endereço do webhook fica no cofre, não aqui).
+      // Telegram: os mesmos tipos da coluna do Discord ("Celular").
+      telegram: { ligado: a.telegram?.ligado === true },
       discord: {
         ligado: a.discord?.ligado === true,
         tipos: Object.fromEntries(TIPOS_AVISO.map(([t]) => [t, a.discord?.tipos?.[t] === true || (a.discord?.tipos?.[t] == null && DISCORD_PADRAO.has(t))])),
@@ -74,6 +76,8 @@ export function normalizarPrefs(p = {}) {
     },
     // Barra lateral com os nomes à vista (true) ou só os ícones (false; null = escolhe pelo tamanho da janela).
     lateralAberta: typeof p.lateralAberta === 'boolean' ? p.lateralAberta : null,
+    // Visão geral das contas (cartões lado a lado) no lugar da telinha de uma conta só.
+    visaoGeral: p.visaoGeral === true,
     // Depois de um nocaute: curar no Centro (grátis) e voltar para a mesma hunt, se o jogo não voltar sozinho.
     voltaHunt: { ligado: p.voltaHunt?.ligado !== false },
     // Ovo na bolsa e chocadeira livre: colocar para chocar.

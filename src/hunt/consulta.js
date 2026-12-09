@@ -246,6 +246,40 @@ export class ConsultaDeHunt {
     };
   }
 
+  /**
+   * Ranking dos pokémons da conta para farm: para cada um (o ativo, os da equipe e os de maior nível, até
+   * `limite`), a melhor hunt liberada em XP/h e a melhor em ouro/h, com o mesmo motor do Onde caçar.
+   * `aoPokemon(feitos, total)` deixa quem chama mostrar o progresso.
+   */
+  async ranking({ nick, conta, limite = 20, medidor = null, metricas = null, aoPokemon = null, aoPasso = null }) {
+    const jogo = await this.dadosDoJogo();
+    const ativo = conta?.activeId;
+    const candidatos = pokemonsDaConta(conta).map((p) => ({ p, m: pokemonParaMotor(p, jogo.especies, jogo.mod) })).filter((x) => !x.m.erro)
+      .sort((a, b) => ((b.m.id === ativo) - (a.m.id === ativo)) || ((b.p.slot != null) - (a.p.slot != null)) || (b.m.level - a.m.level))
+      .slice(0, limite);
+    const linhas = [];
+    for (let i = 0; i < candidatos.length; i++) {
+      const { p, m } = candidatos[i];
+      aoPokemon?.(i, candidatos.length);
+      const xp = await this.consultar({ nick, conta, pokemonId: m.id, ordem: 'xp', medidor, metricas, aoPasso });
+      if (xp.erro) return { erro: xp.erro };
+      const ouro = await this.consultar({ nick, conta, pokemonId: m.id, ordem: 'ouro', medidor, metricas, aoPasso });
+      const bx = xp.linhas?.[0] ?? null;
+      const bo = ouro.linhas?.[0] ?? null;
+      linhas.push({
+        id: m.id, nome: m.nome, especie: m.especie, nivel: m.level, shiny: !!m.shiny, tipos: xp.pokemon?.tipos ?? [],
+        looktypes: [p.shiny ? p.lookShiny : null, p.looktype].map(Number).filter((x) => x > 1),
+        ativo: m.id != null && m.id === ativo, equipe: p.slot != null, inicial: !!p.starter,
+        melhorXp: bx ? { slug: bx.slug, nome: bx.nome, xpH: bx.xpH, abatesH: bx.abatesH, ouroH: bx.ouroH, umHit: !!bx.umHit } : null,
+        melhorOuro: bo ? { slug: bo.slug, nome: bo.nome, ouroH: bo.ouroH } : null,
+        agora: m.id === ativo && xp.atual ? { nome: xp.atual.nome, xpH: xp.atual.xpH } : null,
+      });
+    }
+    aoPokemon?.(candidatos.length, candidatos.length);
+    linhas.sort((a, b) => (b.melhorXp?.xpH ?? 0) - (a.melhorXp?.xpH ?? 0));
+    return { linhas, total: pokemonsDaConta(conta).length, limite };
+  }
+
   /** O que a tela precisa para montar a escolha: os pokémon da conta e o ativo. */
   async opcoes(nick, conta) {
     const jogo = await this.dadosDoJogo();

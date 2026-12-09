@@ -94,47 +94,77 @@ function trocarHTML(el, html) {
   el.innerHTML = html;
 }
 
-// ---------- textos explicativos recolhidos ----------
-// Os parágrafos que explicam como algo funciona (p.caca-nota sem .fica) ficam dentro de um "ⓘ Como funciona"
-// fechado: a informação continua lá, mas não ocupa a tela o tempo todo. Parágrafos seguidos viram um bloco só.
-// Status, avisos e erros levam a classe .fica e continuam à vista. Vale para o HTML fixo e para o que as
-// abas redesenham (um observador recolhe o que entra); quem estava aberto continua aberto depois de redesenhar.
-const infosAbertas = new Set();
-function chaveDaInfo(det) {
-  const dono = det.parentElement?.closest('[id]');
-  const irmas = dono ? [...dono.querySelectorAll('details.info')] : [];
-  return `${dono?.id ?? 'tela'}:${irmas.indexOf(det)}`;
+// ---------- textos explicativos: um ícone ⓘ que abre um popup ----------
+// Os parágrafos que explicam como algo funciona (p.caca-nota sem .fica) ficam escondidos. Numa janela, um
+// ícone ⓘ discreto no cabeçalho (ao lado do título) abre um popup com as explicações da aba que está à vista.
+// Fora das janelas (o menu ⚙ das lives), o ícone fica no lugar do primeiro parágrafo do grupo.
+// Status, avisos e erros levam a classe .fica e continuam à vista.
+const notaEscondida = (n) => n.matches('p.caca-nota:not(.fica)') && (n.textContent ?? '').trim().length > 0;
+const notasAVista = (raiz) => [...raiz.querySelectorAll('p.caca-nota:not(.fica)')].filter((n) => notaEscondida(n) && !n.closest('[hidden]') && !n.closest('#info-popup'));
+function botaoDeInfo(classe = '') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `info-botao${classe ? ` ${classe}` : ''}`;
+  b.textContent = 'i';
+  b.title = 'Como funciona';
+  b.setAttribute('aria-label', 'Como funciona');
+  return b;
 }
-function recolherNotas(raiz = document) {
-  const notas = [...raiz.querySelectorAll('p.caca-nota:not(.fica)')].filter((n) => !n.closest('details.info'));
-  for (const p of notas) {
-    if (p.closest('details.info')) continue; // já entrou no bloco de uma vizinha
-    const grupo = [p];
-    for (let x = p.nextElementSibling; x?.matches?.('p.caca-nota:not(.fica)'); x = x.nextElementSibling) grupo.push(x);
-    const det = document.createElement('details');
-    det.className = 'info';
-    det.innerHTML = '<summary><span class="info-i" aria-hidden="true">i</span>Como funciona</summary>';
-    const corpo = document.createElement('div');
-    corpo.className = 'info-corpo';
-    p.before(det);
-    for (const n of grupo) corpo.append(n);
-    det.append(corpo);
-    det.dataset.info = chaveDaInfo(det);
-    if (infosAbertas.has(det.dataset.info)) det.open = true;
+function arrumarInfos() {
+  // Janelas: um ícone no cabeçalho, visível só quando a aba de agora tem explicação.
+  for (const d of document.querySelectorAll('dialog')) {
+    if (d.id === 'info-popup') continue;
+    const cabeca = d.querySelector(':scope > .caca-cabeca');
+    if (!cabeca) continue;
+    let b = cabeca.querySelector(':scope > .info-botao');
+    const tem = notasAVista(d).length > 0;
+    if (!b && tem) {
+      b = botaoDeInfo('no-cabecalho');
+      const titulo = cabeca.querySelector('h2');
+      if (titulo) titulo.after(b); else cabeca.prepend(b);
+    }
+    if (b && b.hidden !== !tem) b.hidden = !tem; // só mexe quando muda (senão o observador entra em laço)
+  }
+  // Fora das janelas: o ícone antes do primeiro parágrafo de cada grupo.
+  for (const p of document.querySelectorAll('p.caca-nota:not(.fica)')) {
+    if (p.closest('dialog')) continue;
+    const anterior = p.previousElementSibling;
+    if (anterior?.matches?.('p.caca-nota:not(.fica)') || anterior?.matches?.('.info-botao.solto')) continue;
+    p.before(botaoDeInfo('solto'));
   }
 }
-document.addEventListener('toggle', (e) => {
-  const det = e.target;
-  if (!det?.matches?.('details.info') || !det.dataset.info) return;
-  if (det.open) infosAbertas.add(det.dataset.info); else infosAbertas.delete(det.dataset.info);
+function abrirInfo(botao) {
+  let notas;
+  if (botao.classList.contains('solto')) {
+    notas = [];
+    for (let x = botao.nextElementSibling; x?.matches?.('p.caca-nota:not(.fica)'); x = x.nextElementSibling) notas.push(x);
+  } else {
+    notas = notasAVista(botao.closest('dialog'));
+  }
+  if (!notas.length) return;
+  const titulo = botao.closest('dialog')?.querySelector('.caca-cabeca h2')?.textContent?.trim();
+  $('info-popup-titulo').textContent = titulo ? `Como funciona · ${titulo}` : 'Como funciona';
+  const corpo = $('info-popup-corpo');
+  corpo.replaceChildren(...notas.map((n) => { const c = n.cloneNode(true); c.removeAttribute('id'); c.classList.add('fica'); return c; }));
+  const pop = $('info-popup');
+  if (!pop.open) {
+    // Sem outra janela aberta, a tela do jogo ficaria por cima do popup: some enquanto ele está aberto.
+    pop.dataset.escondeuJogo = String(!document.querySelector('dialog[open]'));
+    if (pop.dataset.escondeuJogo === 'true') window.hub.sobreposicao(true);
+    pop.showModal();
+  }
+  corpo.scrollTop = 0;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('.info-botao');
+  if (b) { e.preventDefault(); e.stopPropagation(); abrirInfo(b); }
 }, true);
-let recolherPendente = false;
+let arrumarPendente = false;
 new MutationObserver(() => {
-  if (recolherPendente) return;
-  recolherPendente = true;
-  queueMicrotask(() => { recolherPendente = false; recolherNotas(); });
-}).observe(document.body, { childList: true, subtree: true });
-recolherNotas();
+  if (arrumarPendente) return;
+  arrumarPendente = true;
+  queueMicrotask(() => { arrumarPendente = false; arrumarInfos(); });
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
 // ---------- ícones do jogo (pokémons, pokébolas, itens) ----------
 // O hub baixa do site do jogo só na primeira vez e guarda; aqui chegam o mapa e os endereços hubimg://.
@@ -298,6 +328,7 @@ window.hub.aoAtualizar((d) => {
   dados = d;
   if (!contaAtual || !d.contas.some((c) => c.nick === contaAtual)) contaAtual = d.contas[0]?.nick ?? null;
   desenharTopo();
+  desenharVisaoGeral();
   desenharConta();
   desenharLives();
   desenharRegistro();
@@ -461,14 +492,39 @@ function nivelPill({ classe, icone = '', rotulo, nivel, pct, titulo }) {
 function desenharNiveisDoCabecalho(c) {
   const el = $('cabeca-niveis');
   const pk = c.ativo;
-  if (c.nivel == null && !pk) { el.hidden = true; return; }
+  if (c.nivel == null && !pk && c.ouro == null) { el.hidden = true; return; }
   el.hidden = false;
   const pct = (v) => (v == null ? '' : ` · ${dec(v * 100, 1)}% do nível`);
   const partes = [];
   if (c.nivel != null) partes.push(nivelPill({ classe: 'treinador sem-ic', rotulo: 'Treinador', nivel: c.nivel, pct: c.nivelPct, titulo: `Treinador no nível ${inteiro(c.nivel)}${pct(c.nivelPct)}` }));
   if (pk?.nivel != null) partes.push(nivelPill({ classe: 'pokemon', icone: icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], 26), rotulo: pk.nome ?? 'Pokémon', nivel: pk.nivel, pct: pk.pct, titulo: `${pk.nome ?? 'Pokémon'}${pk.shiny ? ' (shiny)' : ''}${pk.inicial ? ', o inicial,' : ''} caçando no nível ${inteiro(pk.nivel)}${pct(pk.pct)}` }));
+  const carteira = carteiraDoCabecalho(c);
+  if (carteira) partes.push(carteira);
   trocarHTML(el, partes.join(''));
   aplicarMedidas(el);
+}
+// Ouro, diamantes e gemas da conta, com quanto mudou desde que o hub abriu.
+const compacto = (v) => {
+  const n = Number(v) || 0;
+  const a = Math.abs(n);
+  if (a >= 1e9) return `${dec(n / 1e9, a >= 1e10 ? 1 : 2)} bi`;
+  if (a >= 1e6) return `${dec(n / 1e6, a >= 1e7 ? 1 : 2)} mi`;
+  if (a >= 1e4) return `${dec(n / 1e3, 1)} mil`;
+  return inteiro(n);
+};
+function carteiraDoCabecalho(c) {
+  if (c.ouro == null && c.gemas == null && c.diamantes == null) return '';
+  const ini = c.moedasInicio ?? null;
+  const item = (chave, rotulo, valor) => {
+    if (valor == null) return '';
+    const dif = ini && ini[chave] != null ? Number(valor) - Number(ini[chave]) : 0;
+    const src = icones?.moedas?.[chave];
+    const ic = src ? `<img class="moeda-ic" src="${esc(src)}" width="18" height="18" alt="" aria-hidden="true">` : '';
+    const delta = dif ? `<small class="moeda-delta ${dif > 0 ? 'sobe' : 'desce'}">${dif > 0 ? '+' : '−'}${compacto(Math.abs(dif))}</small>` : '';
+    const titulo = `${rotulo}: ${inteiro(valor)}${dif ? ` (${dif > 0 ? '+' : '−'}${inteiro(Math.abs(dif))} nesta abertura do hub)` : ''}`;
+    return `<span class="moeda ${chave}" title="${esc(titulo)}">${ic}<span class="moeda-valor">${compacto(valor)}</span>${delta}</span>`;
+  };
+  return `<div class="carteira-pill" aria-label="Moedas da conta">${item('ouro', 'Ouro', c.ouro)}${item('diamantes', 'Diamantes', c.diamantes)}${item('gemas', 'Gemas', c.gemas)}</div>`;
 }
 
 // VIP da conta no cabeçalho: o da loja (que libera a bola automática) e o do Passe.
@@ -1567,6 +1623,7 @@ async function desenharContaDialogo() {
   ] : [];
   $('conta-corpo').querySelectorAll('table.caca-tabela').forEach((t, i) => ligarTabela(t, `conta:${contaAba}:${i}`, { chips: contaAba === 'capturas' ? chipsDaAba : [] }));
   if (contaAba === 'conta' && d.ok) desenharPlano(d.painel);
+  if (contaAba === 'historico' && d.ok && $('historico-area') && !$('historico-area').dataset.pedido) { $('historico-area').dataset.pedido = '1'; carregarHistorico(); }
   $('conta-rolagem').scrollTop = rolagem;
 }
 
@@ -1578,6 +1635,7 @@ function abrirConta(aba = 'xp') {
   $('plano-area').hidden = aba !== 'conta';
   if (aba === 'conta' && trocouAba) { planoIniciado = false; }
   if (aba === 'estoque' && trocouAba) desenharReab();
+  if (aba === 'historico') $('conta-corpo').__html = null; // monta de novo (outra conta, ou o período que mudou)
   document.querySelectorAll('#conta-dialogo [data-aba]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.aba === aba)); b.setAttribute('aria-selected', String(b.dataset.aba === aba)); b.tabIndex = b.dataset.aba === aba ? 0 : -1; });
   if (!contaDialogo.open) { window.hub.sobreposicao(true); contaDialogo.showModal(); }
   desenharContaDialogo();
@@ -1662,6 +1720,8 @@ function executarAcao(acao) {
   else if (tipo === 'prefs') abrirPrefs();
   else if (tipo === 'auto') abrirAutomacoes();
   else if (tipo === 'flutuante') alternarFlutuante();
+  else if (tipo === 'atalhos') abrirAtalhos();
+  else if (tipo === 'ranking') abrirRanking();
   else if (['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe', 'novidades', 'problema'].includes(tipo)) abrirAlvo(tipo);
 }
 lateral.addEventListener('click', (e) => {
@@ -1714,6 +1774,11 @@ $('abrir-apoie').addEventListener('click', async () => {
   $('apoie-chave').textContent = d?.chave ?? '—';
 });
 $('apoie-fechar').addEventListener('click', () => apoieDialogo.close());
+$('apoie-copiar-ref').addEventListener('click', async () => {
+  const ok = await window.hub.indicacao('copiar').catch(() => false);
+  $('apoie-ref-status').textContent = ok ? 'Link copiado: mande para quem vai começar a jogar.' : 'Não deu para copiar; selecione o link acima.';
+});
+$('apoie-abrir-ref').addEventListener('click', () => window.hub.indicacao('abrir'));
 apoieDialogo.addEventListener('close', () => window.hub.sobreposicao(false));
 for (const [id, qual, texto] of [['apoie-copiar-codigo', 'codigo', 'Pix copia e cola copiado: cole no app do banco, em Pix > Copia e cola.'], ['apoie-copiar-chave', 'chave', 'Chave copiada: cole no app do banco, em Pix > Transferir > Chave aleatória.']]) {
   $(id).addEventListener('click', async () => {
@@ -2052,6 +2117,69 @@ function abaConta(d) {
 }
 ABAS.conta = abaConta;
 
+// ---------- Histórico da conta: 7, 30 ou 90 dias, as hunts e as quedas ----------
+let historicoDias = 30;
+let historicoCampo = 'xpTr';
+let historicoDados = null;
+const CAMPOS_HIST = { xpTr: 'XP do treinador', ouro: 'Ouro', abates: 'Abates', capturas: 'Capturas', ms: 'Horas online' };
+function abaHistorico() {
+  return `<div class="historico-barra"><div class="caca-ordem" role="group" aria-label="Período">${[7, 30, 90].map((n) => `<button type="button" data-hist-dias="${n}" aria-pressed="${historicoDias === n}">${n} dias</button>`).join('')}</div></div>
+  <div id="historico-area"><div class="caca-estado">Carregando o histórico…</div></div>`;
+}
+ABAS.historico = abaHistorico;
+function graficoDoHistorico(dias, campo) {
+  const valor = (d) => (campo === 'ms' ? d.ms / 3_600_000 : d[campo]);
+  const max = Math.max(1e-9, ...dias.map(valor));
+  const w = 100 / dias.length;
+  const fmt = (d) => (campo === 'ms' ? (duracao(d.ms / 3_600_000) ?? '0 min') : inteiro(d[campo]));
+  const barras = dias.map((d, i) => {
+    const h = (valor(d) / max) * 100;
+    return `<rect x="${(i * w + w * 0.14).toFixed(2)}" y="${(100 - h).toFixed(2)}" width="${(w * 0.72).toFixed(2)}" height="${Math.max(h, valor(d) ? 0.8 : 0).toFixed(2)}" rx="0.6"><title>${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}: ${fmt(d)}</title></rect>`;
+  }).join('');
+  const marcas = [0, Math.floor((dias.length - 1) / 2), dias.length - 1].map((i) => `<span data-esquerda="${((i + 0.5) * w).toFixed(2)}">${dias[i].dia.slice(8, 10)}/${dias[i].dia.slice(5, 7)}</span>`).join('');
+  return `<div class="pontos-grafico historico-grafico"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${esc(CAMPOS_HIST[campo])} por dia">${barras}</svg><div class="pontos-eixo">${marcas}</div></div>`;
+}
+const TEXTO_QUEDA = { caiu: 'caiu', voltou: 'voltou', 'aberta-em-outro-lugar': 'aberta em outro lugar', bloqueada: 'bloqueada pelo servidor', 'sessao-invalida': 'sessão vencida', excluida: 'conta excluída' };
+function desenharHistorico() {
+  const area = $('historico-area');
+  const r = historicoDados;
+  if (!area || !r) return;
+  if (!r.ok) { area.innerHTML = `<div class="caca-estado">${esc(r.erro ?? 'Sem histórico.')}</div>`; return; }
+  const t = r.totais;
+  const media = (k, f) => (r.mediaPorDia ? `${f(r.mediaPorDia[k])} por dia` : 'sem dias com a conta online');
+  const horas = (ms) => duracao(ms / 3_600_000) ?? '0 min';
+  const vazio = !r.diasAtivos;
+  const hunts = r.hunts.map((h) => `<tr><td class="hunt"><b>${esc(h.nome ?? h.slug.replace(/[-_]/g, ' '))}</b></td><td class="n">${horas(h.ms)}</td><td class="n">${h.abatesH != null ? inteiro(h.abatesH) : '—'}</td><td class="n">${h.xpH != null ? inteiro(h.xpH) : '—'}</td><td class="n">${h.ouroH != null ? inteiro(h.ouroH) : '—'}</td><td class="n">${inteiro(h.dias)}</td></tr>`);
+  const quedas = (r.quedas ?? []).map((e) => `<li class="queda-${esc(e.tipo)}"><span class="atividade-hora">${esc(quandoFoi(e.em))}</span><b>${esc(TEXTO_QUEDA[e.tipo] ?? e.tipo)}</b>${e.tipo === 'voltou' && e.ms != null ? `<small>fora por ${esc(e.ms < 60_000 ? `${Math.max(1, Math.round(e.ms / 1000))} s` : horas(e.ms))}</small>` : e.motivo ? `<small>${esc(e.motivo)}</small>` : ''}</li>`).join('');
+  area.innerHTML = `<div class="caca-resumo">
+      <div><span class="rotulo">XP do treinador</span><b>${compacto(t.xpTr)}</b><span class="rotulo">${media('xpTr', compacto)}</span></div>
+      <div><span class="rotulo">Ouro</span><b>${compacto(t.ouro)}</b><span class="rotulo">${media('ouro', compacto)}</span></div>
+      <div><span class="rotulo">Capturas</span><b>${inteiro(t.capturas)}</b><span class="rotulo">${inteiro(t.shinies)} shiny · ${inteiro(t.abates)} abates</span></div>
+      <div><span class="rotulo">Horas online</span><b>${horas(t.ms)}</b><span class="rotulo">${inteiro(r.diasAtivos)} de ${inteiro(r.periodo)} dias com a conta online</span></div>
+    </div>
+    ${vazio ? '<p class="caca-nota fica">Ainda não há dias registrados para esta conta. O hub vai anotando enquanto a conta está online.</p>' : `
+    <div class="historico-barra"><div class="caca-ordem" role="group" aria-label="O que o gráfico mostra">${Object.entries(CAMPOS_HIST).map(([k, n]) => `<button type="button" data-hist-campo="${k}" aria-pressed="${historicoCampo === k}">${esc(n)}</button>`).join('')}</div></div>
+    ${graficoDoHistorico(r.dias, historicoCampo)}`}
+    <h3 class="conta-sub">Desempenho por hunt</h3>
+    ${tabela(['Hunt', { t: 'Tempo', n: true }, { t: 'Abates/h', n: true }, { t: 'XP/h', n: true }, { t: 'Ouro/h', n: true }, { t: 'Dias', n: true }], hunts, 'Nenhuma hunt registrada no período.')}
+    <h3 class="conta-sub">Quedas e voltas</h3>
+    ${quedas ? `<ol class="quedas-lista">${quedas}</ol>` : '<p class="caca-nota fica">Nenhuma queda registrada. Quando a conexão cair, aparece aqui quando caiu e em quanto tempo voltou.</p>'}
+    <p class="caca-nota">O hub anota o que a conta ganha a cada 10 s, só enquanto ela está online pelo hub, e guarda 90 dias. XP/h e ouro/h de cada hunt contam só o tempo em que a conta caçou nela (a partir de 5 min). A linha do tempo das quedas guarda os últimos 60 eventos.</p>`;
+  aplicarMedidas(area);
+  area.querySelectorAll('table.caca-tabela').forEach((tb, i) => ligarTabela(tb, `conta:historico:${i}`, { chips: [] }));
+}
+async function carregarHistorico() {
+  if (!contaAtual) return;
+  historicoDados = await window.hub.historico(contaAtual, historicoDias);
+  desenharHistorico();
+}
+$('conta-corpo').addEventListener('click', (e) => {
+  const d = e.target.closest('[data-hist-dias]');
+  if (d) { historicoDias = Number(d.dataset.histDias); $('conta-corpo').querySelectorAll('[data-hist-dias]').forEach((b) => b.setAttribute('aria-pressed', String(b === d))); carregarHistorico(); return; }
+  const c = e.target.closest('[data-hist-campo]');
+  if (c) { historicoCampo = c.dataset.histCampo; desenharHistorico(); }
+});
+
 // ---------- monitor do mercado ----------
 const mercadoDialogo = $('mercado');
 let mercadoDados = null;
@@ -2359,15 +2487,22 @@ function desenharPrefs() {
   $('prefs-bandeja').checked = p.bandeja.fecharParaBandeja;
   $('prefs-windows').checked = p.abrirComWindowsReal ?? p.bandeja.abrirComWindows;
   const discord = p.avisos.discord ?? { ligado: false, tipos: {} };
-  $('prefs-tipos').dataset.discord = String(!!discord.ligado);
-  $('prefs-tipos').innerHTML = (discord.ligado ? '<div class="prefs-tipo prefs-tipo-cabeca"><span>Aviso</span><span>Discord</span></div>' : '') + (p.tipos ?? TIPOS_AVISO_TELA).map(([t, nome]) =>
+  const celular = !!discord.ligado || !!p.avisos.telegram?.ligado;
+  $('prefs-tipos').dataset.discord = String(celular);
+  $('prefs-tipos').innerHTML = (celular ? '<div class="prefs-tipo prefs-tipo-cabeca"><span>Aviso</span><span>Celular</span></div>' : '') + (p.tipos ?? TIPOS_AVISO_TELA).map(([t, nome]) =>
     `<div class="prefs-tipo"><label class="chave prefs-linha"><input type="checkbox" data-tipo="${t}"${p.avisos.tipos[t] !== false ? ' checked' : ''}${p.avisos.ligado ? '' : ' disabled'}> ${esc(nome)}</label>` +
-    `<label class="prefs-discord-tipo" title="Mandar também para o Discord"><input type="checkbox" data-discord="${t}" aria-label="Discord: ${esc(nome)}"${discord.tipos?.[t] ? ' checked' : ''}${p.avisos.ligado ? '' : ' disabled'}></label></div>`).join('');
+    `<label class="prefs-discord-tipo" title="Mandar também para o celular (Discord e Telegram)"><input type="checkbox" data-discord="${t}" aria-label="Celular: ${esc(nome)}"${discord.tipos?.[t] ? ' checked' : ''}${p.avisos.ligado ? '' : ' disabled'}></label></div>`).join('');
   $('prefs-venda-moeda').value = p.avisos.vendaMoeda ?? 'ambas';
   $('prefs-discord').checked = !!discord.ligado;
   $('prefs-discord-status').textContent = p.discordSalvo ? `Salvo: ${p.discordSalvo}. Para trocar, cole outro endereço e salve.` : 'Nenhum webhook salvo.';
   $('prefs-discord-apagar').disabled = !p.discordSalvo;
   $('prefs-discord-testar').disabled = !p.discordSalvo;
+  $('prefs-telegram').checked = !!p.avisos.telegram?.ligado;
+  const tg = p.telegramSalvo;
+  $('prefs-telegram-status').textContent = tg ? `Salvo: ${tg.bot}${tg.chat ? ', com o chat.' : '. Falta o chat: mande uma mensagem para o bot e aperte Descobrir o chat.'}` : 'Nenhum bot salvo.';
+  $('prefs-telegram-apagar').disabled = !tg;
+  $('prefs-telegram-descobrir').disabled = !tg;
+  $('prefs-telegram-testar').disabled = !tg?.chat;
   const fps = p.leveza?.fps ?? 0;
   document.querySelectorAll('#prefs-fps [data-fps]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.fps) === fps)));
   $('prefs-recarga').value = String(p.leveza?.recarregarLivesH ?? 0);
@@ -2379,7 +2514,7 @@ async function salvarPrefsTela() {
   document.querySelectorAll('#prefs-tipos input[data-discord]').forEach((i) => { discordTipos[i.dataset.discord] = i.checked; });
   const fps = Number(document.querySelector('#prefs-fps [aria-pressed="true"]')?.dataset.fps ?? 0);
   prefsAtuais = await window.hub.salvarPrefs({
-    avisos: { ligado: $('prefs-avisos').checked, mesmoNaTela: $('prefs-na-tela').checked, tipos, vendaMoeda: $('prefs-venda-moeda').value, discord: { ligado: $('prefs-discord').checked, tipos: discordTipos } },
+    avisos: { ligado: $('prefs-avisos').checked, mesmoNaTela: $('prefs-na-tela').checked, tipos, vendaMoeda: $('prefs-venda-moeda').value, discord: { ligado: $('prefs-discord').checked, tipos: discordTipos }, telegram: { ligado: $('prefs-telegram').checked } },
     leveza: { fps, recarregarLivesH: Number($('prefs-recarga').value) || 0 },
     voltaHunt: { ligado: $('prefs-volta-hunt').checked },
     chocadeira: { ligado: $('prefs-chocadeira').checked },
@@ -2422,6 +2557,33 @@ $('prefs-discord-testar').addEventListener('click', async () => {
   $('prefs-discord-status').textContent = 'Enviando…';
   const r = await window.hub.testarDiscord();
   $('prefs-discord-status').textContent = r?.ok ? 'Mensagem de teste enviada: confira o canal no Discord.' : (r?.erro ?? 'Não deu para enviar.');
+});
+$('prefs-telegram-salvar').addEventListener('click', async () => {
+  const campo = $('prefs-telegram-token');
+  const r = await window.hub.salvarTelegram(campo.value);
+  campo.value = '';
+  if (!r?.ok) { $('prefs-telegram-status').textContent = r?.erro ?? 'Não deu para salvar.'; return; }
+  prefsAtuais = { ...prefsAtuais, telegramSalvo: r.salvo };
+  desenharPrefs();
+  $('prefs-telegram-status').textContent = `Salvo: ${r.salvo.bot}. Agora mande uma mensagem para o bot no Telegram e aperte Descobrir o chat.`;
+});
+$('prefs-telegram-descobrir').addEventListener('click', async () => {
+  $('prefs-telegram-status').textContent = 'Procurando a sua mensagem…';
+  const r = await window.hub.descobrirTelegram();
+  if (!r?.ok) { $('prefs-telegram-status').textContent = r?.erro ?? 'Não deu para achar o chat.'; return; }
+  prefsAtuais = { ...prefsAtuais, telegramSalvo: r.salvo };
+  if (!$('prefs-telegram').checked) { $('prefs-telegram').checked = true; await salvarPrefsTela(); } else desenharPrefs();
+  $('prefs-telegram-status').textContent = `Chat encontrado${r.nome ? ` (${r.nome})` : ''}. Aperte Testar para ver a mensagem chegar.`;
+});
+$('prefs-telegram-testar').addEventListener('click', async () => {
+  $('prefs-telegram-status').textContent = 'Enviando…';
+  const r = await window.hub.testarTelegram();
+  $('prefs-telegram-status').textContent = r?.ok ? 'Mensagem de teste enviada: confira o Telegram.' : (r?.erro ?? 'Não deu para enviar.');
+});
+$('prefs-telegram-apagar').addEventListener('click', async () => {
+  await window.hub.apagarTelegram();
+  prefsAtuais = { ...prefsAtuais, telegramSalvo: null };
+  desenharPrefs();
 });
 $('prefs-discord-apagar').addEventListener('click', async () => {
   await window.hub.apagarDiscord();
@@ -2786,3 +2948,238 @@ async function desenharPasse() {
 }
 async function abrirPasse() { await desenharPasse(); abrirDialogo($('passe')); }
 $('passe-auto').addEventListener('change', async (e) => { await window.hub.passeAuto(e.target.checked); desenharPasse(); });
+
+// Popup do "Como funciona": fecha no botão, no Esc ou clicando fora.
+$('info-popup-fechar').addEventListener('click', () => $('info-popup').close());
+$('info-popup').addEventListener('close', () => { if ($('info-popup').dataset.escondeuJogo === 'true') window.hub.sobreposicao(false); });
+$('info-popup').addEventListener('click', (e) => { if (e.target === $('info-popup')) $('info-popup').close(); });
+arrumarInfos();
+
+// ---------- visão geral das contas ----------
+// Cada conta num "mini aparelho": o visor com o pokémon que está caçando e os níveis, o ritmo e o estoque.
+// É uma escolha (botão Visão geral, Ctrl 0): desligada, a tela volta a ser a de sempre, com uma conta só.
+let visaoGeral = false;
+window.hub.lerPrefs().then((p) => { if (p?.visaoGeral) ligarVisaoGeral(true, false); }).catch(() => {});
+async function ligarVisaoGeral(sim, guardar = true) {
+  visaoGeral = !!sim && (dados?.contas?.length ?? 0) > 0;
+  if (visaoGeral && dados?.visor) await window.hub.fecharJogo().catch(() => {}); // o jogo ficaria por cima dos cartões
+  $('visao-botao').setAttribute('aria-pressed', String(visaoGeral));
+  document.querySelector('.coluna-conta').classList.toggle('em-visao-geral', visaoGeral);
+  $('visao-geral').hidden = !visaoGeral;
+  if (guardar) window.hub.salvarVisao(visaoGeral);
+  desenharVisaoGeral();
+}
+$('visao-botao').addEventListener('click', () => ligarVisaoGeral(!visaoGeral));
+function barraMini(pct, classe) {
+  return `<span class="mini-barra ${classe}" aria-hidden="true"><span data-largura="${pct == null ? 0 : (pct * 100).toFixed(1)}"></span></span>`;
+}
+function cartaoDaConta(c) {
+  const pk = c.ativo;
+  const est = c.extras?.estoque;
+  const r = c.ritmo ?? {};
+  const novos = dados.atividadePorConta?.[c.nick] ?? 0;
+  const vip = c.vip?.ativo ? '<span class="mini-vip">VIP</span>' : '';
+  const dura = (x) => (x?.horasRestantes != null ? `~${duracao(x.horasRestantes)}` : '');
+  const classeEstoque = (x, auto) => (auto || x?.horasRestantes == null ? '' : x.horasRestantes < 0.5 ? ' critico' : x.horasRestantes < 2 ? ' baixo' : '');
+  return `<article class="mini-aparelho${c.nick === contaAtual ? ' atual' : ''}${c.principal && dados.contas.length > 1 ? ' mini-principal' : ''}" data-nick="${esc(c.nick)}" tabindex="0" role="button" aria-label="${esc(`Abrir ${c.nick}`)}">
+    <header class="mini-cabeca"><span class="luz ${classeDe(c.status)}" aria-hidden="true"></span><b class="mini-nick" translate="no">${esc(c.nick)}</b>${c.principal && dados.contas.length > 1 ? '<span class="mini-estrela" title="Conta principal">★</span>' : ''}${vip}${novos ? `<span class="mini-avisos" title="${novos} avisos novos">${novos > 9 ? '9+' : novos}</span>` : ''}<span class="mini-situacao">${esc(c.rotulo ?? c.status ?? '')}</span></header>
+    <div class="mini-visor">
+      <div class="mini-visor-topo"><span>${esc(c.mapa ? c.mapa.replace(/[-_]/g, ' ') : 'sem hunt')}</span><span>${c.nivel != null ? `treinador nv ${inteiro(c.nivel)}` : ''}</span></div>
+      <div class="mini-alvo">${pk ? icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], 40) : ''}<div class="mini-alvo-texto"><b>${esc(pk?.nome ?? '—')}</b><small>${pk?.nivel != null ? `nv ${inteiro(pk.nivel)}` : ''}</small></div></div>
+      <div class="mini-barras">${c.nivel != null ? barraMini(c.nivelPct, 'treinador') : ''}${pk?.nivel != null ? barraMini(pk.pct, 'pokemon') : ''}</div>
+    </div>
+    <dl class="mini-ritmo">
+      <div><dt>XP/h</dt><dd>${r.xpTreinadorH ? compacto(r.xpTreinadorH) : '—'}</dd></div>
+      <div><dt>Ouro/h</dt><dd>${r.ouroH ? compacto(r.ouroH) : '—'}</dd></div>
+      <div><dt>Abates/h</dt><dd>${r.abatesH ? inteiro(r.abatesH) : '—'}</dd></div>
+    </dl>
+    <div class="mini-rodape">
+      <span class="mini-estoque${classeEstoque(est?.pocoes, est?.autoPocao)}" title="Poções">${est?.pocaoPrincipal ? icItem(est.pocaoPrincipal.id, 16) : ''}${est?.temEstoque ? inteiro(est?.pocoes?.qtd ?? 0) : '—'} <small>${dura(est?.pocoes)}</small></span>
+      <span class="mini-estoque${classeEstoque(est?.bolas, est?.autoBola)}" title="${esc(est?.bolaPrincipal?.nome ?? 'Pokébolas')}">${est?.bolaPrincipal ? icBola(est.bolaPrincipal.id, 16) : ''}${est?.temEstoque ? inteiro(est?.bolas?.qtd ?? 0) : '—'} <small>${dura(est?.bolas)}</small></span>
+      <span class="mini-ouro" title="Ouro">${icones?.moedas?.ouro ? `<img class="moeda-ic" src="${esc(icones.moedas.ouro)}" width="16" height="16" alt="" aria-hidden="true">` : ''}${c.ouro != null ? compacto(c.ouro) : '—'}</span>
+    </div>
+  </article>`;
+}
+function desenharVisaoGeral() {
+  if (!visaoGeral || !dados) return;
+  const el = $('visao-geral');
+  el.dataset.n = String(dados.contas.length);
+  // Na mesma ordem das abas: a principal primeiro.
+  const contas = [...dados.contas].sort((a, b) => (b.principal === true) - (a.principal === true));
+  trocarHTML(el, contas.map(cartaoDaConta).join('') || '<p class="lista-vazia">Nenhuma conta no hub ainda.</p>');
+  aplicarMedidas(el);
+}
+function abrirDaVisaoGeral(nick) {
+  if (!nick) return;
+  contaAtual = nick;
+  window.hub.verContaNaAtividade(nick);
+  ligarVisaoGeral(false);
+  desenharTopo();
+  desenharConta();
+  desenharFeed();
+}
+$('visao-geral').addEventListener('click', (e) => abrirDaVisaoGeral(e.target.closest('.mini-aparelho')?.dataset.nick));
+$('visao-geral').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirDaVisaoGeral(e.target.closest('.mini-aparelho')?.dataset.nick); } });
+
+// ---------- atalhos de teclado ----------
+// Ctrl 1 a 4: a conta daquela posição · Ctrl G: visão geral · Ctrl J: ver o jogo / voltar à telinha ·
+// Ctrl H: Onde caçar · Ctrl K: Conta · Ctrl L: Atividade · F1: esta lista. Com a tela do jogo aberta,
+// Ctrl + / − / 0 continuam sendo o zoom do jogo.
+const ATALHOS = [
+  ['Ctrl 1 a 4', 'Abre a conta daquela posição nas abas'],
+  ['Ctrl G', 'Liga ou desliga a visão geral das contas'],
+  ['Ctrl J', 'Ver o jogo da conta aberta, ou voltar à telinha'],
+  ['Ctrl H', 'Onde caçar'],
+  ['Ctrl K', 'Janela da conta'],
+  ['Ctrl L', 'Atividade (os últimos avisos)'],
+  ['Ctrl + / − / 0', 'Zoom da tela do jogo (com o jogo aberto)'],
+  ['Esc', 'Fecha a janela aberta'],
+  ['F1', 'Esta lista de atalhos'],
+];
+function abrirAtalhos() {
+  $('info-popup-titulo').textContent = 'Atalhos do teclado';
+  const corpo = $('info-popup-corpo');
+  corpo.innerHTML = `<dl class="atalhos-lista">${ATALHOS.map(([k, t]) => `<div><dt>${k.split(' ').map((p) => (/^[a-zA-Z0-9+−]+$/.test(p) && p !== 'a' ? `<kbd>${esc(p)}</kbd>` : esc(p))).join(' ')}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`;
+  const pop = $('info-popup');
+  if (!pop.open) {
+    pop.dataset.escondeuJogo = String(!document.querySelector('dialog[open]'));
+    if (pop.dataset.escondeuJogo === 'true') window.hub.sobreposicao(true);
+    pop.showModal();
+  }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'F1') { e.preventDefault(); abrirAtalhos(); return; }
+  if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+  const k = e.key.toLowerCase();
+  const aberto = document.querySelector('dialog[open]');
+  if (/^[1-4]$/.test(k)) {
+    const c = dados?.contas?.[Number(k) - 1];
+    if (!c) return;
+    e.preventDefault();
+    if (aberto) aberto.close();
+    if (visaoGeral) ligarVisaoGeral(false);
+    contaAtual = c.nick;
+    window.hub.verContaNaAtividade(c.nick);
+    desenharTopo(); desenharConta(); desenharFeed();
+    return;
+  }
+  const acoes = {
+    g: () => ligarVisaoGeral(!visaoGeral),
+    j: () => { if (visaoGeral) ligarVisaoGeral(false); $('ver-jogo').click(); },
+    h: () => $('abrir-caca').click(),
+    k: () => $('abrir-conta').click(),
+    l: () => abrirAtividade(),
+  };
+  if (!acoes[k]) return;
+  e.preventDefault();
+  if (aberto && k !== 'g') aberto.close();
+  acoes[k]();
+});
+
+// Ícone para o aviso do Discord/Telegram: recorta o pokémon da folha de ícones do jogo (ou usa o retrato),
+// ou o ícone do item, e devolve um PNG. Só desenha: nada sai daqui além da imagem pedida.
+const imagensCarregadas = new Map();
+function carregarImagem(src) {
+  if (!imagensCarregadas.has(src)) {
+    imagensCarregadas.set(src, new Promise((ok, falha) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = falha; i.src = src; }));
+  }
+  return imagensCarregadas.get(src);
+}
+async function iconeComoPng({ pokemon, nome, item }) {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  if (item != null) {
+    const src = icones?.itens?.[String(item)];
+    if (!src) return null;
+    const img = await carregarImagem(src);
+    c.width = 96; c.height = 96; ctx.imageSmoothingEnabled = false;
+    const k = Math.min(96 / img.naturalWidth, 96 / img.naturalHeight);
+    ctx.drawImage(img, (96 - img.naturalWidth * k) / 2, (96 - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
+    return c.toDataURL('image/png');
+  }
+  const lts = [...(pokemon ?? []), ltDoNome(nome)].map(Number).filter((x) => x > 1);
+  const a = icones?.atlas;
+  for (const lt of lts) {
+    const slot = a?.slots?.[String(lt)];
+    if (!slot) continue;
+    const img = await carregarImagem(a.imagem);
+    c.width = a.cell * 2; c.height = a.cell * 2; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, slot[0] * a.cell, slot[1] * a.cell, a.cell, a.cell, 0, 0, a.cell * 2, a.cell * 2);
+    return c.toDataURL('image/png');
+  }
+  return lts.length ? retratoDe(lts[0]) : null;
+}
+window.hub.aoPedirIcone(async (p) => {
+  let url = null;
+  try { url = await iconeComoPng(p); } catch { url = null; }
+  window.hub.respostaIcone(p.id, typeof url === 'string' && url.startsWith('data:image/png;base64,') ? url : null);
+});
+
+// ---------- Meus pokémons para farm (ranking da conta) ----------
+// Para o ativo, os da equipe e os de maior nível (até 20): a melhor hunt liberada em XP/h e em ouro/h, pelo
+// mesmo motor do Onde caçar. Calcula ao abrir (leva alguns segundos) e guarda até você pedir de novo.
+const rankingDialogo = $('ranking');
+let rankingDados = null;
+let rankingDe = null;
+let rankingOrdem = 'xp';
+window.hub.aoProgressoDoRanking(({ feitos, total }) => {
+  if (rankingDialogo.open && total) $('ranking-status').textContent = `Calculando ${Math.min(feitos + 1, total)} de ${total} pokémons…`;
+});
+async function abrirRanking(forcar = false) {
+  if (!contaAtual) return;
+  abrirDialogo(rankingDialogo);
+  if (!forcar && rankingDados && rankingDe === contaAtual) { desenharRanking(); return; }
+  rankingDados = null;
+  rankingDe = contaAtual;
+  $('ranking-corpo').innerHTML = '<div class="caca-estado">Calculando a melhor hunt de cada pokémon…</div>';
+  $('ranking-status').textContent = 'Calculando…';
+  const r = await window.hub.rankingDaConta(contaAtual);
+  if (rankingDe !== contaAtual) return;
+  rankingDados = r;
+  $('ranking-status').textContent = '';
+  desenharRanking();
+}
+function desenharRanking() {
+  const r = rankingDados;
+  if (!r) return;
+  if (!r.ok) { $('ranking-corpo').innerHTML = `<div class="caca-estado">${esc(r.erro ?? 'Não deu para calcular agora.')}</div>`; return; }
+  const sel = $('ranking-tipo');
+  const tipos = [...new Set(r.linhas.flatMap((l) => l.tipos))].sort((a, b) => (TIPO_PT[a] ?? a).localeCompare(TIPO_PT[b] ?? b));
+  const escolhido = sel.value;
+  sel.innerHTML = `<option value="">todos</option>${tipos.map((t) => `<option value="${esc(t)}">${esc(TIPO_PT[t] ?? t)}</option>`).join('')}`;
+  sel.value = tipos.includes(escolhido) ? escolhido : '';
+  const lista = r.linhas.filter((l) => !sel.value || l.tipos.includes(sel.value))
+    .sort((a, b) => (rankingOrdem === 'ouro' ? (b.melhorOuro?.ouroH ?? 0) - (a.melhorOuro?.ouroH ?? 0) : (b.melhorXp?.xpH ?? 0) - (a.melhorXp?.xpH ?? 0)));
+  const melhor = lista[0];
+  const linhas = lista.map((l, i) => `<tr class="${l.ativo ? 'atual' : ''}">
+    <td class="n">${i + 1}</td>
+    <td class="hunt">${icPk([...(l.looktypes ?? []), ltDoNome(l.nome)], 28)}<b>${esc(l.nome)}</b>${l.shiny ? ' <span class="marca-shiny">✦</span>' : ''}<small>nível ${inteiro(l.nivel)}${l.ativo ? ' · caçando agora' : l.equipe ? ' · na equipe' : ''}${l.inicial ? ' · inicial' : ''}</small></td>
+    <td>${l.tipos.map((t) => esc(TIPO_PT[t] ?? t)).join(' / ')}</td>
+    <td>${l.melhorXp ? esc(l.melhorXp.nome) : '—'}</td>
+    <td class="n" data-v="${l.melhorXp?.xpH ?? 0}">${l.melhorXp ? inteiro(l.melhorXp.xpH) : '—'}</td>
+    <td class="n" data-v="${l.melhorXp?.abatesH ?? 0}">${l.melhorXp ? inteiro(l.melhorXp.abatesH) : '—'}</td>
+    <td>${l.melhorOuro ? esc(l.melhorOuro.nome) : '—'}</td>
+    <td class="n" data-v="${l.melhorOuro?.ouroH ?? 0}">${l.melhorOuro ? inteiro(l.melhorOuro.ouroH) : '—'}</td></tr>`);
+  const ativo = r.linhas.find((l) => l.ativo);
+  const ganho = ativo && melhor && melhor !== ativo && rankingOrdem === 'xp' && ativo.melhorXp?.xpH ? melhor.melhorXp.xpH / ativo.melhorXp.xpH - 1 : null;
+  trocarHTML($('ranking-corpo'), `<div class="caca-resumo">
+      <div><span class="rotulo">Melhor para ${rankingOrdem === 'ouro' ? 'ouro' : 'XP'}</span><b>${melhor ? esc(melhor.nome) : '—'}</b><span class="rotulo">${melhor ? `em ${esc((rankingOrdem === 'ouro' ? melhor.melhorOuro : melhor.melhorXp)?.nome ?? '—')}` : ''}</span></div>
+      <div><span class="rotulo">${rankingOrdem === 'ouro' ? 'Ouro' : 'XP'} por hora</span><b>${melhor ? inteiro(rankingOrdem === 'ouro' ? melhor.melhorOuro?.ouroH : melhor.melhorXp?.xpH) : '—'}</b><span class="rotulo">estimado, na melhor hunt liberada</span></div>
+      <div><span class="rotulo">Caçando agora</span><b>${ativo ? esc(ativo.nome) : '—'}</b><span class="rotulo ${ganho > 0.005 ? 'ganho' : ''}">${ganho > 0.005 ? `o melhor rende ${Math.round(ganho * 100)}% a mais` : ativo ? 'já é o melhor desta lista' : ''}</span></div>
+      <div><span class="rotulo">Calculados</span><b>${inteiro(r.linhas.length)}</b><span class="rotulo">de ${inteiro(r.total)} pokémons na conta</span></div>
+    </div>
+    ${tabela(['#', 'Pokémon', 'Elemento', 'Melhor hunt (XP)', { t: 'XP/h', n: true }, { t: 'Abates/h', n: true }, 'Melhor hunt (ouro)', { t: 'Ouro/h', n: true }], linhas, 'Nenhum pokémon desse elemento.')}
+    <p class="caca-nota">Mesma conta do Onde caçar: dano, recarga dos golpes, caminhada e o tipo de cada selvagem, com os bônus de agora. Entram o pokémon que está caçando, os da equipe e os de maior nível, até 20. Só hunts que o treinador já liberou. Para trocar de pokémon, use o jogo; para ir até a hunt, o Onde caçar.</p>`);
+  $('ranking-corpo').querySelectorAll('table.caca-tabela').forEach((t, i) => ligarTabela(t, `ranking:${i}`, { chips: [] }));
+}
+$('ranking-tipo').addEventListener('change', desenharRanking);
+$('ranking-ordem').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rk]');
+  if (!b) return;
+  rankingOrdem = b.dataset.rk;
+  $('ranking-ordem').querySelectorAll('[data-rk]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  desenharRanking();
+});
+$('ranking-recalcular').addEventListener('click', () => abrirRanking(true));
+$('ranking-fechar').addEventListener('click', () => rankingDialogo.close());
+rankingDialogo.addEventListener('close', () => window.hub.sobreposicao(false));

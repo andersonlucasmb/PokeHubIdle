@@ -5,6 +5,18 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.0.5',
+    itens: [
+      'Visão geral das contas: um mini aparelho por conta, lado a lado (botão Visão geral ou Ctrl G). Desligada, a tela volta a ser a de sempre.',
+      'Moedas no topo da conta: ouro, diamantes e gemas, com quanto mudou desde que o hub abriu.',
+      'Histórico de 7, 30 e 90 dias na janela da conta: XP, ouro, capturas, horas online, o desempenho de cada hunt e as quedas.',
+      'Meus pokémons para farm: a melhor hunt de cada pokémon da conta em XP/h e ouro/h, com filtro por elemento.',
+      'Avisos também no Telegram, e o ícone do jogo no aviso de shiny e de drop raro (Discord e Telegram).',
+      'Atalhos de teclado (F1 mostra a lista) e o "Como funciona" virou um ícone ⓘ que abre um popup.',
+      'Janelas com o mesmo visual retrô da tela inicial, e o link de indicação no Apoie.',
+    ],
+  },
+  {
     versao: '1.0.4',
     itens: [
       'Níveis no topo da conta: o treinador e o pokémon que está caçando, com a barra do nível atual.',

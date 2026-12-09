@@ -107,6 +107,11 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Votar:** mostra quando o voto do IdleHub libera em cada conta e avisa. O botão abre a página no seu navegador; votar é com você.
 - **Discord:** em Preferências, cole o webhook de um canal seu e escolha quais avisos vão para lá (chega no celular). O endereço fica cifrado no PC. Mensagem privada vai sem o conteúdo.
 - **Leveza:** limite de quadros por segundo na tela do jogo e recarga das lives de tempos em tempos (uma por vez).
+- **Visão geral das contas (Ctrl G):** cada conta num mini aparelho, lado a lado: o pokémon que está caçando, os níveis, XP/h, ouro/h, estoque e ouro. Clicar no cartão abre a conta. Desligada, a tela volta a ser a de sempre.
+- **Histórico (janela da conta > Histórico):** 7, 30 ou 90 dias de XP, ouro, capturas e horas online, o desempenho de cada hunt e a linha do tempo das quedas. Fica em `dados/historico.json`.
+- **Meus pokémons para farm (Caçar > Meus pokémons para farm):** a melhor hunt liberada de cada pokémon da conta (o ativo, a equipe e os de maior nível, até 20), em XP/h e ouro/h, com filtro por elemento.
+- **Telegram:** os avisos marcados na coluna Celular vão também para um bot seu (token cifrado no cofre). No shiny e no drop raro, o aviso do Discord e do Telegram leva o ícone do jogo.
+- **Atalhos:** Ctrl 1 a 4 (contas), Ctrl G (visão geral), Ctrl J (jogo), Ctrl H (Onde caçar), Ctrl K (Conta), Ctrl L (Atividade), F1 (lista).
 - **Níveis e avisos por conta:** no topo de cada conta, o nível do treinador e do pokémon que está caçando, com a barra do nível. Em cima da aba de cada conta, um número mostra os avisos novos dela; clicar no número abre a Atividade só com os daquela conta.
 - **Habilidades do Inicial e XP Share da Equipe (update do jogo de 06/12):** a janela da conta mostra os abates do inicial até o Ao2 e o TM e avisa quando cada um libera. O "Onde caçar" conta o Ao2 (2 alvos por golpe, fora da Outland). O "Planejar nível" mostra quanto XP cada um da equipe leva pelo XP Share (5%, ou 10% com o Exp. Share) e quando sobe.
 - **Novidades:** depois de cada atualização, o hub mostra uma vez o que mudou. Para ver de novo: **Hub > Novidades**.

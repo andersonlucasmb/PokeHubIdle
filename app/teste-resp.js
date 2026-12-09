@@ -38,20 +38,25 @@ const ESTADOS = {
   passe: "document.querySelector('[data-acao=\"passe\"]').click();",
   novidades: "document.querySelector('[data-acao=\"novidades\"]').click();",
   problema: "document.querySelector('[data-acao=\"problema\"]').click();",
+  'visao-geral': "document.getElementById('visao-botao').click(); await new Promise(r => setTimeout(r, 900));",
+  'conta-historico': "document.getElementById('abrir-conta').click(); await new Promise(r => setTimeout(r, 600)); document.querySelector('#conta-dialogo [data-aba=\"historico\"]').click(); await new Promise(r => setTimeout(r, 1200));",
+  ranking: "document.querySelector('[data-acao=\"ranking\"]').click(); await new Promise(r => setTimeout(r, 1200));",
+  atalhos: "abrirAtalhos(); await new Promise(r => setTimeout(r, 300));",
   'problema-previa': "document.querySelector('[data-acao=\"problema\"]').click(); await new Promise(r => setTimeout(r, 500)); document.querySelector('.problema-previa').open = true;",
   'prefs-discord': "await abrirPrefs(); document.getElementById('prefs-discord').checked = true; await salvarPrefsTela(); document.getElementById('prefs-discord').scrollIntoView();",
   // os mesmos, com o "Como funciona" aberto
-  'caca-xp-info': "document.querySelector('[data-acao=\"caca:xp\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelectorAll('details.info').forEach((d) => { d.open = true; });",
-  'conta-capturas-info': "document.querySelector('[data-acao=\"conta:capturas\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelectorAll('details.info').forEach((d) => { d.open = true; });",
-  'conta-estoque-info': "document.querySelector('[data-acao=\"conta:estoque\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelectorAll('details.info').forEach((d) => { d.open = true; });",
-  'mercado-info': "document.querySelector('[data-acao=\"mercado\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelectorAll('details.info').forEach((d) => { d.open = true; });",
-  'lives-opcoes-info': "document.getElementById('lives-opcoes-botao').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelectorAll('details.info').forEach((d) => { d.open = true; });",
+  'caca-xp-info': "document.querySelector('[data-acao=\"caca:xp\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelector('dialog[open] .info-botao:not([hidden])')?.click();",
+  'conta-capturas-info': "document.querySelector('[data-acao=\"conta:capturas\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelector('dialog[open] .info-botao:not([hidden])')?.click();",
+  'conta-estoque-info': "document.querySelector('[data-acao=\"conta:estoque\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelector('dialog[open] .info-botao:not([hidden])')?.click();",
+  'mercado-info': "document.querySelector('[data-acao=\"mercado\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelector('dialog[open] .info-botao:not([hidden])')?.click();",
+  'lives-opcoes-info': "document.getElementById('lives-opcoes-botao').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelector('#lives-opcoes .info-botao.solto')?.click();",
 };
 
 const FECHAR = `document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   if (typeof fecharGrupoLateral === 'function') fecharGrupoLateral();
   document.body.classList.remove('jogo-expandido');
-  document.querySelectorAll('details.info[open]').forEach((d) => { d.open = false; }); if (typeof infosAbertas !== 'undefined') infosAbertas.clear();
+  if (document.getElementById('info-popup').open) document.getElementById('info-popup').close();
+  if (typeof visaoGeral !== 'undefined' && visaoGeral) await ligarVisaoGeral(false);
   if (!document.getElementById('lives-opcoes').hidden) document.getElementById('lives-opcoes-botao').click();
   if (document.querySelector('.coluna-lives').dataset.ligadas === 'false') { await window.hub.ligarLives(true); await new Promise(r => setTimeout(r, 1300)); }`;
 

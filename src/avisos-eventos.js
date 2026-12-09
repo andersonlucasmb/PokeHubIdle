@@ -28,17 +28,17 @@ export class AvisosDeEventos {
     if (e.k === 'spawn' && e.nome) this.selvagem.set(nick, e.nome);
     if (e.k === 'bola' && e.shiny) {
       const nome = this.selvagem.get(nick);
-      return { tipo: 'shiny', titulo: `${nick}: shiny à vista!`, texto: `${nome ? `${nome} shiny apareceu` : 'Apareceu um shiny'}; a bola já foi arremessada.`, alvo: 'conta:capturas' };
+      return { tipo: 'shiny', titulo: `${nick}: shiny à vista!`, texto: `${nome ? `${nome} shiny apareceu` : 'Apareceu um shiny'}; a bola já foi arremessada.`, alvo: 'conta:capturas', ...(nome ? { imagem: { pokemon: [], nome } } : {}) };
     }
     if (e.k === 'capturado' && e.pokemon?.shiny) {
       const p = e.pokemon;
-      return { tipo: 'shiny', titulo: `${nick}: shiny capturado!`, texto: `${p.nome ?? 'Pokémon'} shiny${p.level ? `, nível ${p.level}` : ''}${p.quality != null ? `, qualidade ${Number(p.quality).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}` : ''}.`, alvo: 'conta:capturas' };
+      return { tipo: 'shiny', titulo: `${nick}: shiny capturado!`, texto: `${p.nome ?? 'Pokémon'} shiny${p.level ? `, nível ${p.level}` : ''}${p.quality != null ? `, qualidade ${Number(p.quality).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}` : ''}.`, alvo: 'conta:capturas', imagem: { pokemon: [p.lookShiny, p.looktype].map(Number).filter((x) => x > 1), nome: p.nome ?? null } };
     }
     if (e.k === 'morte' && e.quem === 'selvagem') {
       const raros = (Array.isArray(e.drops) ? e.drops : []).filter((d) => DROPS_RAROS[Number(d?.itemId)]);
       if (!raros.length) return null;
       const nomes = raros.map((d) => `${nomeDoItem(Number(d.itemId)) ?? DROPS_RAROS[Number(d.itemId)]}${Number(d.qtd) > 1 ? ` ×${d.qtd}` : ''}`);
-      return { tipo: 'drop', titulo: `${nick}: drop raro!`, texto: `${nomes.join(', ')}${e.nome ? `, de ${e.nome}` : ''}.`, alvo: 'hub' };
+      return { tipo: 'drop', titulo: `${nick}: drop raro!`, texto: `${nomes.join(', ')}${e.nome ? `, de ${e.nome}` : ''}.`, alvo: 'hub', imagem: { item: Number(raros[0].itemId) } };
     }
     if (e.k === 'marketVendido') {
       // Venda de um anúncio seu no mercado da comunidade (moeda 'orb' = gemas; o resto é ouro).

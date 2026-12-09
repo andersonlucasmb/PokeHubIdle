@@ -14,6 +14,7 @@
       <span class="marca-nome">PokeIdle Hub</span>
     </div>
     <nav class="contas" id="contas" aria-label="Contas"></nav>
+    <button class="botao visao-botao" id="visao-botao" type="button" aria-pressed="false" title="Ver as contas lado a lado, cada uma num cartão (Ctrl 0)"><span class="visao-ic" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="so-largo">Visão geral</span></button>
     <button class="botao botao-claro" id="adicionar">Adicionar conta</button>
     <div class="topo-fim">
       <button class="botao botao-atualizar" id="atualizar" type="button" hidden></button>
@@ -36,6 +37,7 @@
           <button type="button" data-acao="caca:xp">Onde caçar</button>
           <button type="button" data-acao="caca:shiny">Shiny por hora</button>
           <button type="button" data-acao="caca:outland">Outland</button>
+          <button type="button" data-acao="ranking">Meus pokémons para farm</button>
         </div>
       </div>
       <div class="lat-grupo" data-grupo="conta">
@@ -83,6 +85,7 @@
           <button type="button" data-acao="registro">Registro do Guardião</button>
           <button type="button" data-acao="novidades">Novidades</button>
           <button type="button" data-acao="problema">Relatar um problema</button>
+          <button type="button" data-acao="atalhos">Atalhos do teclado</button>
         </div>
       </div>
       <div class="lat-grupo" data-grupo="guia">
@@ -104,6 +107,7 @@
 
   <main class="principal">
     <section class="coluna-conta" aria-labelledby="titulo-conta">
+      <div class="visao-geral" id="visao-geral" hidden aria-label="Visão geral das contas"></div>
       <div class="aparelho" id="aparelho">
         <div class="aparelho-cabeca">
           <span class="luz" id="luz" aria-hidden="true"></span>
@@ -189,7 +193,7 @@
                 <span class="modo-leve-chave" aria-hidden="true"></span><span>Modo leve</span>
               </button>
               <label class="chave so-com-lives"><input type="checkbox" id="bau"> Pegar o baú sozinho</label>
-              <details class="info info-lives so-com-lives" data-info="lives-como"><summary><span class="info-i" aria-hidden="true">i</span>Como funciona</summary><div class="info-corpo"><p class="lives-nota" id="lives-nota"></p></div></details>
+              <div class="lives-info so-com-lives"><p class="caca-nota lives-nota" id="lives-nota"></p></div>
             </div>
           </div>
         </div>
@@ -271,6 +275,7 @@
         <button type="button" role="tab" data-aba="estoque" aria-pressed="false">Poções e bolas</button>
         <button type="button" role="tab" data-aba="bolsa" aria-pressed="false">Bolsa e loot</button>
         <button type="button" role="tab" data-aba="online" aria-pressed="false">Horas online</button>
+        <button type="button" role="tab" data-aba="historico" aria-pressed="false">Histórico</button>
         <button type="button" role="tab" data-aba="relogios" aria-pressed="false">Relógios</button>
       </div>
     </div>
@@ -363,6 +368,14 @@
         <p class="caca-nota">Confira o nome de quem recebe no app do banco antes de confirmar. Doar não muda nada no hub: todas as funções continuam liberadas para todo mundo.</p>
       </div>
       <img class="apoie-qr" src="apoie-pix.png" width="220" height="220" alt="QR Code do Pix para apoiar o PokeIdle Hub">
+      <section class="apoie-indicacao" aria-labelledby="apoie-indicacao-titulo">
+        <h3 id="apoie-indicacao-titulo">Ainda não joga o PokeIdle?</h3>
+        <p>Crie a sua conta pelo link de indicação do autor do hub. É outra forma de apoiar, sem gastar nada.</p>
+        <div class="apoie-link"><span class="apoie-link-url" translate="no">https://pokeidle.io/?ref=HAJ4EJQ</span>
+          <button type="button" class="botao" id="apoie-copiar-ref">Copiar o link</button>
+          <button type="button" class="botao botao-claro" id="apoie-abrir-ref">Abrir no navegador</button></div>
+        <p class="caca-nota fica" id="apoie-ref-status" role="status" aria-live="polite"></p>
+      </section>
     </div>
   </dialog>
 
@@ -411,7 +424,7 @@
       </section>
       <section class="reab">
         <h3 class="conta-sub">Discord (avisos no celular)</h3>
-        <label class="chave prefs-linha"><input type="checkbox" id="prefs-discord"> Mandar os avisos marcados na coluna Discord para um canal seu</label>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-discord"> Mandar os avisos marcados na coluna Celular para um canal seu</label>
         <div class="prefs-discord">
           <input type="password" id="prefs-discord-url" autocomplete="off" spellcheck="false" placeholder="Cole aqui o URL do webhook do canal" aria-label="URL do webhook do Discord">
           <button type="button" class="botao-pequeno" id="prefs-discord-salvar">Salvar</button>
@@ -419,7 +432,20 @@
           <button type="button" class="botao-pequeno" id="prefs-discord-apagar">Apagar</button>
         </div>
         <p class="caca-nota fica" id="prefs-discord-status"></p>
-        <p class="caca-nota">No Discord: Configurações do canal > Integrações > Webhooks > Novo webhook > Copiar URL do webhook. Use um canal só seu (pode ser num servidor seu). O endereço é como uma senha: fica cifrado no seu PC e não aparece de novo. Vai só o título e o texto do aviso; mensagem privada vai sem o conteúdo.</p>
+        <p class="caca-nota">No Discord: Configurações do canal > Integrações > Webhooks > Novo webhook > Copiar URL do webhook. Use um canal só seu (pode ser num servidor seu). O endereço é como uma senha: fica cifrado no seu PC e não aparece de novo. Vai o título e o texto do aviso e, no shiny e no drop raro, o ícone do jogo; mensagem privada vai sem o conteúdo.</p>
+      </section>
+      <section class="reab">
+        <h3 class="conta-sub">Telegram (avisos no celular)</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-telegram"> Mandar os avisos marcados na coluna Celular para o seu Telegram</label>
+        <div class="prefs-discord">
+          <input type="password" id="prefs-telegram-token" autocomplete="off" spellcheck="false" placeholder="Cole aqui o token do seu bot" aria-label="Token do bot do Telegram">
+          <button type="button" class="botao-pequeno" id="prefs-telegram-salvar">Salvar</button>
+          <button type="button" class="botao-pequeno" id="prefs-telegram-descobrir">Descobrir o chat</button>
+          <button type="button" class="botao-pequeno" id="prefs-telegram-testar">Testar</button>
+          <button type="button" class="botao-pequeno" id="prefs-telegram-apagar">Apagar</button>
+        </div>
+        <p class="caca-nota fica" id="prefs-telegram-status"></p>
+        <p class="caca-nota">No Telegram: fale com o @BotFather, mande /newbot, escolha um nome e copie o token que ele responder. Cole o token aqui e salve. Depois abra o seu bot, mande qualquer mensagem (um "oi") e aperte "Descobrir o chat". O token é como uma senha: fica cifrado no seu PC e não aparece de novo. Vão os mesmos avisos marcados para o celular, com o ícone do jogo no shiny e no drop raro.</p>
       </section>
       <section class="reab">
         <h3 class="conta-sub">Leveza</h3>
@@ -544,6 +570,30 @@
         <pre id="problema-texto" translate="no"></pre>
       </details>
     </div>
+  </dialog>
+
+  <dialog class="caca ranking-dialogo" id="ranking" aria-labelledby="ranking-titulo">
+    <div class="caca-cabeca">
+      <h2 id="ranking-titulo">Meus pokémons para farm</h2>
+      <label class="caca-campo">Elemento <select id="ranking-tipo"><option value="">todos</option></select></label>
+      <div class="caca-ordem" role="radiogroup" aria-label="Ordenar por" id="ranking-ordem">
+        <button type="button" data-rk="xp" aria-pressed="true">XP/h</button>
+        <button type="button" data-rk="ouro" aria-pressed="false">Ouro/h</button>
+      </div>
+      <button type="button" class="caca-fechar" id="ranking-recalcular">Calcular de novo</button>
+      <button type="button" class="caca-fechar" id="ranking-fechar">Fechar</button>
+    </div>
+    <p class="caca-status" id="ranking-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo" id="ranking-corpo"></div>
+  </dialog>
+
+  <dialog class="info-popup" id="info-popup" aria-labelledby="info-popup-titulo">
+    <div class="info-popup-cabeca">
+      <span class="info-popup-i" aria-hidden="true">i</span>
+      <h2 id="info-popup-titulo">Como funciona</h2>
+      <button type="button" class="caca-fechar" id="info-popup-fechar">Fechar</button>
+    </div>
+    <div class="info-popup-corpo" id="info-popup-corpo"></div>
   </dialog>
 
   <script src="i18n-dicionario.js"></script>

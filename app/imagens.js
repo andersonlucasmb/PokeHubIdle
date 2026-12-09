@@ -148,6 +148,8 @@ export class ImagensDoJogo {
     const bolas = Object.fromEntries(Object.entries(BOLAS).map(([id, rel]) => [id, enderecoDe(rel)]));
     // Nome da espécie -> looktype (o feed de batalha só traz o nome). Fica a primeira que tem ícone na folha.
     const nomes = nomesParaIcones(especies, atlas?.slots ?? {});
-    return { atlas, itens, bolas, nomes, generico, comItensDoJogo: !!itensDoWelcome?.itensNossos };
+    // Moedas: os mesmos ícones que o jogo usa no topo da tela (ouro, diamante e gema).
+    const moedas = { ouro: enderecoDe('site/assets/ui/moeda-ouro.png'), diamantes: enderecoDe('/img/moeda-diamante.png'), gemas: enderecoDe('/img/moeda-gema.png') };
+    return { atlas, itens, bolas, nomes, generico, moedas, comItensDoJogo: !!itensDoWelcome?.itensNossos };
   }
 }

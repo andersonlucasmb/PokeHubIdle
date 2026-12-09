@@ -444,6 +444,11 @@ export class Sessao extends EventEmitter {
     if (this.capturas.length > 200) this.capturas.length = 200;
   }
 
+  moedasInicioDe(c) {
+    if (!this.moedasInicio && c.gold != null) this.moedasInicio = { ouro: Number(c.gold) || 0, gemas: Number(c.orbs) || 0, diamantes: Number(c.diamonds) || 0 };
+    return this.moedasInicio ?? null;
+  }
+
   resumo() {
     const c = this.conta ?? {};
     return {
@@ -455,6 +460,9 @@ export class Sessao extends EventEmitter {
       noCentro: c.noCentro ?? null,
       ouro: c.gold ?? null,
       gemas: c.orbs ?? null,
+      diamantes: c.diamonds ?? null,
+      // Moedas na primeira vez que o estado chegou nesta abertura do hub (para o "+X nesta abertura").
+      moedasInicio: this.moedasInicioDe(c),
       pokemonsNaConta: Array.isArray(c.pokemons) ? c.pokemons.length : null,
       // Níveis no cabeçalho da conta: o treinador e o pokémon que está caçando, com a fração do nível atual.
       nivel: Number.isFinite(Number(c.level)) && c.level != null ? Number(c.level) : null,

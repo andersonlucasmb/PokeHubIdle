@@ -60,6 +60,7 @@ export class Hub extends EventEmitter {
       url: this.config.url, userAgent: this.config.userAgent, tempos: this.config.tempos,
     });
     s.on('status', (e) => this.emit('log', `${e.nick}: ${e.status}${e.motivo ? ` (${e.motivo})` : ''}`));
+    s.on('status', (e) => this.emit('status', e)); // linha do tempo das quedas
     s.on('log', (texto) => this.emit('log', texto));
     s.on('token', (e) => this.emit('token', e));
     s.on('bloqueio', (e) => {

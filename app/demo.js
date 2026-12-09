@@ -32,6 +32,7 @@ function estadoDemoUma(agora) {
       nick: 'Treinador', status: 'online', rotulo: 'online', motivo: '',
       mapa: 'viridian-forest', ouro: 182340, gemas: 0, pokemonsNaConta: 37,
       nivel: 1234, nivelPct: 0.62, ativo: { nome: 'Nincada', nivel: 150, pct: 0.31, looktypes: [], shiny: false, inicial: false },
+      diamantes: 41, moedasInicio: { ouro: 182340 - 74_500, gemas: 0, diamantes: 41 },
       lives: {
         twitch: { vinculado: true, conta: 'treinador_tw', aoVivo: [], bonusAte: { xp: agora + 38 * 60_000, captura: 0, shiny: 0 }, pct: 15 },
         kick: { vinculado: true, conta: 'treinador_kk', aoVivo: [], bonusAte: { xp: 0, captura: agora + 12 * 60_000, shiny: 0 }, pct: 15 },
@@ -358,6 +359,7 @@ export function iconesDemo() {
     atlas: { imagem: 'demo-icones/atlas.png', cell: 64, cols: 8, rows: 2, slots },
     itens: { 200: 'demo-icones/pocao.png', 23: 'demo-icones/pedra.png', 70011: 'demo-icones/pedra.png', 70012: 'demo-icones/pedra.png' },
     bolas: { 1: 'demo-icones/poke.png', 2: 'demo-icones/great.png', 4: 'demo-icones/ultra.png' },
+    moedas: { ouro: 'demo-icones/poke.png', diamantes: 'demo-icones/great.png', gemas: 'demo-icones/ultra.png' },
     nomes: porNome,
   };
 }
@@ -452,6 +454,50 @@ export function passeDemo(ligado = false) {
       { nick: 'Segunda', online: true, nivelOk: true, nivelMin: 10, degrau: 13, dias: 30, jaPegouHoje: true, quebrou: false, vipAtivo: true, vipPendenteHoje: false, pendente: false,
         viradaEm: virada.getTime(), total: 13, ciclos: 0, hoje: { free: ['Capture Boost 1 h'], vip: ['Capture Boost 3 h', 'Shiny Boost 3 h'], bau: false, tier: 'rara' },
         baus: [{ dia: 14, emDias: 1 }, { dia: 21, emDias: 8 }, { dia: 28, emDias: 15 }], premium: true, premiumAte: virada.getTime() + 11 * 86_400_000, premiumVenceuEm: null, premiumAteDia: 25 },
+    ],
+  };
+}
+
+// Histórico da demonstração: números que mudam de um dia para o outro, só para a tela.
+export function historicoDemo(dias = 30) {
+  const hoje = new Date();
+  const lista = [];
+  for (let i = dias - 1; i >= 0; i--) {
+    const d = new Date(hoje.getTime() - i * 86_400_000);
+    const ativo = i % 7 !== 3;
+    const f = ativo ? 0.6 + ((i * 37) % 11) / 10 : 0;
+    lista.push({ dia: d.toISOString().slice(0, 10), xpTr: Math.round(9_800_000 * f), xpPk: Math.round(9_900_000 * f), ouro: Math.round(740_000 * f), abates: Math.round(7_400 * f), capturas: Math.round(310 * f), shinies: i === 2 ? 1 : 0, ms: Math.round(7.5 * 3_600_000 * f) });
+  }
+  const soma = (k) => lista.reduce((s, d) => s + d[k], 0);
+  const totais = Object.fromEntries(['xpTr', 'xpPk', 'ouro', 'abates', 'capturas', 'shinies', 'ms'].map((k) => [k, soma(k)]));
+  const ativos = lista.filter((d) => d.ms > 0).length;
+  const agora = Date.now();
+  return {
+    ok: true, periodo: dias, dias: lista, totais, diasAtivos: ativos,
+    mediaPorDia: Object.fromEntries(Object.entries(totais).map(([k, v]) => [k, v / ativos])),
+    hunts: [
+      { slug: 'viridian-forest', nome: 'Viridian Forest', ms: 41 * 3_600_000, abates: 40_180, xp: 52_700_000, ouro: 3_960_000, dias: 12, abatesH: 980, xpH: 1_285_000, ouroH: 96_600 },
+      { slug: 'mt-moon', nome: 'Mt. Moon', ms: 9 * 3_600_000, abates: 7_830, xp: 9_100_000, ouro: 780_000, dias: 4, abatesH: 870, xpH: 1_011_000, ouroH: 86_700 },
+    ],
+    quedas: [
+      { em: agora - 3 * 3_600_000 + 4_000, tipo: 'voltou', ms: 4_000 },
+      { em: agora - 3 * 3_600_000, tipo: 'caiu', motivo: 'conexão fechada (1006)' },
+      { em: agora - 26 * 3_600_000, tipo: 'aberta-em-outro-lugar', motivo: 'a conta foi aberta no navegador ou em outro aparelho' },
+    ],
+  };
+}
+
+// Ranking dos pokémons da conta na demonstração.
+export function rankingDemo() {
+  const l = (id, nome, nivel, tipos, hx, xpH, abatesH, ho, ouroH, extra = {}) => ({ id, nome, especie: nome, nivel, shiny: false, tipos, looktypes: [], ativo: false, equipe: false, inicial: false, melhorXp: { slug: hx.toLowerCase().replace(/ /g, '-'), nome: hx, xpH, abatesH, ouroH: ouroH * 0.9, umHit: false }, melhorOuro: { slug: ho.toLowerCase().replace(/ /g, '-'), nome: ho, ouroH }, agora: null, ...extra });
+  return {
+    ok: true, total: 37, limite: 20,
+    linhas: [
+      l(1, 'Charizard', 160, ['FIRE', 'FLYING'], 'Kadabra', 9_120_000, 1_180, 'Haunter', 702_000, { equipe: true }),
+      l(2, 'Nincada', 150, ['BUG', 'GROUND'], 'Kadabra', 7_542_524, 982, 'Kadabra', 568_260, { ativo: true, equipe: true, agora: { nome: 'Nincada', xpH: 6_323_160 } }),
+      l(3, 'Haunter', 140, ['GHOST', 'POISON'], 'Slowpoke', 6_410_000, 905, 'Slowpoke', 498_000, { equipe: true }),
+      l(4, 'Machoke', 120, ['FIGHTING'], 'Graveler', 3_980_000, 640, 'Graveler', 330_000),
+      l(5, 'Oddish', 40, ['GRASS', 'POISON'], 'Spearow', 610_000, 410, 'Spearow', 58_000, { inicial: true }),
     ],
   };
 }
