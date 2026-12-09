@@ -159,7 +159,7 @@ export class VarreduraPotencial {
       this.anuncios.set(a.id, {
         id: a.id, speciesId: Number(f.speciesId), nome: f.nome ?? f.name ?? notas.nome ?? null, lt: f.looktype ?? notas.lt ?? null, shiny: !!f.shiny,
         nivel: Number(f.level) || null, potencia: Number(f.potencia) || 0, qualidade: Number(f.quality) || null,
-        preco: Number(a.preco) || 0, moeda: a.moeda === 'orb' ? 'orb' : 'gold', qtd: Number(a.qtd) || 1, vendedor: a.vendedor ?? null,
+        preco: Number(a.preco) || 0, moeda: a.moeda === 'orb' ? 'orb' : 'gold', qtd: Number(a.qtd) || 1, vendedor: a.vendedor ?? null, vendedorId: a.vendedorId ?? null, compravelEm: Number(a.compravelEm) || null,
         notaAtual: notas.atual, final: notas.final, mega: notas.mega, jaFinal: !!notas.jaFinal, rodada: this.rodada, vistoEm: agora,
       });
     }

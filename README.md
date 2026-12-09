@@ -30,9 +30,11 @@ Os [Termos do Pokeidle.io](https://pokeidle.io/terms), seção 5, permitem autom
 | Até 4 contas por pessoa e 4 por rede | O hub recusa uma 5ª conta e para quando o jogo avisa que a rede está cheia |
 | Proibido jogar por VPN, VPS (servidor em datacenter) ou proxy | **Rode o hub só no seu PC, na sua internet de casa ou dados móveis.** Nunca em VPS, servidor na nuvem ou atrás de VPN/proxy: isso dá banimento. O hub não tem nenhuma opção de proxy |
 | Só comandos que a tela oficial manda | O Guardião barra qualquer outro e limita a 10 por minuto por conta |
-| Mercado | Só leitura (as mesmas consultas da tela oficial): no máximo uma a cada 5 s no total, o intervalo do botão Atualizar do próprio jogo, e cada conta no máximo uma a cada 10 s. O hub nunca compra, vende nem anuncia no Mercado |
+| Mercado | As leituras automáticas (as mesmas consultas da tela oficial) vão no máximo uma a cada 5 s no total, o intervalo do botão Atualizar do próprio jogo, e cada conta no máximo uma a cada 10 s. O hub nunca anuncia e nunca compra sozinho: a compra (um anúncio ou "Comprar em quantidade") sai só do seu clique em Confirmar, com o mesmo pedido da tela do jogo, respeitando a retenção de 2 min e o sorteio da liberação |
 | Negociar entre as suas contas só pelo Mercado | O hub não move nada entre contas |
-| Diamantes e Gemas | Nunca gastos pelo hub |
+| Diamantes e Gemas | Diamantes nunca são gastos. Gemas só numa compra no Mercado que você confirma, e só com a opção ligada em Preferências > Compras (desligada por padrão) |
+| Código de duas etapas | O hub não mexe no código: se a conta pede o código para comprar no RMT, a compra termina na janela do jogo |
+| Discord | O hub não entra no seu Discord, não clica no bot e não lê o seu privado. Você copia o código do #reedem-codes e o hub manda o mesmo /resgatar do chat do jogo |
 | Login e captcha | Sempre você, na janela do jogo. O hub não automatiza login nem captcha |
 | Termos de Uso novos | O hub só confere se a conta já aceitou e avisa. Quem aceita é você, na tela do jogo |
 | Torre Eterna e Guerra de Guilds | Só as consultas das janelas do jogo. O hub nunca entra na Torre (custa Boss Token) nem inscreve ou escala a guild |
@@ -114,6 +116,9 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Atalhos:** Ctrl 1 a 4 (contas), Ctrl G (visão geral), Ctrl J (jogo), Ctrl H (Onde caçar), Ctrl K (Conta), Ctrl L (Atividade), F1 (lista).
 - **Níveis e avisos por conta:** no topo de cada conta, o nível do treinador e do pokémon que está caçando, com a barra do nível. Em cima da aba de cada conta, um número mostra os avisos novos dela; clicar no número abre a Atividade só com os daquela conta.
 - **Habilidades do Inicial e XP Share da Equipe (update do jogo de 06/12):** a janela da conta mostra os abates do inicial até o Ao2 e o TM e avisa quando cada um libera. O "Onde caçar" conta o Ao2 (2 alvos por golpe, fora da Outland). O "Planejar nível" mostra quanto XP cada um da equipe leva pelo XP Share (5%, ou 10% com o Exp. Share) e quando sobe.
+- **Comprar no Mercado (Mercado > Itens observados ou Pokémon à venda):** o botão Comprar abre a compra de um anúncio da vitrine ou a compra em quantidade de um item (o jogo junta os anúncios mais baratos, cada um pelo preço dele, e mostra o total). Escolha a conta, confira e confirme. Em Gemas, só ligando em Preferências > Compras. O hub avisa quando o vendedor é uma conta sua: negociar entre as suas contas só vale pelo Mercado e não se desfaz.
+- **Comprar agora na loja de ouro (janela da conta > Poções e bolas):** poção, revive ou pokébola, até 9.999 por vez, com o seu clique. Não conta no limite do dia do reabastecer.
+- **Diamantes do Discord (janela da conta > Discord):** cole o código do canal #reedem-codes (tag IDLE ou convites) e resgate naquela conta. A aba mostra o que o jogo respondeu e como está a tag IDLE. O código vale uma vez só; o hub guarda só o começo dele em `dados/discord-resgates.json`.
 - **Novidades:** depois de cada atualização, o hub mostra uma vez o que mudou. Para ver de novo: **Hub > Novidades**.
 - **Relatar um problema (Hub > Relatar um problema):** salva um relatório de erro em texto (versão, sistema e as últimas linhas do registro) para anexar no GitHub. Sessões, senhas, cookies, o webhook, e-mails, o seu usuário do PC e os nicks ficam de fora; a janela mostra o texto inteiro antes. O hub não envia nada sozinho.
 - Avisos novos: venda no mercado (gemas, ouro ou os dois), mensagem privada, voto liberado e objetivo vencendo.
@@ -125,7 +130,7 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 | Proteção | O que faz |
 | --- | --- |
 | Limite de contas | Recusa uma 5ª conta (Termos do PokeIdle, seção 5) |
-| Lista de comandos | Só os da tela oficial (`hunt.select`, `auto.set`, `shop.buy`, `shop.sellPokemon`, `chocadeira.colocar`, `centro.curar`, `passe.resgatar` e as leituras do Mercado), no formato da tela e só com os campos que a tela manda, até 10 por minuto |
+| Lista de comandos | Só os da tela oficial (`hunt.select`, `auto.set`, `shop.buy`, `shop.sellPokemon`, `chocadeira.colocar`, `centro.curar`, `passe.resgatar`, as leituras do Mercado e, só com o seu clique, `market.comprar`, `market.comprarLote` e `convite.resgatar`), no formato da tela e só com os campos que a tela manda, até 10 por minuto |
 | Bola automática | Só liga com VIP ativo, como no jogo |
 | Bloqueio do jogo (4003) | Para tudo e avisa, sem insistir |
 | Rede cheia, sessão vencida, conta aberta em outro lugar | Pausa e mostra o motivo |

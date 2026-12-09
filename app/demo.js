@@ -301,8 +301,8 @@ export function mercadoDemo() {
       todos: [
         { id: 901, speciesId: 147, nome: 'Dratini', lt: null, shiny: false, nivel: 62, potencia: 4, preco: 2_400_000, moeda: 'gold', vendedor: 'TreinadorA', notaAtual: 8.71, final: { speciesId: 149, nome: 'Dragonite', nota: 9.42, lt: 99777 }, mega: null, jaFinal: false, mercado: { valor: 3_100_000, liquido: 2_635_000, parecidas: 14, poucas: false }, ganho: 235_000, precoLido: true },
         { id: 902, speciesId: 448, nome: 'Lucario', lt: null, shiny: true, nivel: 80, potencia: 3, preco: 950, moeda: 'orb', vendedor: 'TreinadorB', notaAtual: 9.05, final: { speciesId: 448, nome: 'Lucario', nota: 9.05 }, mega: { speciesId: 3448, nome: 'Mega Lucario', nota: 9.31, lt: 99001 }, jaFinal: true, mercado: { valor: 1400, liquido: 1250, parecidas: 3, poucas: true }, ganho: 300, precoLido: true },
-        { id: 903, speciesId: 133, nome: 'Eevee', lt: null, shiny: false, nivel: 55, potencia: 2, preco: 380_000, moeda: 'gold', vendedor: 'TreinadorC', notaAtual: 6.2, final: { speciesId: 197, nome: 'Umbreon', nota: 7.88 }, mega: null, jaFinal: false, mercado: { valor: 300_000, liquido: 255_000, parecidas: 22, poucas: false }, ganho: -125_000, precoLido: true },
-        { id: 904, speciesId: 2005, nome: 'Charmander', lt: null, shiny: false, nivel: 70, potencia: 2, preco: 900_000, moeda: 'gold', vendedor: 'TreinadorD', notaAtual: 7.1, final: { speciesId: 2007, nome: 'Charizard', nota: 7.6 }, mega: null, jaFinal: false, outland: true, mercado: null, ganho: null, precoLido: false, filaPos: 2 },
+        { id: 903, speciesId: 133, nome: 'Eevee', lt: null, shiny: false, nivel: 55, potencia: 2, preco: 380_000, moeda: 'gold', vendedor: 'TreinadorC', compravelEm: agora + 95_000, notaAtual: 6.2, final: { speciesId: 197, nome: 'Umbreon', nota: 7.88 }, mega: null, jaFinal: false, mercado: { valor: 300_000, liquido: 255_000, parecidas: 22, poucas: false }, ganho: -125_000, precoLido: true },
+        { id: 904, speciesId: 2005, nome: 'Charmander', lt: null, shiny: false, nivel: 70, potencia: 2, preco: 900_000, moeda: 'gold', vendedor: 'Reserva1', notaAtual: 7.1, final: { speciesId: 2007, nome: 'Charizard', nota: 7.6 }, mega: null, jaFinal: false, outland: true, mercado: null, ganho: null, precoLido: false, filaPos: 2 },
       ],
     },
     catalogo: [{ itemId: 23, nome: 'Cocoon Stone' }, { itemId: 70011, nome: 'Key Fragment' }, { itemId: 70012, nome: 'Shiny Stone Fragment' }, { itemId: 200, nome: 'Small Potion' }],
@@ -313,6 +313,41 @@ export function mercadoDemo() {
   d.potencial.ordem = d.config.ordemPk ?? 'nota';
   d.potencial.melhores = ordenarVitrine(d.potencial.todos.filter(passa), d.potencial.ordem);
   return d;
+}
+
+// Compras pelo hub na demonstração: nada sai para o jogo; só para conferir as telas.
+const contasDemo = () => ['Treinador', 'Reserva1', 'Reserva2', 'Reserva3'].slice(0, Math.max(1, Number(process.env.HUB_DEMO_CONTAS ?? 1)));
+export function comprasDemo() {
+  const agora = Date.now();
+  return {
+    ok: true, principal: 'Treinador', gemas: false, parado: false,
+    contas: contasDemo().map((nick, i) => ({ nick, online: i !== 2, status: i !== 2 ? 'online' : 'pausada', ouro: 62_975_590 - i * 9_000_000, gemas: 1_240 - i * 300, pedeCodigo: false })),
+    historico: [
+      { n: 2, em: agora - 9 * 60_000, nick: 'Treinador', tipo: 'lote', descricao: '40× Cocoon Stone', moeda: 'gold', valor: 131_200, qtd: 40, estado: 'comprada', estadoTexto: 'comprada', detalhe: null, daCasa: false },
+      { n: 1, em: agora - 50 * 60_000, nick: 'Treinador', tipo: 'anuncio', descricao: 'Dratini nível 61', moeda: 'gold', valor: 2_100_000, qtd: 1, estado: 'perdeu', estadoTexto: 'perdeu no sorteio', detalhe: 'outro jogador levou no sorteio', daCasa: false },
+    ],
+  };
+}
+export function compraDemo(tipo) {
+  return { ok: true, registro: { n: 3, em: Date.now(), nick: 'Treinador', tipo, descricao: tipo === 'lote' ? '25× Cocoon Stone' : 'Dratini nível 62', moeda: 'gold', valor: tipo === 'lote' ? 82_000 : 2_400_000, qtd: 1, estado: 'enviada', estadoTexto: 'enviada, esperando o jogo' }, contexto: comprasDemo() };
+}
+export function cotacaoDemo(pedido = {}) {
+  const qtd = Math.max(1, Math.floor(Number(pedido.qtd) || 1));
+  const faixas = [{ qtd: Math.min(qtd, 12), preco: 3200, anuncios: 2 }, { qtd: Math.min(Math.max(0, qtd - 12), 30), preco: 3300, anuncios: 4 }, { qtd: Math.max(0, qtd - 42), preco: 3500, anuncios: 9 }].filter((f) => f.qtd > 0);
+  const total = faixas.reduce((t, f) => t + f.qtd * f.preco, 0);
+  return { ok: true, cotacao: { itemId: Number(pedido.itemId) || 23, nome: pedido.itemId === 70011 ? 'Key Fragment' : 'Cocoon Stone', moeda: pedido.moeda === 'orb' ? 'orb' : 'gold', seq: 7, qtd, pedido: qtd, total, precoMax: faixas.at(-1)?.preco ?? 0, anuncios: 15, disponivel: 4944, noTeto: false, faixas, vendedores: [{ vendedor: 'TreinadorX', qtd: 12, preco: 3200 }, { vendedor: 'Reserva1', qtd: 8, preco: 3300 }], daCasa: contasDemo().includes('Reserva1') ? ['Reserva1'] : [], saldo: 62_975_590, recebidaEm: Date.now() } };
+}
+let resgateDemoEm = null;
+export function resgatesDemo(nick = 'Treinador', enviar = false) {
+  const agora = Date.now();
+  if (enviar) resgateDemoEm = agora;
+  const enviado = resgateDemoEm != null;
+  const registros = [
+    ...(enviado ? [{ em: resgateDemoEm, nick, tipo: 'resgate', codigo: 'K7Q•••••••', estado: 'enviado', texto: 'Código enviado ao jogo, esperando a resposta.', diamantes: 0 }] : []),
+    { em: agora - 2 * 3_600_000, nick, tipo: 'aviso', codigo: '', estado: 'aviso', texto: 'Diamantes da tag IDLE na conta. (+5 diamantes, 10 dias)', diamantes: 5 },
+    { em: agora - 11 * 86_400_000, nick, tipo: 'resgate', codigo: 'H2M•••••••', estado: 'resgatado', texto: 'Discord vinculado, diamantes na conta e a tag contando para os próximos.', diamantes: 5 },
+  ];
+  return { ok: true, nick, online: true, diamantes: 412, situacao: { situacao: 'contando', texto: 'tag IDLE contando', em: agora - 2 * 3_600_000 }, registros, diamantes30d: 10, pendente: enviado };
 }
 
 // Planejador na demonstração: mesma conta do planejador de verdade, com números de mentira.

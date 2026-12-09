@@ -43,6 +43,9 @@ const ESTADOS = {
   ranking: "document.querySelector('[data-acao=\"ranking\"]').click(); await new Promise(r => setTimeout(r, 1200));",
   atalhos: "abrirAtalhos(); await new Promise(r => setTimeout(r, 300));",
   'problema-previa': "document.querySelector('[data-acao=\"problema\"]').click(); await new Promise(r => setTimeout(r, 500)); document.querySelector('.problema-previa').open = true;",
+  'conta-discord': "document.getElementById('abrir-conta').click(); await new Promise(r => setTimeout(r, 600)); document.querySelector('#conta-dialogo [data-aba=\"discord\"]').click(); await new Promise(r => setTimeout(r, 900));",
+  'compra-anuncio': "document.querySelector('[data-acao=\"mercado-pokemon\"]').click(); await new Promise(r => setTimeout(r, 900)); document.querySelector('#mercado-corpo .mk-comprar-pk').click(); await new Promise(r => setTimeout(r, 900));",
+  'compra-lote': "document.querySelector('[data-acao=\"mercado\"]').click(); await new Promise(r => setTimeout(r, 900)); document.querySelector('#mercado-corpo .mk-comprar').click(); await new Promise(r => setTimeout(r, 900)); document.getElementById('compra-qtd').value = '60'; document.getElementById('compra-cotar').click(); await new Promise(r => setTimeout(r, 900));",
   'prefs-discord': "await abrirPrefs(); document.getElementById('prefs-discord').checked = true; await salvarPrefsTela(); document.getElementById('prefs-discord').scrollIntoView();",
   // os mesmos, com o "Como funciona" aberto
   'caca-xp-info': "document.querySelector('[data-acao=\"caca:xp\"]').click(); await new Promise(r => setTimeout(r, 1500)); document.querySelector('dialog[open] .info-botao:not([hidden])')?.click();",
@@ -67,7 +70,7 @@ const CONFERIR = `
   const visivel = (el) => { if (el.closest('.sr')) return false; const fechado = el.closest('details:not([open])'); if (fechado && el.closest('summary')?.parentElement !== fechado) return false; const s = getComputedStyle(el); if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const nome = (el) => (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\\s+/).join('.') : '') || el.tagName.toLowerCase();
   const caminho = (el) => { const p = []; for (let e = el; e && e !== document.body && p.length < 3; e = e.parentElement) p.unshift(nome(e)); return p.join(' > '); };
-  const dialogo = document.querySelector('dialog[open]');
+  const dialogo = document.querySelector('dialog#compra[open]') ?? document.querySelector('dialog[open]');
   const raiz = dialogo ?? document.body;
   // quem rola de lado (dentro dele a sobra é esperada, mas a rolagem de lado em si é um problema)
   const rolaDeLado = (el) => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e).overflowX; if (s === 'auto' || s === 'scroll' || s === 'hidden' || s === 'clip') return e; } return null; };

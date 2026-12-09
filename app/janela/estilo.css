@@ -1211,3 +1211,59 @@ kbd { display: inline-block; min-width: 20px; padding: 2px 6px; border-radius: 5
   .mini-alvo { min-height: 0; }
   .mini-ritmo div { padding: 4px 7px; }
 }
+
+/* ---------- 1.0.7: compras no Mercado, loja de ouro e diamantes do Discord ---------- */
+.compra-dialogo { width: min(820px, calc(100vw - 48px)); }
+.compra-contas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.compra-contas-lista button { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.15; }
+.compra-contas-lista button small { font-size: 11.5px; color: var(--texto-suave); font-weight: 400; }
+.compra-palco { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 14px; margin-bottom: 10px; border-radius: 10px; background: var(--petroleo-claro); }
+.compra-ficha { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.compra-ficha b { font-size: 16px; }
+.compra-ficha span { font-size: 13px; color: var(--texto-suave); overflow-wrap: anywhere; }
+.compra-preco { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; }
+.compra-preco small, .compra-total small { color: var(--texto-suave); font-size: 12.5px; }
+.compra-valor { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.compra-valor b { font-size: 17px; }
+.compra-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 4px 0 10px; }
+.compra-linha input[type="number"] { width: 110px; }
+.compra-atalhos { display: inline-flex; gap: 6px; }
+.compra-faixas { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.compra-faixas li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 12px; border-radius: 8px; background: var(--petroleo-claro); font-size: 13.5px; }
+.compra-faixas li small { color: var(--texto-suave); }
+.compra-faixas .compra-resto { color: var(--texto-suave); }
+.compra-total { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 0 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--madeira-linha, var(--linha)); }
+.compra-total > span:first-child { font-weight: 700; }
+.compra-acoes { display: flex; justify-content: flex-end; margin: 6px 0 10px; }
+.compra-confirmar[data-confirmar="1"] { background: var(--ambar); color: var(--sobre-ambar, #1b1300); }
+.compra-historico { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
+.compra-historico li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 12px; border-radius: 8px; background: var(--petroleo-claro); font-size: 13px; }
+.compra-historico li.caca-nota { background: none; padding: 0; }
+.compra-historico em { font-style: normal; color: var(--ambar); }
+.compra-historico .compra-estado-comprada em, .compra-historico .compra-estado-parcial em { color: var(--verde); }
+.compra-historico .compra-estado-recusada em, .compra-historico .compra-estado-perdeu em, .compra-historico .compra-estado-nada em, .compra-historico .compra-estado-sem-resposta em { color: var(--vermelho-texto, #ffaba0); }
+.compra-historico small { color: var(--texto-suave); flex-basis: 100%; }
+.compra-h-nick { color: var(--texto-suave); }
+.mk-acoes { white-space: nowrap; }
+.mk-acoes .mk-comprar { margin-right: 4px; }
+@media (max-width: 1300px) {
+  .mercado-dialogo .mk-alvo { width: 76px; }
+  .mk-acoes { white-space: normal; }
+  .mk-acoes .mk-comprar { display: block; margin: 0 0 4px; }
+}
+.loja-linha, .discord-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 4px 0 8px; }
+.loja-linha select { max-width: 100%; }
+.loja-linha input[type="number"] { width: 100px; }
+.loja-custo { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; }
+.loja-custo small { color: var(--texto-suave); }
+.loja-custo.risco-alto b { color: var(--vermelho-texto, #ffaba0); }
+#loja-comprar[data-confirmar="1"] { background: var(--ambar); color: var(--sobre-ambar, #1b1300); }
+.loja-area { margin-bottom: 14px; }
+.discord-linha input[type="text"] { width: 190px; font-family: ui-monospace, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; }
+.discord-passos { margin: 8px 0 10px; padding-left: 22px; font-size: 13.5px; display: grid; gap: 4px; }
+.discord-lista { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
+.discord-lista li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 12px; border-radius: 8px; background: var(--petroleo-claro); font-size: 13.5px; }
+.discord-lista code { font: 600 12.5px ui-monospace, Consolas, monospace; color: var(--texto-suave); }
+.discord-lista .discord-recusado span, .discord-lista .discord-sem-resposta span { color: var(--vermelho-texto, #ffaba0); }
+.discord-lista .atividade-hora { grid-row: auto; }
+@media (max-width: 760px) { .compra-palco { grid-template-columns: auto minmax(0, 1fr); } .compra-preco { grid-column: 1 / -1; align-items: flex-start; text-align: left; } }

@@ -227,6 +227,16 @@ export class Sessao extends EventEmitter {
         // Vitrine de pokémon (market.listar): anúncios abertos, uma página por vez.
         if (m.aba === 'vitrine') this.emit('mercadoVitrine', { nick: this.nick, pagina: Number(m.pagina) || 0, total: Number(m.total) || 0, porPagina: Number(m.porPagina) || 24, linhas: Array.isArray(m.linhas) ? m.linhas : [] });
         if (m.aba === 'historicoGlobal') this.emit('mercadoHistorico', { nick: this.nick, seq: m.seq ?? null, pagina: m.pagina ?? 0, temMais: !!m.temMais, linhas: Array.isArray(m.linhas) ? m.linhas : [] });
+        // Cotação do "Comprar em quantidade" (market.cotarLote): para a compra pelo hub.
+        if (m.aba === 'cotacaoLote') this.emit('mercadoCotacao', { nick: this.nick, cotacao: m });
+        return;
+      case 'convite':
+        // Resposta do resgate de código do Discord (convite.resgatar): recusa ou marco com os prêmios.
+        this.emit('convite', { nick: this.nick, recusa: m.recusa ?? null, marco: m.marco ?? null, premios: Array.isArray(m.premios) ? m.premios : [] });
+        return;
+      case 'chat.aviso':
+        // Avisos do sistema no chat (entre eles os da tag IDLE do Discord): só a chave e os números.
+        if (typeof m.chave === 'string') this.emit('avisoJogo', { nick: this.nick, chave: m.chave, params: { ...m, ...(m.params ?? {}) } });
         return;
       case 'torre':
         // Resposta da consulta da Torre (torre.info): só leitura, para o relógio da entrada do dia.
@@ -271,6 +281,7 @@ export class Sessao extends EventEmitter {
         } else {
           this.ultimoAviso = { chave: m.chave ?? null, texto: String(m.msg ?? m.texto ?? m.chave ?? '').slice(0, 200), em: this.agora() };
           this.emit('log', `${this.nick}: aviso do jogo ${m.chave ?? m.msg ?? ''}`);
+          if (typeof m.chave === 'string') this.emit('avisoJogo', { nick: this.nick, chave: m.chave, params: { ...(m.params ?? {}) } });
         }
         return;
       }

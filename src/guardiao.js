@@ -5,6 +5,11 @@ export const MAX_CONTAS = 4; // Termos do PokeIdle, seção 5: até 4 contas por
 
 // Comandos de jogo liberados nesta fase, com a forma que a tela oficial usa.
 // hello e ping são da própria sessão e não passam por aqui.
+const MOEDAS = new Set(['gold', 'orb']);
+const inteiroPositivo = (v) => Number.isSafeInteger(v) && v > 0;
+const quantidade = (v) => Number.isSafeInteger(v) && v > 0 && v <= 1_000_000; // o teto do "Comprar em quantidade" do jogo
+const so = (m, chaves) => Object.keys(m).every((k) => chaves.includes(k));
+
 const VALIDADORES = {
   'hunt.select': (m) => typeof m.slug === 'string' && /^[\w-]{1,80}$/.test(m.slug),
   'auto.set': (m) => {
@@ -62,7 +67,25 @@ const VALIDADORES = {
   // Loja de ouro da tela oficial: poções/revives são kind 'item', bolas são kind 'ball'; até 9.999 por compra.
   'shop.buy': (m) =>
     (m.kind === 'item' || m.kind === 'ball') && Number.isInteger(m.id) && m.id > 0 && Number.isInteger(m.qty) && m.qty > 0 && m.qty <= 9999,
+  // Mercado da Comunidade, compra. Os mesmos pedidos da tela oficial: a cotação do "Comprar em quantidade"
+  // (market.cotarLote, só leitura), a compra em quantidade com o teto de preço e de total que a cotação mostrou
+  // (market.comprarLote) e a compra de um anúncio (market.comprar). As duas compras só passam com o seu clique
+  // na tela do hub (autorizar) e, em Gemas, só com a opção ligada nas Preferências.
+  'market.cotarLote': (m) => m.tipo === 'item' && inteiroPositivo(m.itemId) && MOEDAS.has(m.moeda) && quantidade(m.qtd) &&
+    inteiroPositivo(m.seq) && so(m, ['t', 'tipo', 'itemId', 'moeda', 'qtd', 'seq']),
+  'market.comprarLote': (m) => m.tipo === 'item' && inteiroPositivo(m.itemId) && MOEDAS.has(m.moeda) && quantidade(m.qtd) &&
+    inteiroPositivo(m.precoMax) && inteiroPositivo(m.totalMax) && m.totalMax <= m.qtd * m.precoMax &&
+    so(m, ['t', 'tipo', 'itemId', 'moeda', 'qtd', 'precoMax', 'totalMax']),
+  'market.comprar': (m) => inteiroPositivo(m.id) && quantidade(m.qtd) && inteiroPositivo(m.preco) && MOEDAS.has(m.moeda) && m.sorteioUi === 1 &&
+    so(m, ['t', 'id', 'qtd', 'preco', 'moeda', 'sorteioUi']),
+  // Resgate de código do Discord (tag IDLE, convites): o mesmo pedido do comando /resgatar do chat do jogo.
+  'convite.resgatar': (m) => typeof m.codigo === 'string' && /^[A-Z0-9]{10}$/.test(m.codigo) && so(m, ['t', 'codigo']),
 };
+
+// Pedidos que gastam ou resgatam: só saem logo depois de um clique seu na tela do hub, nunca de uma automação.
+export const PRECISAM_DE_CLIQUE = new Set(['market.comprar', 'market.comprarLote', 'convite.resgatar']);
+export const COMPRAS_NO_MERCADO = new Set(['market.comprar', 'market.comprarLote']);
+const VALIDADE_DO_CLIQUE_MS = 15_000;
 
 export class Guardiao {
   constructor({ comandosPorMinuto = 10, agora = () => Date.now() } = {}) {
@@ -71,6 +94,22 @@ export class Guardiao {
     this.parado = false;
     this.historico = new Map(); // nick -> [instantes]
     this.registro = []; // últimas decisões, para o painel
+    this.gemasLiberadas = false; // compras em Gemas no Mercado da Comunidade (Preferências; desligado por padrão)
+    this.cliques = new Map(); // `${nick}|${tipo}` -> até quando vale o clique da tela
+  }
+
+  // A tela do hub autoriza UM pedido daquele tipo naquela conta (vale 15 s): é o seu clique em Comprar ou Resgatar.
+  autorizar(nick, tipo) {
+    if (!PRECISAM_DE_CLIQUE.has(tipo)) return false;
+    this.cliques.set(`${nick}|${tipo}`, this.agora() + VALIDADE_DO_CLIQUE_MS);
+    return true;
+  }
+
+  usarClique(nick, tipo) {
+    const chave = `${nick}|${tipo}`;
+    const ate = this.cliques.get(chave);
+    this.cliques.delete(chave);
+    return ate != null && this.agora() <= ate;
   }
 
   // Confere se uma lista de contas cabe nas regras antes de qualquer conexão.
@@ -98,6 +137,8 @@ export class Guardiao {
     if (this.parado) decisao = { ok: false, motivo: 'Parar tudo está ligado' };
     else if (!Object.hasOwn(VALIDADORES, tipo)) decisao = { ok: false, motivo: `comando fora da lista: ${tipo}` };
     else if (!VALIDADORES[tipo](msg)) decisao = { ok: false, motivo: `formato diferente do da tela: ${tipo}` };
+    else if (COMPRAS_NO_MERCADO.has(tipo) && msg.moeda === 'orb' && !this.gemasLiberadas) decisao = { ok: false, motivo: 'compra em Gemas desligada nas Preferências' };
+    else if (PRECISAM_DE_CLIQUE.has(tipo) && !this.usarClique(nick, tipo)) decisao = { ok: false, motivo: `${tipo} só sai com o seu clique na tela do hub` };
     else if (!this.dentroDoRitmo(nick)) decisao = { ok: false, motivo: 'limite de comandos por minuto' };
     else decisao = { ok: true, motivo: 'ok' };
     this.anotar(nick, tipo, decisao.ok, decisao.motivo);

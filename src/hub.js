@@ -75,6 +75,7 @@ export class Hub extends EventEmitter {
     s.on('mercado', (e) => this.emit('mercado', e));
     s.on('mercadoHistorico', (e) => this.emit('mercadoHistorico', e));
     s.on('mercadoVitrine', (e) => this.emit('mercadoVitrine', e));
+    for (const ev of ['mercadoCotacao', 'convite', 'avisoJogo']) s.on(ev, (e) => this.emit(ev, e));
     this.sessoes.set(c.nick, s);
     return s;
   }

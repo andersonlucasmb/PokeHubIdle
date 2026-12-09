@@ -279,10 +279,13 @@
         <button type="button" role="tab" data-aba="online" aria-pressed="false">Horas online</button>
         <button type="button" role="tab" data-aba="historico" aria-pressed="false">Histórico</button>
         <button type="button" role="tab" data-aba="relogios" aria-pressed="false">Relógios</button>
+        <button type="button" role="tab" data-aba="discord" aria-pressed="false">Discord</button>
       </div>
     </div>
     <div class="caca-corpo conta-rolagem" id="conta-rolagem">
+      <section class="reab loja-area" id="loja-area" aria-labelledby="loja-titulo" hidden></section>
       <section class="reab" id="reab-area" aria-labelledby="reab-titulo" hidden></section>
+      <section class="reab discord-area" id="discord-area" aria-labelledby="discord-titulo" hidden></section>
       <div class="conta-corpo" id="conta-corpo"></div>
       <section class="reab plano" id="plano-area" aria-labelledby="plano-titulo" hidden>
         <h3 class="conta-sub" id="plano-titulo">Planejar nível</h3>
@@ -462,6 +465,11 @@
         <p class="caca-nota">Menos quadros deixam o PC mais leve com a tela do jogo aberta; a caçada e os números não mudam. As contas jogam por conexão direta, sem página, então não precisam recarregar; as lives sim, porque o player da Twitch e o da Kick vão pesando com as horas. A recarga é uma live por vez, com 20 s entre elas, sem trocar de canal.</p>
       </section>
       <section class="reab">
+        <h3 class="conta-sub">Compras</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-compras-gemas"> Permitir comprar em Gemas no Mercado da Comunidade</label>
+        <p class="caca-nota">Desligado por padrão, porque Gemas valem dinheiro. As compras pelo hub saem sempre do seu clique em Comprar, uma por vez, com o mesmo pedido da tela do jogo; o hub nunca compra sozinho no Mercado. Com esta opção desligada, só dá para comprar em ouro.</p>
+      </section>
+      <section class="reab">
         <h3 class="conta-sub">Caça</h3>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-chocadeira"> Ovo na bolsa: colocar para chocar quando houver chocadeira livre</label>
         <p class="caca-nota">Em todas as contas, o melhor ovo primeiro (Shiny, P4, P3, P2), com o mesmo botão "Chocar aqui" da tela do jogo. O jogo choca sozinho quando o tempo acaba. Nunca compra chocadeira nem acende a lâmpada (custam diamantes). Não funciona com a tela do jogo aberta no hub.</p>
@@ -572,6 +580,15 @@
         <pre id="problema-texto" translate="no"></pre>
       </details>
     </div>
+  </dialog>
+
+  <dialog class="caca compra-dialogo" id="compra" aria-labelledby="compra-titulo">
+    <div class="caca-cabeca">
+      <h2 id="compra-titulo">Comprar no Mercado</h2>
+      <button type="button" class="caca-fechar" id="compra-fechar">Fechar</button>
+    </div>
+    <p class="caca-status" id="compra-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo" id="compra-corpo"></div>
   </dialog>
 
   <dialog class="caca ranking-dialogo" id="ranking" aria-labelledby="ranking-titulo">

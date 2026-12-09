@@ -5,6 +5,15 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.0.7',
+    itens: [
+      'Comprar no Mercado da Comunidade pelo hub: em Mercado, o botão Comprar abre a compra de um anúncio da vitrine de pokémon ou a compra em quantidade de um item (o jogo junta os anúncios mais baratos e mostra o total antes). Você escolhe a conta e confirma; o hub nunca compra sozinho no Mercado.',
+      'Compras em Gemas ficam desligadas até você ligar em Preferências > Compras. Anúncio em retenção espera o contador zerar, e o hub avisa quando o vendedor é uma conta sua (a compra não se desfaz).',
+      'Comprar agora na loja de ouro: na aba Poções e bolas da conta, escolha a poção, o revive ou a pokébola e a quantidade, e confirme.',
+      'Diamantes do Discord: na aba Discord da conta, cole o código do #reedem-codes (tag IDLE ou convites) e resgate naquela conta. O hub mostra o que o jogo respondeu e como está a tag IDLE. O hub não entra no seu Discord.',
+    ],
+  },
+  {
     versao: '1.0.6',
     itens: [
       'Visão geral preenche a tela: com 4 contas os cartões ficam em 2 × 2 e ocupam a coluna inteira, com o pokémon e os números maiores.',

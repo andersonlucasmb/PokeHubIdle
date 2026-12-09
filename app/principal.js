@@ -43,6 +43,8 @@ import { CONFIG_PADRAO, ESPERA_CONFIRMACAO_MS, FALHAS_PARA_DESLIGAR, diaDe, esto
 import { PREFS_PADRAO, TIPOS_AVISO, Vigia, condicoesDoHub, normalizarPrefs } from '../src/avisos.js';
 import { AvisosDeEventos, avisoDeHuntMelhor, avisoDeMensagem, huntsLiberadas } from '../src/avisos-eventos.js';
 import { curvaConfere, equipeComXpShare, planejarNivel } from '../src/planejador.js';
+import { ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote, retencaoRestante } from '../src/compras.js';
+import { LINK_DISCORD, RegistroDiscord, TEXTO_SITUACAO, codigoValido, ehAvisoDoDiscord, normalizarCodigo } from '../src/resgate-discord.js';
 import { Bandeja, notificar } from './bandeja.js';
 import { ImagensDoJogo, registrarEsquema } from './imagens.js';
 import { VisorDoJogo, entrarNoPokeIdle, particaoDoJogo } from './jogo.js';
@@ -254,11 +256,15 @@ function criarJanela() {
 function iniciarNucleo() {
   const config = carregarConfig();
   hub = new Hub({ config });
+  hub.guardiao.gemasLiberadas = prefs.compras?.gemas === true;
   hub.on('log', log);
   caca = new ConsultaDeHunt({ pasta: join(PASTA_DADOS, 'jogo-cache'), buscar: (url) => net.fetch(url), log });
   hub.on('mercado', (e) => receberMercado(e));
   hub.on('mercadoHistorico', (e) => receberPrecosPk(e));
   hub.on('mercadoVitrine', (e) => receberVitrine(e));
+  hub.on('mercadoCotacao', (e) => receberCotacao(e));
+  hub.on('convite', (e) => receberConvite(e));
+  hub.on('avisoJogo', (e) => receberAvisoDoJogo(e));
   hub.on('welcome', ({ nick, mensagem }) => {
     caca.guardarWelcome(nick, mensagem);
     // Já deixa o catálogo do jogo pronto para a primeira consulta.
@@ -285,6 +291,8 @@ function iniciarNucleo() {
   });
   hub.on('evento', ({ nick, evento }) => {
     eventosPendentes.push({ nick, em: Date.now(), ...resumirEvento(evento) });
+    // Resultado das compras no Mercado feitas pelo hub (comprado, em quantidade, sorteio, código de duas etapas).
+    if (['marketComprado', 'marketCompradoLote', 'mktSorteio', 'tfaPedir'].includes(evento?.k)) receberResultadoDeCompra(nick, evento);
     // Nocaute, cura e XP perdido: entram no registro e alimentam a volta à hunt.
     volta.anotarEvento(nick, evento);
     if (evento?.k === 'centro' && evento.motivo === 'morte') log(`${nick}: time nocauteado, foi para o Centro Pokémon`);
@@ -423,12 +431,13 @@ function rodadaReabastecer() {
         pend.delete(chave);
         reabFalhas.set(`${nick}|${chave}`, 0);
         p.registro.confirmado = true;
-        log(`Reabastecer: ${p.qtd} ${p.regra.nome} confirmadas no estoque`);
+        log(`${p.manual ? 'Loja de ouro' : 'Reabastecer'}: ${p.qtd} ${p.regra.nome} confirmadas no estoque`);
         salvarReab();
       } else if (Date.now() - p.em > ESPERA_CONFIRMACAO_MS) {
         pend.delete(chave);
-        somarGasto(nick, -p.custo);
         p.registro.confirmado = false;
+        if (p.manual) { log(`Loja de ouro: a sua compra de ${p.regra.nome} não apareceu no estoque`); salvarReab(); continue; }
+        somarGasto(nick, -p.custo);
         const n = (reabFalhas.get(`${nick}|${chave}`) ?? 0) + 1;
         reabFalhas.set(`${nick}|${chave}`, n);
         log(`Reabastecer: a compra de ${p.regra.nome} não apareceu no estoque (${n}ª vez)`);
@@ -461,6 +470,217 @@ function rodadaReabastecer() {
       salvarReab();
     }
   }
+}
+
+// ---------- compras pelo hub: Mercado da Comunidade e loja de ouro ----------
+// Toda compra sai do seu clique (o Guardião só deixa passar market.comprar e market.comprarLote logo depois
+// dele), com os mesmos pedidos da tela oficial. Em Gemas, só com a opção ligada em Preferências > Compras.
+const ARQUIVO_COMPRAS = join(PASTA_DADOS, 'compras.json');
+const compras = new RegistroDeCompras(lerJsonDe(ARQUIVO_COMPRAS, []));
+const salvarCompras = () => { try { writeFileSync(ARQUIVO_COMPRAS, JSON.stringify(compras.paraSalvar())); } catch { /* sem disco */ } };
+const cotacoes = new Map(); // nick -> { seq, itemId, moeda, pedidaEm, cotacao, espera }
+let seqCotacao = 0;
+const pedeCodigoNaCompra = new Set(); // contas que pediram o código de duas etapas para comprar (até fechar o hub)
+const saldoDe = (nick, moeda) => { const c = hub?.sessoes.get(nick)?.conta; return Math.floor(Number(moeda === 'orb' ? c?.orbs : c?.gold) || 0); };
+const minhasContas = () => (hub ? [...hub.sessoes.keys()] : []);
+const comTextoDoEstado = (r) => ({ ...r, estadoTexto: TEXTO_ESTADO[r.estado] ?? r.estado });
+const gemasLiberadas = () => prefs.compras?.gemas === true;
+
+function contextoDeCompras() {
+  return {
+    ok: true,
+    principal: contaPrincipal(),
+    gemas: gemasLiberadas(),
+    parado: hub?.guardiao.parado ?? false,
+    contas: [...(hub?.sessoes.values() ?? [])].map((s) => ({ nick: s.nick, online: s.status === 'online', status: s.status, ouro: saldoDe(s.nick, 'gold'), gemas: saldoDe(s.nick, 'orb'), pedeCodigo: pedeCodigoNaCompra.has(s.nick) })),
+    historico: compras.daConta(null, 20).map(comTextoDoEstado),
+  };
+}
+
+function conferirContaParaComprar(nick, { mercado = true } = {}) {
+  const s = hub?.sessoes.get(nick);
+  if (!s) return 'conta desconhecida';
+  if (s.status !== 'online') return 'a conta não está online pela conexão leve (com a tela do jogo aberta, compre por lá)';
+  if (hub.guardiao.parado) return 'Parar tudo está ligado';
+  if (mercado && pedeCodigoNaCompra.has(nick)) return 'esta conta pede o código de duas etapas para comprar no Mercado: compre pela janela do jogo';
+  return null;
+}
+
+function comprarAnuncio(nick, anuncioId) {
+  const motivo = conferirContaParaComprar(nick);
+  if (motivo) return { ok: false, motivo };
+  const a = potencial.anuncios.get(anuncioId) ?? potencial.anuncios.get(Number(anuncioId));
+  if (!a) return { ok: false, motivo: 'o anúncio não está mais na lista: leia a vitrine de novo' };
+  if (ehContaSua(a.vendedor, [nick])) return { ok: false, motivo: 'o anúncio é desta mesma conta' };
+  const p = pedidoDoAnuncio(a, { gemasLiberadas: gemasLiberadas(), saldo: saldoDe(nick, a.moeda) });
+  if (!p.ok) return p;
+  hub.guardiao.autorizar(nick, 'market.comprar');
+  const d = hub.comando(nick, p.msg);
+  if (!d.ok) return d;
+  const daCasa = ehContaSua(a.vendedor, minhasContas());
+  const r = compras.anotar({ nick, tipo: 'anuncio', descricao: `${a.shiny ? 'Shiny ' : ''}${a.nome ?? 'pokémon'}${a.nivel ? ` nível ${a.nivel}` : ''}`, moeda: a.moeda, valor: p.total, qtd: 1, anuncioId: a.id, vendedor: a.vendedor, daCasa });
+  salvarCompras();
+  log(`${nick}: compra no Mercado enviada: ${r.descricao} por ${p.total.toLocaleString('pt-BR')} ${a.moeda === 'orb' ? 'gemas' : 'de ouro'}${a.vendedor ? ` (vendedor ${a.vendedor}${daCasa ? ', conta sua' : ''})` : ''}`);
+  return { ok: true, registro: comTextoDoEstado(r), contexto: contextoDeCompras() };
+}
+
+function pedirCotacao(nick, { itemId, moeda, qtd } = {}) {
+  const motivo = conferirContaParaComprar(nick);
+  if (motivo) return Promise.resolve({ ok: false, motivo });
+  if (moeda === 'orb' && !gemasLiberadas()) return Promise.resolve({ ok: false, motivo: 'compra em Gemas desligada (ligue em Preferências > Compras)' });
+  const antes = cotacoes.get(nick);
+  if (antes?.espera) return Promise.resolve({ ok: false, motivo: 'esperando o preço anterior' });
+  if (antes?.pedidaEm && Date.now() - antes.pedidaEm < 2000) return Promise.resolve({ ok: false, motivo: 'espere 2 s entre um preço e outro' });
+  const p = pedidoDeCotacao({ itemId, moeda, qtd, seq: ++seqCotacao });
+  if (!p.ok) return Promise.resolve(p);
+  const d = hub.comando(nick, p.msg);
+  if (!d.ok) return Promise.resolve(d);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      const c = cotacoes.get(nick);
+      if (c?.seq === p.msg.seq) cotacoes.set(nick, { ...c, espera: null });
+      resolve({ ok: false, motivo: 'o jogo não respondeu o preço; tente de novo' });
+    }, ESPERA_COTACAO_MS);
+    cotacoes.set(nick, { seq: p.msg.seq, itemId: p.msg.itemId, moeda: p.msg.moeda, pedidaEm: Date.now(), cotacao: null, espera: { resolve, timer } });
+  });
+}
+
+function receberCotacao({ nick, cotacao }) {
+  const c = cotacoes.get(nick);
+  if (!c?.espera) return;
+  const cot = normalizarCotacao(cotacao);
+  if (cot.seq !== c.seq) return;
+  clearTimeout(c.espera.timer);
+  const guardada = { ...cot, recebidaEm: Date.now() };
+  cotacoes.set(nick, { ...c, cotacao: guardada, espera: null });
+  const nomes = minhasContas();
+  c.espera.resolve({ ok: true, cotacao: { ...guardada, nome: nomeDoItem(cot.itemId) ?? `Item ${cot.itemId}`, saldo: saldoDe(nick, cot.moeda), daCasa: [...new Set(guardada.vendedores.filter((v) => ehContaSua(v.vendedor, nomes)).map((v) => v.vendedor))] } });
+}
+
+function comprarLote(nick, seq) {
+  const motivo = conferirContaParaComprar(nick);
+  if (motivo) return { ok: false, motivo };
+  const c = cotacoes.get(nick);
+  if (!c?.cotacao || c.cotacao.seq !== Number(seq)) return { ok: false, motivo: 'peça o preço de novo' };
+  const cot = c.cotacao;
+  const p = pedidoDoLote(cot, { gemasLiberadas: gemasLiberadas(), saldo: saldoDe(nick, cot.moeda) });
+  if (!p.ok) return p;
+  hub.guardiao.autorizar(nick, 'market.comprarLote');
+  const d = hub.comando(nick, p.msg);
+  if (!d.ok) return d;
+  cotacoes.delete(nick);
+  const nome = nomeDoItem(cot.itemId) ?? `Item ${cot.itemId}`;
+  const daCasa = cot.vendedores.some((v) => ehContaSua(v.vendedor, minhasContas()));
+  const r = compras.anotar({ nick, tipo: 'lote', descricao: `${cot.qtd.toLocaleString('pt-BR')}× ${nome}`, moeda: cot.moeda, valor: cot.total, qtd: cot.qtd, itemId: cot.itemId, daCasa });
+  salvarCompras();
+  log(`${nick}: compra em quantidade no Mercado enviada: ${r.descricao} por até ${cot.total.toLocaleString('pt-BR')} ${cot.moeda === 'orb' ? 'gemas' : 'de ouro'}${daCasa ? ' (inclui anúncio de conta sua)' : ''}`);
+  return { ok: true, registro: comTextoDoEstado(r), contexto: contextoDeCompras() };
+}
+
+function receberResultadoDeCompra(nick, e) {
+  if (e.k === 'tfaPedir' && e.acao === 'compra' && !pedeCodigoNaCompra.has(nick)) {
+    pedeCodigoNaCompra.add(nick);
+    log(`${nick}: o jogo pediu o código de duas etapas para comprar no Mercado; o hub não mexe no código: compre pela janela do jogo`);
+  }
+  const r = compras.aoEvento(nick, e);
+  if (!r) return;
+  salvarCompras();
+  log(`${nick}: compra no Mercado (${r.descricao}): ${TEXTO_ESTADO[r.estado] ?? r.estado}${r.detalhe ? ` (${r.detalhe})` : ''}`);
+}
+
+// Compra na loja de ouro (poções, revives e pokébolas) com o seu clique: o mesmo shop.buy do reabastecer, sem
+// contar no limite do dia dele. O hub confere no estoque se a compra entrou, como nas compras do reabastecer.
+function comprarNaLoja(nick, { kind, id, qtd } = {}) {
+  const motivo = conferirContaParaComprar(nick, { mercado: false });
+  if (motivo) return { ok: false, motivo };
+  const s = hub.sessoes.get(nick);
+  const op = opcoesDeCompra(s.conta ?? {}, caca.catalogos(nick));
+  const o = [...op.pocoes, ...op.revives, ...op.bolas].find((x) => x.kind === kind && x.id === Number(id));
+  if (!o) return { ok: false, motivo: 'este item não está na loja de ouro' };
+  const n = Math.floor(Number(qtd));
+  if (!(n >= 1 && n <= 9999)) return { ok: false, motivo: 'de 1 a 9.999 por compra (o máximo da loja do jogo)' };
+  const custo = n * o.preco;
+  if (custo > saldoDe(nick, 'gold')) return { ok: false, motivo: `ouro insuficiente: custa ${custo.toLocaleString('pt-BR')}` };
+  const pend = reabPendentes.get(nick) ?? new Map();
+  reabPendentes.set(nick, pend);
+  const chave = `${o.kind}:${o.id}`;
+  if (pend.has(chave)) return { ok: false, motivo: 'a última compra deste item ainda está sendo conferida no estoque; espere 1 min' };
+  const regra = { kind: o.kind, id: o.id, nome: o.nome };
+  const estoqueAntes = estoqueDe(regra, s.conta);
+  const d = hub.comando(nick, { t: 'shop.buy', kind: o.kind, id: o.id, qty: n });
+  if (!d.ok) return d;
+  const registro = { em: Date.now(), nick, nome: o.nome, qtd: n, custo, estoqueAntes, confirmado: null, manual: true };
+  reab.historico.unshift(registro);
+  reab.historico.length = Math.min(reab.historico.length, 50);
+  pend.set(chave, { regra, chave, qtd: n, custo, estoqueAntes, em: Date.now(), registro, manual: true });
+  salvarReab();
+  log(`${nick}: compra na loja de ouro (seu clique): ${n} ${o.nome} por ${custo.toLocaleString('pt-BR')} de ouro`);
+  return { ok: true };
+}
+
+// ---------- diamantes do Discord: resgate de código e a tag IDLE ----------
+// O hub não entra no seu Discord: você copia o código do #reedem-codes e o hub manda o mesmo /resgatar do chat.
+const ARQUIVO_RESGATES = join(PASTA_DADOS, 'discord-resgates.json');
+const resgates = new RegistroDiscord(lerJsonDe(ARQUIVO_RESGATES, {}));
+const salvarResgates = () => { try { writeFileSync(ARQUIVO_RESGATES, JSON.stringify(resgates.paraSalvar())); } catch { /* sem disco */ } };
+
+function estadoDosResgates(nick) {
+  const s = hub?.sessoes.get(nick);
+  const sit = resgates.situacao[nick] ?? null;
+  return {
+    ok: true,
+    nick,
+    online: s?.status === 'online',
+    diamantes: Number(s?.conta?.diamonds) || 0,
+    situacao: sit ? { ...sit, texto: TEXTO_SITUACAO[sit.situacao] ?? sit.situacao } : null,
+    registros: resgates.daConta(nick, 12),
+    diamantes30d: resgates.diamantesDaConta(nick, Date.now() - 30 * 86_400_000),
+    pendente: !!resgates.pendente(nick),
+  };
+}
+
+function resgatarCodigo(nick, bruto) {
+  const motivo = conferirContaParaComprar(nick, { mercado: false });
+  if (motivo) return { ok: false, motivo };
+  const mod = caca?.jogo?.mod?.convites ?? null;
+  const codigo = normalizarCodigo(bruto, mod);
+  if (!codigoValido(codigo, mod)) return { ok: false, motivo: 'o código tem 10 letras e números: copie do #reedem-codes no Discord' };
+  if (resgates.pendente(nick)) return { ok: false, motivo: 'o último código desta conta ainda está esperando a resposta do jogo' };
+  hub.guardiao.autorizar(nick, 'convite.resgatar');
+  const d = hub.comando(nick, { t: 'convite.resgatar', codigo });
+  if (!d.ok) return d;
+  const r = resgates.anotarResgate(nick, codigo);
+  salvarResgates();
+  log(`${nick}: código do Discord enviado ao jogo (${r.codigo})`);
+  return estadoDosResgates(nick);
+}
+
+function receberConvite({ nick, ...m }) {
+  const r = resgates.aoConvite(nick, m);
+  salvarResgates();
+  log(`${nick}: Discord: ${r.texto}`);
+}
+
+function receberAvisoDoJogo({ nick, chave, params }) {
+  if (ehAvisoDoDiscord(chave)) {
+    const r = resgates.anotarAviso(nick, chave, params ?? {});
+    salvarResgates();
+    if (r.texto) log(`${nick}: Discord: ${r.texto}`);
+    return;
+  }
+  const r = compras.aoAviso(nick, chave);
+  if (r) {
+    salvarCompras();
+    log(`${nick}: compra no Mercado (${r.descricao}): ${TEXTO_ESTADO[r.estado]}${r.detalhe ? ` (${r.detalhe})` : ''}`);
+  }
+}
+
+function rodadaCompras() {
+  const mexidas = compras.vencer();
+  if (mexidas.length) { salvarCompras(); for (const r of mexidas) log(`${r.nick}: compra no Mercado (${r.descricao}): sem resposta do jogo; confira no Mercado do jogo`); }
+  const antes = JSON.stringify(resgates.lista.slice(0, 5));
+  resgates.vencer();
+  if (JSON.stringify(resgates.lista.slice(0, 5)) !== antes) salvarResgates();
 }
 
 function estadoReab(nick) {
@@ -1512,8 +1732,11 @@ function registrarAcoes() {
       log(`Abrir com o Windows: ${real ? 'ligado (começa minimizado)' : 'desligado'}`);
     }
     const fpsMudou = n.leveza.fps !== prefs.leveza.fps;
-    prefs = { ...n, flutuante: prefs.flutuante, lateralAberta: novas?.lateralAberta === undefined ? prefs.lateralAberta : n.lateralAberta, visaoGeral: novas?.visaoGeral === undefined ? prefs.visaoGeral : n.visaoGeral };
+    const gemasAntes = prefs.compras?.gemas === true;
+    prefs = { ...n, flutuante: prefs.flutuante, lateralAberta: novas?.lateralAberta === undefined ? prefs.lateralAberta : n.lateralAberta, visaoGeral: novas?.visaoGeral === undefined ? prefs.visaoGeral : n.visaoGeral, compras: novas?.compras === undefined ? prefs.compras : n.compras };
     salvarPrefs();
+    if (hub) hub.guardiao.gemasLiberadas = prefs.compras?.gemas === true;
+    if (gemasAntes !== (prefs.compras?.gemas === true)) log(`Compras no Mercado em Gemas: ${prefs.compras?.gemas ? 'liberadas (cada compra ainda pede o seu clique)' : 'desligadas'}`);
     atualizarBandeja();
     if (fpsMudou) { visor?.aplicarFps(prefs.leveza.fps); log(`Leveza: tela do jogo ${prefs.leveza.fps ? `limitada a ${prefs.leveza.fps} quadros por segundo` : 'sem limite de quadros'}`); }
     return { ...prefs, tipos: TIPOS_AVISO, idiomaDaTela: idiomaDaTela(), discordSalvo: mascararWebhook(lerWebhook()), telegramSalvo: telegramSalvo() };
@@ -1818,6 +2041,20 @@ function registrarAcoes() {
     if (Date.now() - mercado.pedidoEm < 30_000) return { ok: false, motivo: 'acabou de ler; espere uns segundos' };
     return pedirMercado();
   });
+  // Compras pelo hub (Mercado da Comunidade e loja de ouro): cada uma sai só daqui, do seu clique.
+  ipcMain.handle('compras:contexto', async () => (modoDemo ? (await import('./demo.js')).comprasDemo() : contextoDeCompras()));
+  ipcMain.handle('compras:anuncio', async (_e, nick, id) => (modoDemo ? (await import('./demo.js')).compraDemo('anuncio') : comprarAnuncio(String(nick), id)));
+  ipcMain.handle('compras:cotar', async (_e, nick, pedido) => (modoDemo ? (await import('./demo.js')).cotacaoDemo(pedido) : pedirCotacao(String(nick), pedido ?? {})));
+  ipcMain.handle('compras:lote', async (_e, nick, seq) => (modoDemo ? (await import('./demo.js')).compraDemo('lote') : comprarLote(String(nick), seq)));
+  ipcMain.handle('loja:comprar', async (_e, nick, pedido) => {
+    if (modoDemo) return { ok: true };
+    const r = comprarNaLoja(String(nick), pedido ?? {});
+    return r.ok ? { ok: true, ...estadoReab(String(nick)) } : r;
+  });
+  // Diamantes do Discord: o resgate do código numa conta e o que o jogo disse sobre a tag IDLE.
+  ipcMain.handle('resgate:ler', async (_e, nick) => (modoDemo ? (await import('./demo.js')).resgatesDemo(nick) : estadoDosResgates(String(nick))));
+  ipcMain.handle('resgate:enviar', async (_e, nick, codigo) => (modoDemo ? { ...(await import('./demo.js')).resgatesDemo(nick, true) } : resgatarCodigo(String(nick), codigo)));
+  ipcMain.handle('resgate:abrirDiscord', () => { if (!process.env.HUB_TESTE_UI) shell.openExternal(LINK_DISCORD); return true; });
   ipcMain.handle('reabastecer:ler', async (_e, nick) => {
     if (modoDemo) return (await import('./demo.js')).reabDemo();
     return estadoReab(nick);
@@ -1982,6 +2219,7 @@ app.whenReady().then(() => {
   setInterval(() => { try { enviarFlutuante(); } catch (e) { log(`Relatório flutuante: ${e.message}`); } }, 2_000);
   if (prefs.flutuante.aberto && !process.env.HUB_TESTE_UI && !process.env.HUB_TESTE_RESP) abrirFlutuante();
   setInterval(() => { try { rodadaReabastecer(); } catch (e) { log(`Reabastecer: ${e.message}`); } }, 30_000);
+  setInterval(() => { try { rodadaCompras(); } catch (e) { log(`Compras: ${e.message}`); } }, 10_000);
   setInterval(() => { try { rodadaMercado(); } catch (e) { log(`Mercado: ${e.message}`); } }, 30_000);
   setInterval(() => { try { rodadaPrecosPk(); } catch (e) { log(`Tabela de Preços: ${e.message}`); } }, 2_000);
   setInterval(() => { try { rodadaVoltaHunt(); } catch (e) { log(`Volta à hunt: ${e.message}`); } }, 2_000);

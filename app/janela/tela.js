@@ -1624,6 +1624,7 @@ async function desenharContaDialogo() {
   $('conta-corpo').querySelectorAll('table.caca-tabela').forEach((t, i) => ligarTabela(t, `conta:${contaAba}:${i}`, { chips: contaAba === 'capturas' ? chipsDaAba : [] }));
   if (contaAba === 'conta' && d.ok) desenharPlano(d.painel);
   if (contaAba === 'historico' && d.ok && $('historico-area') && !$('historico-area').dataset.pedido) { $('historico-area').dataset.pedido = '1'; carregarHistorico(); }
+  if (contaAba === 'discord' && !$('discord-codigo')?.value && document.activeElement?.id !== 'discord-codigo') desenharDiscord();
   $('conta-rolagem').scrollTop = rolagem;
 }
 
@@ -1632,7 +1633,10 @@ function abrirConta(aba = 'xp') {
   const trocouAba = contaAba !== aba || !contaDialogo.open;
   contaAba = aba;
   $('reab-area').hidden = aba !== 'estoque';
+  $('loja-area').hidden = aba !== 'estoque';
+  $('discord-area').hidden = aba !== 'discord';
   $('plano-area').hidden = aba !== 'conta';
+  if (aba === 'discord' && trocouAba) desenharDiscord();
   if (aba === 'conta' && trocouAba) { planoIniciado = false; }
   if (aba === 'estoque' && trocouAba) desenharReab();
   if (aba === 'historico') $('conta-corpo').__html = null; // monta de novo (outra conta, ou o período que mudou)
@@ -1924,6 +1928,7 @@ document.addEventListener('keydown', (e) => {
 async function desenharReab() {
   const area = $('reab-area');
   const d = await window.hub.lerReabastecer(contaAtual);
+  desenharLoja(d);
   if (!d?.ok) { area.innerHTML = ''; return; }
   const custo = (r) => (r.preco ? `${inteiro(r.comprar * r.preco)} de ouro por compra (${inteiro(r.preco)} cada)` : 'preço não encontrado na loja');
   const op = d.opcoes ?? { bolas: [], pocoes: [], revives: [] };
@@ -1939,7 +1944,7 @@ async function desenharReab() {
       <label>comprar <input type="number" min="1" max="9999" step="100" data-regra="${i}" data-campo="comprar" value="${r.comprar}"></label>
       <small>na bolsa: ${inteiro(r.estoque)} · ${custo(r)}${r.pendente ? ' · compra feita, conferindo o estoque' : ''}</small>
     </div>`).join('');
-  const historico = d.historico.map((h) => `<li>${hora(h.em)} · ${inteiro(h.qtd)} ${esc(h.nome)} por ${inteiro(h.custo)} de ouro ${h.confirmado === true ? '<span class="risco-ok">entrou no estoque</span>' : h.confirmado === false ? '<span class="risco-alto">não apareceu no estoque</span>' : '<span class="espera">conferindo…</span>'}</li>`).join('');
+  const historico = d.historico.map((h) => `<li>${hora(h.em)} · ${inteiro(h.qtd)} ${esc(h.nome)} por ${inteiro(h.custo)} de ouro ${h.manual ? '<span class="contagem-mini">compra sua</span> ' : ''}${h.confirmado === true ? '<span class="risco-ok">entrou no estoque</span>' : h.confirmado === false ? '<span class="risco-alto">não apareceu no estoque</span>' : '<span class="espera">conferindo…</span>'}</li>`).join('');
   area.innerHTML = `
     <div class="reab-cabeca">
       <h3 class="conta-sub" id="reab-titulo">Reabastecer sozinho${dados?.contas?.length > 1 ? ` em ${esc(contaAtual)}` : ''}</h3>
@@ -2127,6 +2132,7 @@ function abaHistorico() {
   <div id="historico-area"><div class="caca-estado">Carregando o histórico…</div></div>`;
 }
 ABAS.historico = abaHistorico;
+ABAS.discord = () => ''; // a aba Discord é toda da seção discord-area (formulário que a atualização de 5 s não apaga)
 function graficoDoHistorico(dias, campo) {
   const valor = (d) => (campo === 'ms' ? d.ms / 3_600_000 : d[campo]);
   const max = Math.max(1e-9, ...dias.map(valor));
@@ -2211,12 +2217,12 @@ function desenharMercado(d) {
       <td class="n" data-v="${o.revenda?.ouro ?? o.revenda?.gemas ?? -1e18}">${revendaTxt(o.revenda)}</td>
       <td><input type="number" min="0" class="mk-alvo" data-i="${i}" data-moeda="Gold" value="${o.alvoGold ?? ''}" placeholder="ouro"></td>
       <td><input type="number" min="0" class="mk-alvo" data-i="${i}" data-moeda="Orb" value="${o.alvoOrb ?? ''}" placeholder="gemas"></td>
-      <td><button type="button" class="mk-tirar" data-i="${i}" aria-label="Parar de observar ${esc(o.nome)}">×</button></td></tr>`;
+      <td class="mk-acoes"><button type="button" class="botao-pequeno mk-comprar" data-item="${o.itemId}" data-nome="${esc(o.nome)}" data-moeda="gold">Comprar</button><button type="button" class="mk-tirar" data-i="${i}" aria-label="Parar de observar ${esc(o.nome)}">×</button></td></tr>`;
   });
   const ordemVd = { excepcional: 0, otimo: 1, bom: 2, justo: 3, caro: 4 };
-  const desc = (d.avaliados ?? []).map((x) => `<tr><td class="hunt">${icItem(x.itemId, 22)}<b>${esc(x.nome)}</b></td><td>${x.nomeMoeda}</td><td data-v="${ordemVd[x.veredito?.id] ?? 9}">${seloVeredito(x.veredito)}${x.deSempre ? ` <span class="contagem-mini" title="O menor anúncio está assim há horas (mediana das últimas leituras: ${inteiro(x.medianaRecente)}). É o preço de agora; a média de 7 dias está velha.">preço de sempre</span>` : ''}</td><td class="n">${inteiro(x.min)}</td><td class="n">${inteiro(x.media)}</td><td class="n" data-v="${x.razao}">${x.veredito.pct}%</td><td class="n${x.lucroUn > 0 ? ' risco-ok' : ''}">${comSinal(x.lucroUn)}</td><td class="n">${inteiro(x.vendidos)}</td></tr>`);
+  const desc = (d.avaliados ?? []).map((x) => `<tr><td class="hunt">${icItem(x.itemId, 22)}<b>${esc(x.nome)}</b></td><td>${x.nomeMoeda}</td><td data-v="${ordemVd[x.veredito?.id] ?? 9}">${seloVeredito(x.veredito)}${x.deSempre ? ` <span class="contagem-mini" title="O menor anúncio está assim há horas (mediana das últimas leituras: ${inteiro(x.medianaRecente)}). É o preço de agora; a média de 7 dias está velha.">preço de sempre</span>` : ''}</td><td class="n">${inteiro(x.min)}</td><td class="n">${inteiro(x.media)}</td><td class="n" data-v="${x.razao}">${x.veredito.pct}%</td><td class="n${x.lucroUn > 0 ? ' risco-ok' : ''}">${comSinal(x.lucroUn)}</td><td class="n">${inteiro(x.vendidos)}</td><td><button type="button" class="botao-pequeno mk-comprar" data-item="${x.itemId}" data-nome="${esc(x.nome)}" data-moeda="${x.moeda === 'orb' ? 'orb' : 'gold'}">Comprar</button></td></tr>`);
   for (const b of document.querySelectorAll('#mercado-abas [data-mk-aba]')) { b.setAttribute('aria-pressed', String(b.dataset.mkAba === mercadoAba)); b.setAttribute('aria-selected', String(b.dataset.mkAba === mercadoAba)); b.tabIndex = b.dataset.mkAba === mercadoAba ? 0 : -1; }
-  const leitura = '<p class="caca-nota">O hub só LÊ o mercado, com a mesma consulta que a tela oficial faz, passando pelo Guardião. Nunca compra nem anuncia. Com a tela do jogo aberta no hub a conexão leve fica pausada e a leitura espera.</p>';
+  const leitura = '<p class="caca-nota">O monitor só LÊ o mercado, com a mesma consulta que a tela oficial faz, passando pelo Guardião. O hub nunca anuncia e nunca compra sozinho: o botão Comprar abre a compra, que só sai com o seu clique em Confirmar, numa conta que você escolhe. Com a tela do jogo aberta no hub a conexão leve fica pausada e a leitura espera.</p>';
   const abaItens = `
     <h3 class="conta-sub">Itens que você observa</h3>
     <div class="mk-adicionar">
@@ -2225,10 +2231,10 @@ function desenharMercado(d) {
       <button type="button" class="caca-fechar" id="mk-adicionar">Observar</button>
       <button type="button" class="botao botao-claro" id="mk-salvar">Salvar alvos</button>
     </div>
-    ${tabela(['Item', { t: 'Menor em ouro', n: true }, { t: 'Média 7 dias', n: true }, { t: 'Menor em gemas', n: true }, { t: 'Média 7 dias', n: true }, { t: 'Anúncios', n: true }, { t: 'Ganho na revenda', n: true }, 'Alvo em ouro', 'Alvo em gemas', ''], obs, 'Nenhum item observado. Escolha um pelo nome acima.')}
+    ${tabela(['Item', { t: 'Menor em ouro', n: true }, { t: 'Média 7 dias', n: true }, { t: 'Menor em gemas', n: true }, { t: 'Média 7 dias', n: true }, { t: 'Anúncios', n: true }, { t: 'Ganho na revenda', n: true }, 'Alvo em ouro', 'Alvo em gemas', 'Comprar'], obs, 'Nenhum item observado. Escolha um pelo nome acima.')}
     <p class="caca-nota">Ganho na revenda: comprar no menor anúncio e vender pela média de 7 dias, já sem a taxa do jogo (15%), em ouro e em gemas. Anúncio no preço mínimo (2) e item com menos de 5 vendas na semana ficam sem ganho.</p>
     <h3 class="conta-sub">Anúncios avaliados: menor anúncio contra a média vendida em 7 dias</h3>
-    ${tabela(['Item', 'Moeda', 'Veredito', { t: 'Menor anúncio', n: true }, { t: 'Média 7 dias', n: true }, { t: 'Contra a média', n: true }, { t: 'Revenda (líquido)', n: true }, { t: 'Vendidos em 7 dias', n: true }], desc, d.lidoEm ? 'Nada 15% ou mais abaixo da média agora.' : 'Aparece depois da primeira leitura.')}
+    ${tabela(['Item', 'Moeda', 'Veredito', { t: 'Menor anúncio', n: true }, { t: 'Média 7 dias', n: true }, { t: 'Contra a média', n: true }, { t: 'Revenda (líquido)', n: true }, { t: 'Vendidos em 7 dias', n: true }, 'Comprar'], desc, d.lidoEm ? 'Nada 15% ou mais abaixo da média agora.' : 'Aparece depois da primeira leitura.')}
     <p class="caca-nota">Veredito (escala do Radar de Mercado, cortes do hub): EXCEPCIONAL até 55% da média com 30+ vendas na semana; ÓTIMO até 70%; BOM até 85%; JUSTO até 110%; CARO acima. Com menos de 10 vendas, no máximo BOM. Se o menor anúncio está no mesmo preço há horas, é o preço de agora e não oferta: fica no máximo BOM ("preço de sempre"). O aviso do Windows só sai depois de 1 h de leituras. Revenda: comprar no menor anúncio e vender na média, já sem a taxa do jogo (15%). ÓTIMO e EXCEPCIONAL com revenda positiva viram aviso do Windows (tipo "Mercado" nas preferências).</p>
     ${d.noPiso && (d.noPiso.ouro || d.noPiso.gemas) ? `<p class="caca-nota">Fora da lista: ${d.noPiso.ouro ? `${d.noPiso.ouro} ${d.noPiso.ouro === 1 ? 'item' : 'itens'} com anúncio a 2 de ouro` : ''}${d.noPiso.ouro && d.noPiso.gemas ? ' e ' : ''}${d.noPiso.gemas ? `${d.noPiso.gemas} com anúncio a 2 gemas` : ''}. 2 é o preço mínimo de venda do mercado (em ouro e em gemas), e quase todo item tem anúncio no piso; o hub não chama isso de desconto nem de "abaixo do alvo".</p>` : ''}
     <p class="caca-nota">"Média 7 dias" é a média do que foi vendido de verdade; o desconto só conta itens com 10 vendas ou mais na semana.</p>
@@ -2286,7 +2292,8 @@ function blocoPotencial(d) {
       <td class="n" data-v="${x.moeda === 'orb' ? x.preco * 1e6 : x.preco}">${moedaPk(x)}</td>
       <td class="n quebra" data-v="${x.mercado ? (x.moeda === 'orb' ? x.mercado.liquido * 1e6 : x.mercado.liquido) : -1}">${valorPk(x)}</td>
       <td class="n${lucro > 0 ? ' risco-ok' : ''}" data-v="${lucro ?? -1e18}">${lucro != null ? `<span title="${comSinal(lucro)} ${unid(x)}">${curtoSinal(lucro)}</span> <small class="unid">${unid(x)}</small>` : '—'}</td>
-      <td class="vt-vendedor" title="${esc(x.vendedor ?? '')}">${esc(x.vendedor ?? '—')}</td></tr>`;
+      <td class="vt-vendedor" title="${esc(x.vendedor ?? '')}" translate="no">${esc(x.vendedor ?? '—')}</td>
+      <td><button type="button" class="botao-pequeno mk-comprar-pk" data-anuncio="${esc(String(x.id))}">${(x.compravelEm ?? 0) > Date.now() ? 'Em retenção' : 'Comprar'}</button></td></tr>`;
   });
   const ativo = { ...FILTRO_VT, ...p.filtro };
   const esc0 = filtroVitrine ?? ativo;
@@ -2309,7 +2316,7 @@ function blocoPotencial(d) {
     </div>
     <p class="caca-nota fica${pendente ? ' vt-pendente' : ''}" id="vt-aviso">${pendente ? `Filtro novo (${textoFiltro(esc0)}): aperte <b>Ler agora</b> para ler a vitrine com ele.` : `Lendo com: ${textoFiltro(ativo)}.`}</p>
     <p class="caca-nota fica">${status} ${inteiro(p.lidos)} anúncios com nota na lista.${cortada}${d.config.ativo && p.precos ? ` Valor de mercado: ${p.precos.fila ? `${inteiro(p.precos.fila)} ${p.precos.fila === 1 ? 'espécie' : 'espécies'} na fila da Tabela de Preços${p.precos.lendo ? ` (lendo ${esc(p.precos.lendo)})` : ''}` : 'fila da Tabela de Preços vazia'}${p.precos.motivo ? `; parada: ${esc(p.precos.motivo)}` : ''}. Radar: uma leitura a cada ${inteiro(p.precos.intervaloS ?? 10)} s com ${inteiro(p.precos.contas ?? 1)} ${p.precos.contas === 1 ? 'conta online' : 'contas online'} (cada conta lê no máximo a cada 10 s; o botão Atualizar do jogo espera 5 s).` : ''}</p>
-    <div class="tab-potencial">${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Potência', n: true }, { t: 'Nota agora', n: true }, 'Evolução final', { t: 'Nota sobe', n: true }, 'Na Mega', { t: 'Preço', n: true }, { t: 'Valor de mercado (líquido)', n: true }, { t: 'Ganho na revenda', n: true }, 'Vendedor'], linhas, !d.config.ativo ? 'Ligue o monitor do mercado para o hub ler a vitrine de pokémon.' : ordem !== 'nota' && p.lidos ? `Nenhum anúncio em ${ordem === 'ouro' ? 'ouro' : 'gemas'} na lista lida.` : 'Ainda sem leitura da vitrine.')}</div>
+    <div class="tab-potencial">${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Potência', n: true }, { t: 'Nota agora', n: true }, 'Evolução final', { t: 'Nota sobe', n: true }, 'Na Mega', { t: 'Preço', n: true }, { t: 'Valor de mercado (líquido)', n: true }, { t: 'Ganho na revenda', n: true }, 'Vendedor', 'Comprar'], linhas, !d.config.ativo ? 'Ligue o monitor do mercado para o hub ler a vitrine de pokémon.' : ordem !== 'nota' && p.lidos ? `Nenhum anúncio em ${ordem === 'ouro' ? 'ouro' : 'gemas'} na lista lida.` : 'Ainda sem leitura da vitrine.')}</div>
     <p class="caca-nota">Ganho na revenda: o valor de mercado da espécie (vendas reais dos últimos 30 dias na Tabela de Preços do jogo, mesma espécie e shiny, pesando nota e nível parecidos; é a mediana ponderada, que não se deixa puxar por uma venda fora da curva) já sem a taxa do jogo, menos o preço do anúncio, na moeda do anúncio. "na fila": o hub ainda vai ler a Tabela de Preços dessa espécie (as do topo da lista primeiro; enquanto a vitrine está sendo lida, duas páginas da vitrine para cada espécie). É uma estimativa, não garantia de venda. "Mostrar primeiro" troca a ordem na hora, sem nova leitura. Outland: "Sem Outland" usa a mesma opção da tela oficial; "Só Outland" lê a vitrine inteira e guarda só as variantes da Outland (como a leitura vai da maior nota para a menor, pode trazer poucos anúncios).</p>
     <p class="caca-nota">Nota N= da Calculadora do jogo (0 a 10, a força de nascimento dentro da espécie), refeita na forma final com os mesmos IVs, qualidade, potência e shiny: é a mesma conta do "Potencial" da Calculadora. Em linha com mais de um final (Eevee, por exemplo), vale o melhor deles. Mega em coluna à parte (shiny só conta a Mega que tem versão Shiny). Lendário e Mítico não têm nota e ficam fora. O hub folheia a vitrine de pokémon (a mesma consulta da tela oficial, com "Filtrar por: Maior Nota Calculadora", só leitura, pelo Guardião), uma página a cada 10 s, e repete a cada 20 min. Para trocar moeda, shiny, nota mínima ou Outland: escolha acima e aperte Ler agora. Ordem: a de "Mostrar primeiro"; clique no título da coluna para trocar só nesta tabela. Preço em gemas fica depois de todo preço em ouro na ordenação.</p>`;
 }
@@ -2383,6 +2390,13 @@ $('mercado-corpo').addEventListener('click', (e) => {
   if (vtOut) return escolherFiltroVitrine({ outland: vtOut.dataset.vtOutland });
   const vtOrdem = e.target.closest('[data-vt-ordem]');
   if (vtOrdem) return vtOrdem.dataset.vtOrdem === (mercadoDados?.config?.ordemPk ?? 'nota') ? undefined : salvarMercadoTela({ ordemPk: vtOrdem.dataset.vtOrdem });
+  const comprarItem = e.target.closest('.mk-comprar');
+  if (comprarItem) return abrirCompra({ tipo: 'lote', itemId: Number(comprarItem.dataset.item), nome: comprarItem.dataset.nome, moeda: comprarItem.dataset.moeda === 'orb' ? 'orb' : 'gold' });
+  const comprarPk = e.target.closest('.mk-comprar-pk');
+  if (comprarPk) {
+    const x = (mercadoDados?.potencial?.melhores ?? []).find((a) => String(a.id) === comprarPk.dataset.anuncio);
+    return x ? abrirCompra({ tipo: 'anuncio', anuncio: x }) : undefined;
+  }
   const tirar = e.target.closest('.mk-tirar');
   if (tirar) return salvarMercadoTela({ observados: (lista) => lista.filter((_, i) => i !== Number(tirar.dataset.i)) });
   if (e.target.id === 'mk-salvar') return salvarMercadoTela();
@@ -2484,6 +2498,7 @@ function desenharPrefs() {
   $('prefs-volta-hunt').checked = p.voltaHunt?.ligado !== false;
   $('prefs-chocadeira').checked = p.chocadeira?.ligado !== false;
   $('prefs-passe').checked = p.passe?.ligado === true;
+  $('prefs-compras-gemas').checked = p.compras?.gemas === true;
   $('prefs-bandeja').checked = p.bandeja.fecharParaBandeja;
   $('prefs-windows').checked = p.abrirComWindowsReal ?? p.bandeja.abrirComWindows;
   const discord = p.avisos.discord ?? { ligado: false, tipos: {} };
@@ -2519,6 +2534,7 @@ async function salvarPrefsTela() {
     voltaHunt: { ligado: $('prefs-volta-hunt').checked },
     chocadeira: { ligado: $('prefs-chocadeira').checked },
     passe: { ligado: $('prefs-passe').checked },
+    compras: { gemas: $('prefs-compras-gemas').checked },
     vendaNpc: { ligado: $('prefs-venda-npc').checked, notaLimite: Number(String($('prefs-venda-nota').value).replace(',', '.')) || 3.5 },
     tema: document.documentElement.dataset.tema || 'pokeidle',
     idioma: $('prefs-idioma').value,
@@ -3183,3 +3199,279 @@ $('ranking-ordem').addEventListener('click', (e) => {
 $('ranking-recalcular').addEventListener('click', () => abrirRanking(true));
 $('ranking-fechar').addEventListener('click', () => rankingDialogo.close());
 rankingDialogo.addEventListener('close', () => window.hub.sobreposicao(false));
+
+// ---------- compras no Mercado da Comunidade (só com o seu clique) ----------
+// Duas formas, as mesmas da tela do jogo: um anúncio da vitrine de pokémon, ou "Comprar em quantidade" de um item
+// (o jogo junta os anúncios mais baratos). Escolha a conta, confira o preço e confirme: o hub manda o pedido uma vez.
+const compraDialogo = $('compra');
+let compraAtual = null; // { tipo: 'anuncio', anuncio } | { tipo: 'lote', itemId, nome, moeda, qtd }
+let compraCtx = null;
+let compraConta = null;
+let compraCotacao = null;
+let compraTimer = null;
+const unidMoeda = (m) => (m === 'orb' ? 'gemas' : 'ouro');
+const icMoeda = (m, px = 16) => { const src = icones?.moedas?.[m === 'orb' ? 'gemas' : 'ouro']; return src ? `<img class="moeda-ic" src="${esc(src)}" width="${px}" height="${px}" alt="" aria-hidden="true">` : ''; };
+const valorMoeda = (v, m) => `<span class="compra-valor">${icMoeda(m)}<b>${inteiro(v)}</b> <small class="unid">${unidMoeda(m)}</small></span>`;
+const mesmoNick = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase();
+const historicoDeCompras = (lista = []) => (lista.length
+  ? lista.slice(0, 6).map((r) => `<li class="compra-estado-${esc(r.estado)}"><span class="atividade-hora">${esc(quandoFoi(r.em))}</span><span class="compra-h-nick" translate="no">${esc(r.nick)}</span><b>${esc(r.descricao)}</b><span>${inteiro(r.valor)} ${unidMoeda(r.moeda)}</span><em>${esc(r.estadoTexto ?? r.estado)}</em>${r.detalhe ? `<small>${esc(r.detalhe)}</small>` : ''}</li>`).join('')
+  : '<li class="caca-nota fica">Nenhuma compra feita pelo hub ainda.</li>');
+
+async function abrirCompra(alvo) {
+  compraAtual = { ...alvo };
+  compraCotacao = null;
+  compraCtx = await window.hub.contextoDeCompras();
+  const online = (compraCtx.contas ?? []).filter((c) => c.online);
+  compraConta = (online.find((c) => c.nick === compraCtx.principal) ?? online[0] ?? compraCtx.contas?.[0])?.nick ?? null;
+  $('compra-titulo').textContent = alvo.tipo === 'lote' ? 'Comprar em quantidade' : 'Comprar no Mercado';
+  $('compra-status').textContent = '';
+  if (!compraDialogo.open) { window.hub.sobreposicao(true); compraDialogo.showModal(); }
+  desenharCompra();
+  clearInterval(compraTimer);
+  compraTimer = setInterval(tiqueDaCompra, 1000);
+}
+
+function moedaDaCompra() { return compraAtual?.tipo === 'anuncio' ? compraAtual.anuncio.moeda : compraAtual?.moeda ?? 'gold'; }
+function contaDaCompra() { return compraCtx?.contas?.find((c) => c.nick === compraConta) ?? null; }
+function saldoDaCompra() { const c = contaDaCompra(); return c ? (moedaDaCompra() === 'orb' ? c.gemas : c.ouro) : 0; }
+
+function desenharCompra() {
+  if (!compraAtual || !compraCtx) return;
+  const moeda = moedaDaCompra();
+  const contas = (compraCtx.contas ?? []).map((c) => `<button type="button" data-compra-conta="${esc(c.nick)}" aria-pressed="${c.nick === compraConta}"${c.online ? '' : ' disabled'}><span translate="no">${esc(c.nick)}</span><small>${c.online ? `${compacto(moeda === 'orb' ? c.gemas : c.ouro)} ${unidMoeda(moeda)}` : 'fora da conexão leve'}</small></button>`).join('');
+  const corpo = compraAtual.tipo === 'anuncio' ? blocoCompraAnuncio(compraAtual.anuncio) : blocoCompraLote();
+  $('compra-corpo').innerHTML = `
+    <div class="compra-contas"><span class="vt-rot">Comprar com a conta:</span><div class="caca-ordem compra-contas-lista" role="group" aria-label="Conta que compra">${contas || '<span class="caca-nota">Nenhuma conta no hub.</span>'}</div></div>
+    ${compraCtx.parado ? '<p class="conta-aviso">Parar tudo está ligado: nenhuma compra sai.</p>' : ''}
+    ${corpo}
+    <h3 class="conta-sub">Compras feitas pelo hub</h3>
+    <ul class="compra-historico" id="compra-historico">${historicoDeCompras(compraCtx.historico)}</ul>
+    <p class="caca-nota">Cada compra sai só do seu clique em Confirmar, com o mesmo pedido da tela do jogo, e passa pelo Guardião. Em Gemas, só com a opção ligada em Preferências > Compras. Se a conta pedir o código de duas etapas para comprar, o hub não mexe no código: termine a compra na janela do jogo. Negociar entre as suas contas só vale pelo Mercado, por sua conta e risco (Termos, seção 5): a compra não se desfaz.</p>`;
+  aplicarMedidas($('compra-corpo'));
+}
+
+function avisosDaCompra({ moeda, valor, vendedor = null, vendedoresDaCasa = [] }) {
+  const conta = contaDaCompra();
+  const saldo = saldoDaCompra();
+  const casa = vendedor && (compraCtx.contas ?? []).some((c) => mesmoNick(c.nick, vendedor));
+  const lista = [
+    !conta?.online ? 'Escolha uma conta online pela conexão leve (com a tela do jogo aberta, compre por lá).' : null,
+    vendedor && conta && mesmoNick(conta.nick, vendedor) ? 'O anúncio é desta mesma conta: escolha outra conta para comprar.' : casa ? `O vendedor ${vendedor} é uma conta sua. Os Termos permitem negociar entre as suas contas só pelo Mercado, por sua conta e risco: a compra não se desfaz.` : null,
+    vendedoresDaCasa.length ? `Entre os anúncios há conta sua (${vendedoresDaCasa.join(', ')}). Os Termos permitem negociar entre as suas contas só pelo Mercado, por sua conta e risco: a compra não se desfaz.` : null,
+    moeda === 'orb' && !compraCtx.gemas ? 'Compra em Gemas desligada. Para liberar: Preferências > Compras.' : null,
+    conta?.pedeCodigo ? 'Esta conta pede o código de duas etapas para comprar no Mercado: compre pela janela do jogo.' : null,
+    valor != null && conta?.online && valor > saldo ? `Saldo insuficiente nesta conta: tem ${inteiro(saldo)} ${unidMoeda(moeda)}.` : null,
+  ].filter(Boolean);
+  const bloqueia = !conta?.online || (vendedor && conta && mesmoNick(conta.nick, vendedor)) || (moeda === 'orb' && !compraCtx.gemas) || conta?.pedeCodigo || (valor != null && valor > saldo) || compraCtx.parado;
+  return { html: lista.map((t) => `<p class="conta-aviso">${esc(t)}</p>`).join(''), bloqueia: !!bloqueia, saldo };
+}
+
+function blocoCompraAnuncio(x) {
+  const nota = (n) => (n == null ? '—' : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const falta = Math.max(0, (x.compravelEm ?? 0) - Date.now());
+  const av = avisosDaCompra({ moeda: x.moeda, valor: x.preco, vendedor: x.vendedor });
+  return `<div class="compra-palco">
+      ${icPk([x.lt, ltDoNome(x.nome)], 56)}
+      <div class="compra-ficha"><b>${x.shiny ? 'Shiny ' : ''}${esc(x.nome ?? `#${x.speciesId}`)}</b><span>nível ${x.nivel ?? '—'} · P${x.potencia ?? 0} · nota agora ${nota(x.notaAtual)}${x.final && !x.jaFinal ? ` · ${esc(x.final.nome)} ${nota(x.final.nota)}` : ''}</span><span>vendido por <b translate="no">${esc(x.vendedor ?? '—')}</b></span></div>
+      <div class="compra-preco">${valorMoeda(x.preco, x.moeda)}${contaDaCompra()?.online ? `<small>saldo depois: ${inteiro(av.saldo - x.preco)}</small>` : ''}</div>
+    </div>
+    ${av.html}
+    ${falta > 0 ? `<p class="caca-nota fica compra-retencao" id="compra-retencao" data-ate="${x.compravelEm}">Em retenção: o jogo só libera a compra em ${Math.ceil(falta / 1000)} s (os 2 min depois de anunciar ou mudar o preço).</p>` : ''}
+    <div class="compra-acoes"><button type="button" class="botao botao-claro compra-confirmar" id="compra-confirmar" data-tipo="anuncio"${av.bloqueia || falta > 0 ? ' disabled' : ''}>Comprar por ${inteiro(x.preco)} ${unidMoeda(x.moeda)}</button></div>
+    <p class="caca-nota">O anúncio é o da vitrine lida pelo hub: se ele já saiu ou mudou de preço, o jogo recusa e nada é cobrado. Anúncio que acabou de sair da retenção entra no sorteio do jogo entre quem pediu nos primeiros segundos.</p>`;
+}
+
+function blocoCompraLote() {
+  const a = compraAtual;
+  const moedaBt = (m, rot) => `<button type="button" data-compra-moeda="${m}" aria-pressed="${a.moeda === m}"${m === 'orb' && !compraCtx.gemas ? ' disabled title="Ligue em Preferências > Compras"' : ''}>${rot}</button>`;
+  return `<div class="compra-palco">${icItem(a.itemId, 40)}<div class="compra-ficha"><b>${esc(a.nome)}</b><span>Compra em quantidade: o jogo junta os anúncios mais baratos, cada um pelo preço dele, e mostra o total antes.</span></div></div>
+    <div class="compra-linha">
+      <div class="caca-ordem" role="group" aria-label="Moeda da compra">${moedaBt('gold', 'Em ouro')}${moedaBt('orb', 'Em gemas')}</div>
+      <label class="caca-campo">Quantas <input type="number" id="compra-qtd" min="1" max="1000000" step="1" value="${a.qtd ?? ''}" placeholder="ex.: 100"></label>
+      <span class="compra-atalhos">${[10, 100, 1000].map((n) => `<button type="button" class="botao-pequeno" data-compra-mais="${n}">+${inteiro(n)}</button>`).join('')}</span>
+      <button type="button" class="botao botao-claro" id="compra-cotar">Ver o preço</button>
+    </div>
+    <div id="compra-cotacao">${compraCotacao ? cotacaoHtml(compraCotacao) : `${a.moeda === 'orb' && !compraCtx.gemas ? '<p class="conta-aviso">Compra em Gemas desligada. Para liberar: Preferências > Compras.</p>' : ''}<p class="caca-nota fica">Digite a quantidade e aperte Ver o preço: o jogo mostra os anúncios mais baratos e o total antes de comprar.</p>`}</div>`;
+}
+
+function cotacaoHtml(c) {
+  if (!c.qtd) return '<p class="conta-aviso">Ninguém está vendendo agora, fora os anúncios em retenção e os desta conta.</p>';
+  const faixas = c.faixas.slice(0, 6).map((f) => `<li><b>${inteiro(f.qtd)}×</b> ${valorMoeda(f.preco, c.moeda)} <small>${f.anuncios === 1 ? '1 anúncio' : `${inteiro(f.anuncios)} anúncios`}</small></li>`).join('');
+  const resto = c.faixas.slice(6);
+  const restoHtml = resto.length ? `<li class="compra-resto">+ ${inteiro(resto.reduce((t, f) => t + f.qtd, 0))} em mais ${inteiro(resto.length)} preço(s), até ${inteiro(resto.at(-1).preco)}</li>` : '';
+  const av = avisosDaCompra({ moeda: c.moeda, valor: c.total, vendedoresDaCasa: c.daCasa ?? [] });
+  const media = c.total / c.qtd;
+  return `<ul class="compra-faixas">${faixas}${restoHtml}</ul>
+    ${c.qtd < c.pedido ? `<p class="caca-nota fica">${c.noTeto ? `Uma compra leva até ${inteiro(c.anuncios)} anúncios, e estes dão ${inteiro(c.qtd)}. O resto você compra em seguida.` : `Só há ${inteiro(c.qtd)} à venda agora (você pediu ${inteiro(c.pedido)}).`}</p>` : ''}
+    <div class="compra-total"><span>Total</span>${valorMoeda(c.total, c.moeda)}<small>média de ${media >= 100 ? inteiro(media) : media.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} por unidade${contaDaCompra()?.online ? ` · saldo depois: ${inteiro(av.saldo - c.total)}` : ''}</small></div>
+    ${av.html}
+    <p class="caca-nota">Você paga o preço de cada anúncio, dos mais baratos aos mais caros. Se algum sair antes, o jogo completa com o próximo até ${inteiro(c.precoMax)} por unidade e nunca passa do total acima. O preço vale por 1 min.</p>
+    <div class="compra-acoes"><button type="button" class="botao botao-claro compra-confirmar" id="compra-confirmar" data-tipo="lote" data-seq="${c.seq}"${av.bloqueia ? ' disabled' : ''}>Comprar ${inteiro(c.qtd)} por ${inteiro(c.total)} ${unidMoeda(c.moeda)}</button></div>`;
+}
+
+// A cada segundo: contador da retenção e, a cada 3 s, o resultado das compras.
+let compraTiques = 0;
+async function tiqueDaCompra() {
+  if (!compraDialogo.open) { clearInterval(compraTimer); return; }
+  const r = $('compra-retencao');
+  if (r) {
+    const falta = Math.max(0, Number(r.dataset.ate) - Date.now());
+    if (falta <= 0) desenharCompra();
+    else r.textContent = `Em retenção: o jogo só libera a compra em ${Math.ceil(falta / 1000)} s (os 2 min depois de anunciar ou mudar o preço).`;
+  }
+  if (++compraTiques % 3) return;
+  const ctx = await window.hub.contextoDeCompras();
+  if (!compraDialogo.open || !ctx?.ok) return;
+  compraCtx = ctx;
+  const h = $('compra-historico');
+  if (h) h.innerHTML = historicoDeCompras(ctx.historico);
+}
+
+$('compra-corpo').addEventListener('click', async (e) => {
+  const conta = e.target.closest('[data-compra-conta]');
+  if (conta) { compraConta = conta.dataset.compraConta; compraCotacao = null; desenharCompra(); return; }
+  const moeda = e.target.closest('[data-compra-moeda]');
+  if (moeda) { compraAtual.moeda = moeda.dataset.compraMoeda; compraCotacao = null; compraAtual.qtd = Number($('compra-qtd')?.value) || null; desenharCompra(); return; }
+  const mais = e.target.closest('[data-compra-mais]');
+  if (mais) { const c = $('compra-qtd'); c.value = String(Math.min(1_000_000, (Number(c.value) || 0) + Number(mais.dataset.compraMais))); return; }
+  if (e.target.id === 'compra-cotar') {
+    const qtd = Math.floor(Number($('compra-qtd').value));
+    if (!(qtd > 0)) { $('compra-status').textContent = 'Digite quantas você quer.'; return; }
+    compraAtual.qtd = qtd;
+    e.target.disabled = true;
+    $('compra-status').textContent = 'Pedindo o preço ao jogo…';
+    const r = await window.hub.cotarLote(compraConta, { itemId: compraAtual.itemId, moeda: compraAtual.moeda, qtd });
+    if (r?.ok) { compraCotacao = r.cotacao; $('compra-status').textContent = 'Preço do jogo agora. Confira e confirme a compra.'; } else { compraCotacao = null; $('compra-status').textContent = `Sem preço: ${r?.motivo ?? 'erro'}`; }
+    desenharCompra();
+    return;
+  }
+  const b = e.target.closest('#compra-confirmar');
+  if (!b || b.disabled) return;
+  if (b.dataset.confirmar !== '1') {
+    b.dataset.texto = b.textContent;
+    b.dataset.confirmar = '1';
+    b.textContent = 'Confirmar a compra';
+    $('compra-status').textContent = `Clique de novo para comprar com ${compraConta}.`;
+    setTimeout(() => { if (b.isConnected && b.dataset.confirmar === '1') { b.dataset.confirmar = ''; b.textContent = b.dataset.texto; } }, 6000);
+    return;
+  }
+  b.disabled = true;
+  b.textContent = 'Comprando…';
+  const r = b.dataset.tipo === 'anuncio'
+    ? await window.hub.comprarAnuncio(compraConta, compraAtual.anuncio.id)
+    : await window.hub.comprarLote(compraConta, Number(b.dataset.seq));
+  if (r?.ok) {
+    compraCtx = r.contexto ?? compraCtx;
+    compraCotacao = null;
+    $('compra-status').textContent = 'Compra enviada ao jogo. O resultado aparece em "Compras feitas pelo hub".';
+  } else $('compra-status').textContent = `Não comprou: ${r?.motivo ?? 'erro'}`;
+  desenharCompra();
+});
+$('compra-corpo').addEventListener('keydown', (e) => { if (e.target.id === 'compra-qtd' && e.key === 'Enter') $('compra-cotar')?.click(); });
+$('compra-fechar').addEventListener('click', () => compraDialogo.close());
+compraDialogo.addEventListener('close', () => { clearInterval(compraTimer); window.hub.sobreposicao(!!document.querySelector('dialog[open]')); });
+
+// ---------- loja de ouro: comprar agora (na aba Poções e bolas) ----------
+function desenharLoja(d) {
+  const area = $('loja-area');
+  if (!d?.ok) { area.innerHTML = ''; return; }
+  const op = d.opcoes ?? { bolas: [], pocoes: [], revives: [] };
+  const todas = [...op.pocoes, ...op.revives, ...op.bolas];
+  const sel = todas.some((o) => `${o.kind}:${o.id}` === area.dataset.item) ? area.dataset.item : (todas[0] ? `${todas[0].kind}:${todas[0].id}` : '');
+  area.dataset.item = sel;
+  const grupo = (rotulo, lista) => (lista.length ? `<optgroup label="${rotulo}">${lista.map((o) => `<option value="${o.kind}:${o.id}"${`${o.kind}:${o.id}` === sel ? ' selected' : ''}>${esc(o.nome)} · ${inteiro(o.preco)}</option>`).join('')}</optgroup>` : '');
+  area.opcoes = todas;
+  area.ouro = d.ouro;
+  area.innerHTML = `
+    <h3 class="conta-sub" id="loja-titulo">Comprar agora na loja de ouro${dados?.contas?.length > 1 ? ` com ${esc(contaAtual)}` : ''}</h3>
+    <div class="loja-linha">
+      <select id="loja-item" class="reab-item" aria-label="Item da loja de ouro">${grupo('Poções', op.pocoes)}${grupo('Revives', op.revives)}${grupo('Pokébolas', op.bolas)}</select>
+      <label class="caca-campo">Quantas <input type="number" id="loja-qtd" min="1" max="9999" step="100" value="${Number(area.dataset.qtd) || 1000}"></label>
+      <span class="loja-custo" id="loja-custo" aria-live="polite"></span>
+      <button type="button" class="botao botao-claro" id="loja-comprar"${todas.length ? '' : ' disabled'}>Comprar</button>
+    </div>
+    <p class="caca-nota fica" id="loja-status">${!d.online ? 'A conta precisa estar online pela conexão leve para comprar daqui.' : d.parado ? 'Parar tudo está ligado: nada é comprado.' : ''}</p>
+    <p class="caca-nota">Na hora, com o seu clique: o mesmo pedido do botão Comprar da loja do jogo, até 9.999 por vez, só com ouro. Não conta no limite do dia do reabastecer. O hub confere no estoque se a compra entrou (aparece em Últimas compras).</p>`;
+  custoDaLoja();
+}
+function custoDaLoja() {
+  const area = $('loja-area');
+  const o = (area.opcoes ?? []).find((x) => `${x.kind}:${x.id}` === $('loja-item')?.value);
+  const qtd = Math.floor(Number($('loja-qtd')?.value) || 0);
+  const el = $('loja-custo');
+  if (!el) return;
+  if (!o || !(qtd > 0)) { el.textContent = ''; return; }
+  const custo = o.preco * qtd;
+  el.innerHTML = `${icMoeda('gold')}<b>${inteiro(custo)}</b> <small>de ouro · fica ${inteiro((area.ouro ?? 0) - custo)}</small>`;
+  el.classList.toggle('risco-alto', custo > (area.ouro ?? 0));
+}
+$('loja-area').addEventListener('input', (e) => {
+  if (e.target.id === 'loja-qtd') $('loja-area').dataset.qtd = e.target.value;
+  if (e.target.id === 'loja-item') $('loja-area').dataset.item = e.target.value;
+  custoDaLoja();
+});
+$('loja-area').addEventListener('change', (e) => { if (e.target.id === 'loja-item') { $('loja-area').dataset.item = e.target.value; custoDaLoja(); } });
+$('loja-area').addEventListener('click', async (e) => {
+  const b = e.target.closest('#loja-comprar');
+  if (!b || b.disabled) return;
+  const [kind, id] = String($('loja-item').value).split(':');
+  const qtd = Math.floor(Number($('loja-qtd').value));
+  const o = ($('loja-area').opcoes ?? []).find((x) => x.kind === kind && x.id === Number(id));
+  if (!o || !(qtd >= 1 && qtd <= 9999)) { $('loja-status').textContent = 'Escolha o item e de 1 a 9.999 unidades.'; return; }
+  if (b.dataset.confirmar !== '1') {
+    b.dataset.confirmar = '1';
+    b.textContent = 'Confirmar';
+    $('loja-status').textContent = `Clique em Confirmar para comprar ${inteiro(qtd)} ${o.nome} por ${inteiro(o.preco * qtd)} de ouro.`;
+    setTimeout(() => { if (b.isConnected && b.dataset.confirmar === '1') { b.dataset.confirmar = ''; b.textContent = 'Comprar'; } }, 6000);
+    return;
+  }
+  b.disabled = true;
+  b.textContent = 'Comprando…';
+  const r = await window.hub.comprarNaLoja(contaAtual, { kind, id: Number(id), qtd });
+  if (r?.ok) { await desenharReab(); $('loja-status').textContent = `Compra enviada: ${inteiro(qtd)} ${o.nome}. O hub confere no estoque.`; } else { b.disabled = false; b.dataset.confirmar = ''; b.textContent = 'Comprar'; $('loja-status').textContent = `Não comprou: ${r?.motivo ?? 'erro'}`; }
+});
+
+// ---------- diamantes do Discord (aba Discord da conta) ----------
+async function desenharDiscord() {
+  const area = $('discord-area');
+  if (!contaAtual) return;
+  const d = await window.hub.lerResgates(contaAtual);
+  if (!d?.ok) { area.innerHTML = `<div class="caca-estado">${esc(d?.erro ?? 'Sem dados.')}</div>`; return; }
+  const lista = (d.registros ?? []).map((r) => `<li class="discord-${esc(r.estado)}"><span class="atividade-hora">${esc(quandoFoi(r.em))}</span>${r.codigo ? `<code translate="no">${esc(r.codigo)}</code>` : ''}<span>${esc(r.texto)}</span>${r.diamantes ? `<b class="risco-ok">+${inteiro(r.diamantes)} diamantes</b>` : ''}</li>`).join('');
+  const status = $('discord-status')?.textContent ?? '';
+  area.innerHTML = `
+    <h3 class="conta-sub" id="discord-titulo">Diamantes do Discord${dados?.contas?.length > 1 ? ` em ${esc(contaAtual)}` : ''}</h3>
+    <div class="caca-resumo">
+      <div><span class="rotulo">Diamantes na conta</span><b>${inteiro(d.diamantes)}</b><span class="rotulo">o hub nunca gasta</span></div>
+      <div><span class="rotulo">Do Discord em 30 dias</span><b>${inteiro(d.diamantes30d)}</b><span class="rotulo">registrados pelo hub</span></div>
+      <div><span class="rotulo">Tag IDLE</span><b>${d.situacao ? esc(d.situacao.texto) : '—'}</b><span class="rotulo">${d.situacao ? `aviso do jogo ${esc(quandoFoi(d.situacao.em))}` : 'nenhum aviso do jogo ainda'}</span></div>
+    </div>
+    <ol class="discord-passos">
+      <li>No Discord do PokeIdle, canal <b>#reedem-codes</b>, aperte <b>Resgatar Recompensa de TAG</b> (ou <b>de Referral</b>, para os convites) e copie o código.</li>
+      <li>Cole aqui e aperte Resgatar: o hub manda o mesmo /resgatar do chat do jogo, nesta conta.</li>
+    </ol>
+    <div class="discord-linha">
+      <button type="button" class="botao" id="discord-abrir">Abrir o Discord do PokeIdle</button>
+      <input type="text" id="discord-codigo" maxlength="14" placeholder="Código de 10 letras" autocomplete="off" spellcheck="false" translate="no" aria-label="Código do Discord">
+      <button type="button" class="botao botao-claro" id="discord-resgatar"${d.online && !d.pendente ? '' : ' disabled'}>Resgatar</button>
+    </div>
+    <p class="caca-nota fica" id="discord-status" role="status">${!d.online ? 'A conta precisa estar online pela conexão leve (com a tela do jogo aberta, use o /resgatar no chat do jogo).' : d.pendente ? 'Esperando a resposta do jogo para o último código.' : esc(status)}</p>
+    <h3 class="conta-sub">O que aconteceu</h3>
+    ${lista ? `<ol class="discord-lista">${lista}</ol>` : '<p class="caca-nota fica">Nada ainda. Os resgates feitos pelo hub e os avisos do jogo sobre a tag IDLE aparecem aqui.</p>'}
+    <p class="caca-nota">Cada conta do jogo tem um Discord só, e o vínculo não troca. A tag IDLE e os convites só contam com conta do Discord de mais de 1 ano. O hub não entra no seu Discord, não clica no bot e não lê o seu privado: o código você copia de lá. O código vale uma vez só, e o hub guarda só o começo dele.</p>`;
+}
+$('discord-area').addEventListener('click', async (e) => {
+  if (e.target.id === 'discord-abrir') { window.hub.abrirDiscordDoJogo(); return; }
+  if (e.target.id !== 'discord-resgatar' || e.target.disabled) return;
+  const campo = $('discord-codigo');
+  const codigo = String(campo.value ?? '').trim();
+  if (!codigo) { $('discord-status').textContent = 'Cole o código do #reedem-codes.'; return; }
+  e.target.disabled = true;
+  $('discord-status').textContent = 'Enviando o código ao jogo…';
+  const r = await window.hub.resgatarCodigo(contaAtual, codigo);
+  if (r?.ok === false && r.motivo) { e.target.disabled = false; $('discord-status').textContent = `Não enviou: ${r.motivo}`; return; }
+  campo.value = '';
+  await desenharDiscord();
+  $('discord-status').textContent = 'Código enviado. A resposta do jogo aparece na lista em instantes.';
+});
+$('discord-area').addEventListener('keydown', (e) => { if (e.target.id === 'discord-codigo' && e.key === 'Enter') $('discord-resgatar')?.click(); });

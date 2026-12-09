@@ -89,6 +89,8 @@ export function normalizarPrefs(p = {}) {
       ligado: p.vendaNpc?.ligado === true,
       notaLimite: Number.isFinite(Number(p.vendaNpc?.notaLimite)) ? Math.min(10, Math.max(0.5, Number(p.vendaNpc.notaLimite))) : 3.5,
     },
+    // Compras pelo hub: no Mercado da Comunidade, em Gemas só com esta opção ligada (Gemas valem dinheiro).
+    compras: { gemas: p.compras?.gemas === true },
     tema: ['atual', 'pokeidle', 'pokeidle-escuro', 'campeonato', 'mistica', 'pokebola'].includes(p.tema) ? p.tema : 'pokeidle',
     bandeja: {
       fecharParaBandeja: b.fecharParaBandeja !== false,
