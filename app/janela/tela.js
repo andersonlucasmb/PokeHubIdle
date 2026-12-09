@@ -2985,7 +2985,7 @@ function cartaoDaConta(c) {
     <header class="mini-cabeca"><span class="luz ${classeDe(c.status)}" aria-hidden="true"></span><b class="mini-nick" translate="no">${esc(c.nick)}</b>${c.principal && dados.contas.length > 1 ? '<span class="mini-estrela" title="Conta principal">★</span>' : ''}${vip}${novos ? `<span class="mini-avisos" title="${novos} avisos novos">${novos > 9 ? '9+' : novos}</span>` : ''}<span class="mini-situacao">${esc(c.rotulo ?? c.status ?? '')}</span></header>
     <div class="mini-visor">
       <div class="mini-visor-topo"><span>${esc(c.mapa ? c.mapa.replace(/[-_]/g, ' ') : 'sem hunt')}</span><span>${c.nivel != null ? `treinador nv ${inteiro(c.nivel)}` : ''}</span></div>
-      <div class="mini-alvo">${pk ? icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], 40) : ''}<div class="mini-alvo-texto"><b>${esc(pk?.nome ?? '—')}</b><small>${pk?.nivel != null ? `nv ${inteiro(pk.nivel)}` : ''}</small></div></div>
+      <div class="mini-alvo">${pk ? icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], dados.contas.length <= 2 ? 80 : 56) : ''}<div class="mini-alvo-texto"><b>${esc(pk?.nome ?? '—')}</b><small>${pk?.nivel != null ? `nv ${inteiro(pk.nivel)}` : ''}</small></div></div>
       <div class="mini-barras">${c.nivel != null ? barraMini(c.nivelPct, 'treinador') : ''}${pk?.nivel != null ? barraMini(pk.pct, 'pokemon') : ''}</div>
     </div>
     <dl class="mini-ritmo">

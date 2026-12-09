@@ -5,6 +5,13 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.0.6',
+    itens: [
+      'Visão geral preenche a tela: com 4 contas os cartões ficam em 2 × 2 e ocupam a coluna inteira, com o pokémon e os números maiores.',
+      'Topo da conta arrumado: os níveis e as moedas ficam na mesma faixa do nome, à direita, sem sobrar espaço vazio. Em janelas estreitas descem para a linha de baixo ocupando a largura toda.',
+    ],
+  },
+  {
     versao: '1.0.5',
     itens: [
       'Visão geral das contas: um mini aparelho por conta, lado a lado (botão Visão geral ou Ctrl G). Desligada, a tela volta a ser a de sempre.',

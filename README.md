@@ -107,7 +107,7 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Votar:** mostra quando o voto do IdleHub libera em cada conta e avisa. O botão abre a página no seu navegador; votar é com você.
 - **Discord:** em Preferências, cole o webhook de um canal seu e escolha quais avisos vão para lá (chega no celular). O endereço fica cifrado no PC. Mensagem privada vai sem o conteúdo.
 - **Leveza:** limite de quadros por segundo na tela do jogo e recarga das lives de tempos em tempos (uma por vez).
-- **Visão geral das contas (Ctrl G):** cada conta num mini aparelho, lado a lado: o pokémon que está caçando, os níveis, XP/h, ouro/h, estoque e ouro. Clicar no cartão abre a conta. Desligada, a tela volta a ser a de sempre.
+- **Visão geral das contas (Ctrl G):** cada conta num mini aparelho, lado a lado e ocupando a coluna inteira (2 × 2 com quatro contas): o pokémon que está caçando, os níveis, XP/h, ouro/h, estoque e ouro. Clicar no cartão abre a conta. Desligada, a tela volta a ser a de sempre.
 - **Histórico (janela da conta > Histórico):** 7, 30 ou 90 dias de XP, ouro, capturas e horas online, o desempenho de cada hunt e a linha do tempo das quedas. Fica em `dados/historico.json`.
 - **Meus pokémons para farm (Caçar > Meus pokémons para farm):** a melhor hunt liberada de cada pokémon da conta (o ativo, a equipe e os de maior nível, até 20), em XP/h e ouro/h, com filtro por elemento.
 - **Telegram:** os avisos marcados na coluna Celular vão também para um bot seu (token cifrado no cofre). No shiny e no drop raro, o aviso do Discord e do Telegram leva o ícone do jogo.

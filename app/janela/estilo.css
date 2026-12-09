@@ -1159,3 +1159,55 @@ kbd { display: inline-block; min-width: 20px; padding: 2px 6px; border-radius: 5
   .conta-aba { padding: 5px 9px; gap: 5px; }
   .visao-botao { padding: 7px 9px; }
 }
+
+/* ---------- 1.0.6: cabeçalho do aparelho em duas zonas ----------
+   Nome, luz e selos à esquerda (os selos descem para baixo do nome se faltar espaço);
+   níveis e moedas à direita, na mesma faixa. Só em telas estreitas os níveis vão para a linha de baixo. */
+.aparelho-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.cabeca-id { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; flex: 1 1 210px; min-width: 0; }
+.cabeca-id .selo-principal { margin-left: 0; }
+.cabeca-id .aparelho-nick { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.cabeca-niveis { flex: 0 0 auto; margin-left: auto; max-width: 100%; }
+.cabeca-niveis[hidden] { display: none; }
+
+/* ---------- 1.0.6: visão geral ocupa a coluna inteira ---------- */
+.coluna-conta { container-type: inline-size; container-name: coluna; }
+.visao-geral:not([hidden]) { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(min-content, 1fr); align-content: stretch; }
+.visao-geral[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+.visao-geral[data-n="2"], .visao-geral[data-n="3"], .visao-geral[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.visao-geral[data-n="3"] > .mini-aparelho:last-child { grid-column: 1 / -1; }
+@container coluna (min-width: 860px) {
+  .visao-geral[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .visao-geral[data-n="3"] > .mini-aparelho:last-child { grid-column: auto; }
+}
+.mini-aparelho { container-type: inline-size; gap: 10px; padding: 12px 14px 14px; }
+.mini-visor { flex: 1 1 auto; justify-content: space-between; gap: 8px; padding: 10px 12px; }
+.mini-alvo { flex: 1 1 auto; gap: 12px; }
+.mini-nick { font-size: clamp(15px, 4.6cqi, 20px); }
+.mini-visor-topo { font-size: clamp(11.5px, 3.2cqi, 14px); }
+.mini-alvo-texto b { font-size: clamp(17px, 7.5cqi, 32px); }
+.mini-alvo-texto small { font-size: clamp(12px, 3.8cqi, 16px); }
+.mini-barras { gap: 6px; }
+.mini-barra { height: clamp(5px, 1.6cqi, 9px); }
+.mini-ritmo div { padding: clamp(5px, 1.8cqi, 10px) clamp(6px, 2.2cqi, 12px); }
+.mini-ritmo dt { font-size: clamp(11px, 3.1cqi, 13px); }
+.mini-ritmo dd { font-size: clamp(14px, 4.6cqi, 21px); }
+.mini-rodape { font-size: clamp(13px, 3.6cqi, 15px); }
+/* Aparelho estreito: os níveis ganham a linha de baixo inteira, sem sobra à esquerda. */
+.aparelho { container-type: inline-size; container-name: aparelho; }
+@container aparelho (max-width: 740px) {
+  .cabeca-niveis { flex: 1 1 100%; margin-left: 0; }
+  .cabeca-niveis > .nivel-pill { flex: 1 1 auto; max-width: none; }
+  .cabeca-niveis > .carteira-pill { flex: 0 0 auto; }
+  .cabeca-niveis > .carteira-pill { gap: 8px; padding: 4px 9px; }
+  .cabeca-niveis .moeda + .moeda { padding-left: 8px; }
+  .cabeca-niveis > .nivel-pill { padding-right: 8px; column-gap: 5px; }
+}
+/* Janela baixa: os quatro cartões cabem sem rolar. */
+@media (max-height: 860px) {
+  .visao-geral { gap: 10px; }
+  .mini-aparelho { gap: 6px; padding: 9px 11px 10px; }
+  .mini-visor { gap: 5px; padding: 7px 10px; }
+  .mini-alvo { min-height: 0; }
+  .mini-ritmo div { padding: 4px 7px; }
+}
