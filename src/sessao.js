@@ -221,6 +221,8 @@ export class Sessao extends EventEmitter {
         this.conta = this.mesclar(m.estado ?? m);
         return;
       case 'market':
+        // Regras do anúncio que o jogo manda (diária do anúncio de pokémon e dias): para o simulador do hub.
+        if (m.taxaDiaria != null || m.diasMax != null) this.regrasMercado = { taxaDiaria: m.taxaDiaria ?? null, diasMin: m.diasMin ?? null, diasMax: m.diasMax ?? null };
         // Resposta da leitura do mercado (market.itens): só o resumo de preços interessa ao hub.
         if (m.aba === 'itens') this.emit('mercado', { nick: this.nick, resumo: m.resumo ?? {}, medias: m.medias ?? {}, em: this.agora() });
         // Tabela de Preços (market.historicoGlobal): vendas reais de pokémon dos últimos 30 dias.

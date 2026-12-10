@@ -5,6 +5,15 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.0.9',
+    itens: [
+      'Precificar meus pokémon (Mercado): o preço sugerido para anunciar cada pokémon da conta que pode ir ao Mercado, em ouro e em gemas, com a faixa da venda rápida até o mais alto, quanto você recebe sem a taxa e a raridade da nota.',
+      'Z-Move e golpe em área: os pokémon com esses golpes mostram também o valor "com os discos" (o sugerido mais o preço do disco de cada golpe no Mercado), porque as vendas do jogo não dizem se o pokémon tinha esses golpes.',
+      'Tendências de preço (Mercado): vendas por dia, preço típico e se o preço da espécie está subindo ou caindo, comparando pokémon de nota parecida, com a linha das últimas 4 semanas.',
+      'Simular anúncio (Mercado): digite o preço e veja a taxa do jogo (com as faixas em gemas), a diária do anúncio de pokémon e quanto sobra. Ou digite quanto quer receber e o hub diz por quanto anunciar.',
+    ],
+  },
+  {
     versao: '1.0.8',
     itens: [
       'Finanças (barra lateral): Extrato com o que entrou e saiu de ouro, gemas e diamantes por conta e por dia (caça, vendas no Mercado e ao NPC, loja de ouro, compras no Mercado, diamantes do voto e do Discord), Lucro realizado das revendas e Comparar contas lado a lado.',

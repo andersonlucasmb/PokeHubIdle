@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { ordenarVitrine } from '../src/mercado-potencial.js';
 import { LivroCaixa } from '../src/livro-caixa.js';
 import { Galeria } from '../src/galeria.js';
+import { avaliarPokemon } from '../src/avaliacao.js';
+import { sugestaoDeAnuncio, tendenciaDaEspecie, valorDosExtras } from '../src/precificador.js';
 // Dados de demonstração, só para revisar o visual (HUB_DEMO=1). Nunca usados com conta de verdade.
 const inicio = Date.now() - 47 * 60_000;
 let abates = 0;
@@ -611,4 +613,64 @@ export function rankingDemo() {
       l(5, 'Oddish', 40, ['GRASS', 'POISON'], 'Spearow', 610_000, 410, 'Spearow', 58_000, { inicial: true }),
     ],
   };
+}
+
+// ---------- Precificador (demonstração): vendas inventadas, contas de verdade ----------
+const DIA_DEMO = 86_400_000;
+function amostrasDemo(base, { n = 30, notaMedia = 6, inclinacao = 0.35, tendencia = 0, moeda = 'gold', agora = Date.now(), semente = 1, dias = 29 } = {}) {
+  let x = semente;
+  const r = () => { x = (x * 9301 + 49297) % 233280; return x / 233280; };
+  const saida = [];
+  for (let i = 0; i < n; i++) {
+    const d = r() * dias;
+    const nota = Math.round((notaMedia + (r() - 0.5) * 3) * 100) / 100;
+    const preco = Math.max(2, Math.round(base * Math.exp(inclinacao * (nota - notaMedia)) * (1 + tendencia * (1 - d / dias)) * (0.85 + r() * 0.3)));
+    saida.push({ em: agora - d * DIA_DEMO, preco, moeda, nota, nivel: 80 + Math.round(r() * 120), potencia: 2 });
+  }
+  return saida;
+}
+const ESPECIES_DEMO = [
+  { speciesId: 149, nome: 'Dragonite', shiny: false, lt: 60149, ouro: [3_000_000, 0.25, 7.5], gemas: [1500, 0.2, 7.5] },
+  { speciesId: 448, nome: 'Lucario', shiny: true, lt: 99001, ouro: null, gemas: [900, 0.05, 8] },
+  { speciesId: 133, nome: 'Eevee', shiny: false, lt: 60133, ouro: [300_000, -0.2, 5.5], gemas: [40, -0.1, 5.5] },
+  { speciesId: 94, nome: 'Gengar', shiny: false, lt: 60094, ouro: [1_400_000, 0, 6.5], gemas: [220, 0.1, 6.5] },
+  { speciesId: 291, nome: 'Ninjask', shiny: false, lt: 60291, ouro: [800_000, -0.05, 5], gemas: null, poucas: true },
+];
+function amostrasDaEspecieDemo(e, agora) {
+  const lista = [];
+  if (e.ouro) lista.push(...amostrasDemo(e.ouro[0], { tendencia: e.ouro[1], notaMedia: e.ouro[2], moeda: 'gold', agora, semente: e.speciesId, n: e.poucas ? 4 : 34 }));
+  if (e.gemas) lista.push(...amostrasDemo(e.gemas[0], { tendencia: e.gemas[1], notaMedia: e.gemas[2], moeda: 'orb', agora, semente: e.speciesId + 7, n: 22 }));
+  return lista;
+}
+export function tendenciasDemo(moeda = 'gold') {
+  const m = moeda === 'orb' ? 'orb' : 'gold';
+  const agora = Date.now();
+  const linhas = ESPECIES_DEMO.map((e) => ({ k: `${e.speciesId}:${e.shiny ? 1 : 0}`, speciesId: e.speciesId, shiny: e.shiny, nome: e.nome, looktypes: [e.lt], lidoEm: agora - 20 * 60_000, cortada: false, ...tendenciaDaEspecie(amostrasDaEspecieDemo(e, agora), { moeda: m, agora }) }))
+    .filter((x) => x.vendas > 0).sort((a, b) => b.vendas - a.vendas);
+  return { ok: true, moeda: m, linhas, especiesLidas: ESPECIES_DEMO.length, monitor: true };
+}
+const DISCOS_DEMO = { 'Dragon-Type TM Disk': { gold: 2_500_000, orb: 300 }, 'AoE TM Disk': { gold: 4_000_000, orb: 500 } };
+export function precificarDemo(nick = null) {
+  const agora = Date.now();
+  const meus = [
+    { id: 11, especie: 0, nivel: 120, nota: 8.4, potencia: 4, qualidade: 1.42, papel: 'equipe', extras: { zmove: 'Dragon', aoe: true } },
+    { id: 12, especie: 1, nivel: 80, nota: 9.05, potencia: 3, qualidade: 1.51, papel: 'ativo', extras: { zmove: null, aoe: false } },
+    { id: 13, especie: 2, nivel: 55, nota: 6.2, potencia: 2, qualidade: 1.2, papel: null, extras: { zmove: null, aoe: false }, evolucao: { nome: 'Umbreon', tipo: 'evolucao', lucro: 125_000, pedra: null } },
+    { id: 14, especie: 3, nivel: 140, nota: 6.9, potencia: 3, qualidade: 1.3, papel: null, extras: { zmove: null, aoe: true } },
+    { id: 15, especie: 4, nivel: 200, nota: 5.5, potencia: 5, qualidade: 1.58, papel: null, extras: { zmove: null, aoe: false }, semPreco: true },
+  ];
+  const linhas = meus.map((m) => {
+    const e = ESPECIES_DEMO[m.especie];
+    const extrasValor = valorDosExtras(m.extras, (nome) => DISCOS_DEMO[nome] ?? null);
+    const av = m.semPreco ? null : avaliarPokemon({ nota: m.nota, nivel: m.nivel, shiny: e.shiny, extras: m.extras }, amostrasDaEspecieDemo(e, agora));
+    const bloco = (b, moeda) => (b ? { ...b, sugestao: sugestaoDeAnuncio(b, moeda), comExtras: extrasValor?.[moeda] != null ? b.valor + extrasValor[moeda] : null } : null);
+    return {
+      id: m.id, nome: e.nome, speciesId: e.speciesId, shiny: e.shiny, looktypes: [e.lt], nivel: m.nivel, nota: m.nota, potencia: m.potencia, qualidade: m.qualidade,
+      extras: m.extras, papel: m.papel, precoLido: !m.semPreco, filaPos: m.semPreco ? 2 : null,
+      gold: bloco(av?.gold, 'gold'), orb: bloco(av?.orb, 'orb'), raridade: av?.raridade ?? null, vendas: av?.vendas ?? 0,
+      extrasValor, extrasNasVendas: false, evolucao: m.evolucao ?? null,
+    };
+  });
+  linhas.sort((a, b) => (b.gold?.valor ?? -1) - (a.gold?.valor ?? -1) || (b.orb?.valor ?? -1) - (a.orb?.valor ?? -1) || b.nota - a.nota);
+  return { ok: true, nick: nick ?? 'Treinador', linhas, total: linhas.length, mostrados: linhas.length, fora: { lendario: 1, inicial: 1, nivel: 14, nota: 22 }, monitor: true, fila: 3 };
 }

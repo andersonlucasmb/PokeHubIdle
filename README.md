@@ -22,6 +22,7 @@ App do seu PC que mantém a conta do PokeIdle caçando **sem abrir o jogo no nav
 - Automações opcionais do hub: voltar à hunt depois de desmaiar, chocar ovo, vender ao NPC pokémon do Depot (desligado por padrão) e reabastecer na loja de ouro.
 - **Finanças**: extrato de ouro, gemas e diamantes por conta e por dia, lucro realizado das revendas e comparação das contas.
 - **Shiny e drops raros**: a galeria de cada shiny capturado, shiny de ovo e drop raro.
+- **Preços dos pokémon**: preço sugerido para anunciar os seus pokémon (com Z-Move e golpe em área), tendência de preço por espécie e simulador de anúncio.
 
 ## Regras do jogo que o hub segue
 
@@ -126,6 +127,9 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Shiny e drops raros (Sua conta):** a galeria de cada shiny capturado, shiny de ovo e drop raro, com data, conta e hunt, com filtro e busca. Fica em `dados/galeria.json`.
 - **Meta de ouro (janela da conta > Resumo > Planejar nível e ouro):** diga quanto ouro quer ter e o hub mostra quando chega, pelo lucro por hora de agora (ouro da caça menos poções, revives e bolas).
 - **Avisos do Mercado que abrem a compra:** o aviso de item abaixo do alvo ou de oferta abre a compra já preenchida. O aviso novo de pokémon da vitrine (por ganho na revenda em ouro ou gemas, ou por nota final) faz o mesmo. A compra continua saindo só do seu clique em Confirmar.
+- **Precificar meus pokémon (Mercado):** os pokémon da conta que podem ir ao Mercado (nível 50+ e nota 3,5+), com o preço sugerido em ouro e em gemas pelas vendas reais da Tabela de Preços (mesma espécie e shiny, nota e nível parecidos, venda recente), a faixa da venda rápida até o mais alto, quanto você recebe sem a taxa, a raridade da nota e se evoluir rende mais. Pokémon com **Z-Move** ou **golpe em área** mostram também o valor "com os discos": as vendas do jogo não dizem se o pokémon tinha esses golpes, então o hub soma o preço do disco de cada golpe no Mercado (use como teto).
+- **Tendências de preço (Mercado):** das espécies que o hub já leu, vendas por dia, preço típico e se o preço está subindo ou caindo (últimos 7 dias contra os dias antes, comparando pokémon de nota parecida), com a linha das últimas 4 semanas. Em ouro ou em gemas.
+- **Simular anúncio (Mercado):** pokémon ou item, em ouro ou gemas: a taxa do jogo (com as faixas em gemas), a diária do anúncio de pokémon (paga em ouro, à vista, mesmo no anúncio em gemas) e quanto sobra. Ou diga quanto quer receber e o hub diz por quanto anunciar. O hub só calcula: anunciar é com você, no jogo.
 - **Atualizar a versão portátil com um clique:** o botão de atualização baixa o portátil novo para a mesma pasta, confere o SHA-256 publicado pelo GitHub e abre a versão nova.
 - **Ícones de reserva (Preferências > Aparência, ligado por padrão):** os ícones do jogo vêm sempre primeiro. Só quando um não carrega, o hub usa o sprite do projeto aberto [PokeAPI/sprites](https://github.com/PokeAPI/sprites), pelo número da Pokédex. Megas e formas especiais ficam com a pokébola. Cada sprite é baixado uma vez, só o que faltou, e fica em `dados/`: o repositório continua sem nenhuma imagem.
 - **Novidades:** depois de cada atualização, o hub mostra uma vez o que mudou. Para ver de novo: **Hub > Novidades**.

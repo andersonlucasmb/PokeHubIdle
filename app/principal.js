@@ -45,6 +45,7 @@ import { AvisosDeEventos, avisoDeHuntMelhor, avisoDeMensagem, huntsLiberadas } f
 import { curvaConfere, equipeComXpShare, planejarNivel, planejarOuro } from '../src/planejador.js';
 import { LivroCaixa, moedaDoJogo } from '../src/livro-caixa.js';
 import { Galeria } from '../src/galeria.js';
+import { extrasDoPokemon, precoParaReceber, simularAnuncio, sugestaoDeAnuncio, tendenciaDaEspecie, valorDosExtras } from '../src/precificador.js';
 import { ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote, retencaoRestante } from '../src/compras.js';
 import { LINK_DISCORD, RegistroDiscord, TEXTO_SITUACAO, codigoValido, ehAvisoDoDiscord, normalizarCodigo } from '../src/resgate-discord.js';
 import { Bandeja, notificar } from './bandeja.js';
@@ -1004,6 +1005,93 @@ function valorDaCaptura(c) {
   const opcoes = opcoesDeEvolucao({ pk: c, atual, destinos, avaliar: (id, pk) => avaliarNaEspecie(id, pk), precoPedra: precoDaPedra });
   return { ...atual, evolucoes: opcoes.slice(0, 3) };
 }
+// ---------- Precificador: preço para anunciar os seus pokémon, tendências e simulador ----------
+// As regras do anúncio (diária e dias) que o jogo mandou por último, em qualquer conta.
+function regrasDoMercadoAgora() {
+  for (const s of hub?.sessoes.values() ?? []) if (s.regrasMercado) return s.regrasMercado;
+  return null;
+}
+// Preço de um disco (Z-Move ou AoE) no Mercado: média de 7 dias com 3+ vendas; sem isso, o menor anúncio.
+function precoDoDisco(nome) {
+  if (!nome) return null;
+  const id = [...catalogoAgora().entries()].find(([, i]) => i.nome === nome)?.[0];
+  const l = id != null ? linhasDoMercadoAgora().get(id) : null;
+  if (!l) return null;
+  const um = (media, vendidos, min) => (media > 0 && vendidos >= 3 ? Math.round(media) : min > PRECO_PISO ? min : null);
+  return { gold: um(l.mediaGold, l.vendidosGold, l.minGold), orb: um(l.mediaOrb, l.vendidosOrb, l.minOrb) };
+}
+function blocoDaMoeda(av, moeda, extras, mod) {
+  if (!av) return null;
+  return { ...av, sugestao: sugestaoDeAnuncio(av, moeda, mod), comExtras: extras?.[moeda] != null ? av.valor + extras[moeda] : null };
+}
+/** Os pokémon de uma conta que podem ir ao Mercado (nível 50+, nota 3,5+), com o preço para anunciar. */
+function precificarConta(nick) {
+  const conta = hub?.sessoes.get(nick)?.conta;
+  if (!conta) return { ok: false, erro: 'Essa conta ainda não mandou os dados dela. Espere ela ficar online.' };
+  const mod = caca.jogo?.mod;
+  const especies = caca.jogo?.especies;
+  if (!especies) return { ok: false, erro: 'O catálogo do jogo ainda está carregando. Tente de novo em alguns segundos.' };
+  const fora = { lendario: 0, inicial: 0, nivel: 0, nota: 0 };
+  const aptos = [];
+  for (const p of Array.isArray(conta.pokemons) ? conta.pokemons : []) {
+    const speciesId = Number(p.speciesId);
+    if (mod?.mistico?.ehLendarioOuMitico?.(speciesId)) { fora.lendario++; continue; }
+    if (p.starter) { fora.inicial++; continue; }
+    if (!(Number(p.level) >= 50)) { fora.nivel++; continue; }
+    const nota = notaDaFicha({ speciesId, ivs: p.ivs, quality: p.quality, potencia: p.potencia, shiny: !!p.shiny });
+    if (!(nota >= 3.5)) { fora.nota++; continue; }
+    aptos.push({ p, speciesId, nota });
+  }
+  aptos.sort((a, b) => b.nota - a.nota);
+  // As espécies sem a Tabela de Preços lida entram na fila (na frente das capturas), como na vitrine.
+  if (mercado.config.ativo) for (const x of aptos.slice(0, 40)) pedirPrecosPk(x.speciesId, x.p.shiny, { naFrente: true });
+  const filas = posicoesNaFila();
+  const linhas = aptos.slice(0, 80).map(({ p, speciesId, nota }) => {
+    const extras = extrasDoPokemon(p);
+    const k = chavePk(speciesId, p.shiny);
+    const cache = avaliador.cache[k];
+    const av = cache ? avaliarPokemon({ nota, nivel: p.level, shiny: !!p.shiny, extras }, cache.amostras, { mod }) : null;
+    // Com vendas que dizem se o pokémon tinha Z-Move ou AoE, o valor já conta isso; sem elas, soma o disco.
+    const valorExtras = valorDosExtras(extras, precoDoDisco);
+    const somar = av?.vendasComExtras ? null : valorExtras;
+    let evolucao = null;
+    try {
+      const v = valorDaCaptura({ speciesId, nivel: Number(p.level), nota, shiny: !!p.shiny, ivs: p.ivs, qualidade: p.quality, potencia: p.potencia });
+      const melhor = v?.evolucoes?.find((e) => e.lucro > 0 && e.nivelOk);
+      if (melhor) evolucao = { nome: melhor.nome, tipo: melhor.tipo, lucro: melhor.lucro, pedra: melhor.pedra ?? null };
+    } catch { /* sem evolução */ }
+    return {
+      id: p.id, nome: p.nome ?? especies.get(speciesId)?.name ?? `#${speciesId}`, speciesId, shiny: !!p.shiny,
+      looktypes: [p.shiny ? p.lookShiny : null, p.looktype].map(Number).filter((x) => x > 1),
+      nivel: Number(p.level) || null, nota, potencia: Number(p.potencia) || 0, qualidade: Number(p.quality) || null,
+      extras, papel: p.id === conta.activeId ? 'ativo' : p.slot != null ? 'equipe' : null,
+      precoLido: !!cache, filaPos: cache ? null : filas.get(k) ?? null,
+      gold: blocoDaMoeda(av?.gold, 'gold', somar, mod), orb: blocoDaMoeda(av?.orb, 'orb', somar, mod),
+      raridade: av?.raridade ?? null, vendas: av?.vendas ?? 0, extrasValor: valorExtras, extrasNasVendas: !!av?.vendasComExtras, evolucao,
+    };
+  });
+  linhas.sort((a, b) => (b.gold?.valor ?? -1) - (a.gold?.valor ?? -1) || (b.orb?.valor ?? -1) - (a.orb?.valor ?? -1) || b.nota - a.nota);
+  return { ok: true, nick, linhas, total: aptos.length, mostrados: linhas.length, fora, monitor: !!mercado.config.ativo, fila: avaliador.fila.length + (avaliador.emAndamento ? 1 : 0) };
+}
+/** Tendência de preço das espécies que o hub já leu na Tabela de Preços. */
+function tendenciasDePreco(moeda) {
+  const m = moeda === 'orb' ? 'orb' : 'gold';
+  const agora = Date.now();
+  const especies = caca.jogo?.especies;
+  const linhas = [];
+  for (const [k, c] of Object.entries(avaliador.cache)) {
+    const [sid, sh] = k.split(':');
+    const speciesId = Number(sid);
+    const shiny = sh === '1';
+    const t = tendenciaDaEspecie(c.amostras, { moeda: m, agora });
+    if (!t.vendas) continue;
+    const esp = especies?.get(speciesId);
+    linhas.push({ k, speciesId, shiny, nome: esp?.name ?? c.nome ?? `#${speciesId}`, looktypes: [shiny ? esp?.lookShiny : null, esp?.looktype, 60000 + speciesId].map(Number).filter((x) => x > 1), lidoEm: c.em, cortada: (c.amostras?.length ?? 0) >= 90, ...t });
+  }
+  linhas.sort((a, b) => b.vendas - a.vendas);
+  return { ok: true, moeda: m, linhas, especiesLidas: Object.keys(avaliador.cache).length, monitor: !!mercado.config.ativo };
+}
+
 function rodadaPrecosPk() {
   if (!hub || modoDemo || !mercado.config.ativo || !caca.jogo?.especies) return;
   const agora = Date.now();
@@ -1984,6 +2072,21 @@ function registrarAcoes() {
   // Finanças: extrato (livro-caixa + ouro da caça do histórico), lucro realizado e as contas lado a lado.
   const diasValidos = (d) => ([7, 30, 90].includes(Number(d)) ? Number(d) : 30);
   const ouroDaCaca = () => Object.fromEntries(Object.entries(historico.dias).map(([dia, contas]) => [dia, Object.fromEntries(Object.entries(contas).map(([n, v]) => [n, v.ouro]))]));
+  ipcMain.handle('precos:meus', async (_e, nick) => {
+    if (modoDemo) return (await import('./demo.js')).precificarDemo(nick);
+    const n = typeof nick === 'string' && hub?.sessoes.has(nick) ? nick : contaPrincipal();
+    return n ? precificarConta(n) : { ok: false, erro: 'Nenhuma conta online.' };
+  });
+  ipcMain.handle('precos:tendencias', async (_e, moeda) => (modoDemo ? (await import('./demo.js')).tendenciasDemo(moeda) : tendenciasDePreco(moeda)));
+  ipcMain.handle('precos:simular', (_e, p = {}) => {
+    const mod = modoDemo ? null : caca.jogo?.mod;
+    const tipo = p?.tipo === 'item' ? 'item' : 'pokemon';
+    const moeda = p?.moeda === 'orb' ? 'orb' : 'gold';
+    const sim = simularAnuncio({ tipo, moeda, preco: Number(p?.preco) || 0, qtd: Number(p?.qtd) || 1, dias: Number(p?.dias) || 7, regras: modoDemo ? null : regrasDoMercadoAgora(), mod });
+    const qtd = Math.max(1, Math.floor(Number(p?.qtd) || 1));
+    const unit = Number(p?.receber) > 0 ? precoParaReceber({ liquido: Number(p.receber), tipo, moeda, qtd, mod }) : null;
+    return { ...sim, paraReceber: unit != null ? { liquido: Math.floor(Number(p.receber)), preco: unit, total: tipo === 'item' ? unit * qtd : unit } : null };
+  });
   ipcMain.handle('financas:extrato', async (_e, nick, dias) => {
     if (modoDemo) return (await import('./demo.js')).extratoDemo(nick, diasValidos(dias));
     const n = typeof nick === 'string' && hub?.sessoes.has(nick) ? nick : null;

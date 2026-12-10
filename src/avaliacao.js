@@ -185,7 +185,11 @@ export function amostrasDaTabela(linhas, { speciesId, shiny = false, notaDe = ()
     const preco = Number(l.bruto);
     if (!(preco > 0) || (l.moeda !== 'gold' && l.moeda !== 'orb')) continue;
     const nota = notaDe(f);
-    saida.push({ id: l.pokemonId ?? f.id ?? null, em: Number(l.em) || 0, preco, moeda: l.moeda, nota: Number.isFinite(nota) ? nota : null, nivel: Number(f.level) || null, potencia: Number(f.potencia) || 0 });
+    // Z-Move e golpe em área: só quando a venda traz esses campos (hoje a Tabela de Preços não traz).
+    const temExtras = ['tmElemental', 'tm_elemental', 'tmAoe', 'tm_aoe'].some((k) => k in f);
+    const aoe = f.tmAoe ?? f.tm_aoe;
+    const extras = temExtras ? { zmove: !!(f.tmElemental ?? f.tm_elemental), aoe: aoe === true || aoe === 'true' || aoe === 1 } : null;
+    saida.push({ id: l.pokemonId ?? f.id ?? null, em: Number(l.em) || 0, preco, moeda: l.moeda, nota: Number.isFinite(nota) ? nota : null, nivel: Number(f.level) || null, potencia: Number(f.potencia) || 0, ...(extras ? { extras } : {}) });
   }
   return saida;
 }
@@ -212,6 +216,7 @@ export function avaliarPokemon(pk, amostras, { agora = Date.now(), mod = null, m
   const nivel = Number(pk?.nivel ?? pk?.level) || null;
   if (!Number.isFinite(nota)) return null;
   const porMoeda = {};
+  let comExtras = 0;
   for (const moeda of ['gold', 'orb']) {
     const pares = [];
     let parecidas = 0;
@@ -223,7 +228,10 @@ export function avaliarPokemon(pk, amostras, { agora = Date.now(), mod = null, m
       const wNota = Math.exp(-((dn / 0.6) ** 2));
       const wIdade = 0.5 ** (Math.max(0, agora - a.em) / (10 * DIA));
       const wNivel = nivel && a.nivel ? Math.exp(-Math.abs(Math.log(a.nivel / nivel))) : 0.5;
-      pares.push([a.preco, wNota * wIdade * wNivel]);
+      // Venda que diz se tinha Z-Move ou AoE: a do mesmo jeito do seu pesa mais.
+      const wExtras = a.extras && pk?.extras ? (a.extras.zmove === !!pk.extras.zmove ? 1 : 0.35) * (a.extras.aoe === !!pk.extras.aoe ? 1 : 0.35) : 1;
+      if (a.extras) comExtras++;
+      pares.push([a.preco, wNota * wIdade * wNivel * wExtras]);
     }
     const m = medianaPonderada(pares);
     if (!m) continue;
@@ -237,6 +245,7 @@ export function avaliarPokemon(pk, amostras, { agora = Date.now(), mod = null, m
     orb: porMoeda.orb ?? null,
     raridade: comNota.length >= 10 ? { topPct: Math.max(1, Math.round((acima / comNota.length) * 100)), vendas: comNota.length } : null,
     vendas: amostras.length,
+    vendasComExtras: comExtras,
   };
 }
 

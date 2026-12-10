@@ -1775,6 +1775,7 @@ function executarAcao(acao) {
   else if (tipo === 'ranking') abrirRanking();
   else if (tipo === 'financas') abrirFinancas(qual);
   else if (tipo === 'galeria') abrirGaleria();
+  else if (tipo === 'precos') abrirPrecos(qual);
   else if (['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe', 'novidades', 'problema'].includes(tipo)) abrirAlvo(tipo);
 }
 lateral.addEventListener('click', (e) => {
@@ -3697,6 +3698,182 @@ $('financas-corpo').addEventListener('click', async (e) => {
 });
 $('financas-fechar').addEventListener('click', () => financasDialogo.close());
 financasDialogo.addEventListener('close', () => window.hub.sobreposicao(!!document.querySelector('dialog[open]')));
+
+// ---------- preços dos pokémon: precificar os seus, tendências e simulador de anúncio ----------
+// O hub só calcula: anunciar é sempre você, no jogo.
+const precosDialogo = $('precos');
+let precosAba = 'meus';
+let precosMoeda = 'gold';
+let precosDados = null;
+let precosBusca = '';
+let simEstado = { tipo: 'pokemon', moeda: 'gold', preco: '', qtd: 1, dias: 7, receber: '' };
+let simTimer = null;
+const NOME_MOEDA_PR = { gold: 'ouro', orb: 'gemas' };
+const PAPEL_PR = { ativo: 'caçando', equipe: 'na equipe' };
+async function abrirPrecos(aba = null) {
+  if (aba && ['meus', 'tendencias', 'simular'].includes(aba)) precosAba = aba;
+  if (!precosDialogo.open) { window.hub.sobreposicao(true); precosDialogo.showModal(); }
+  const sel = $('precos-conta');
+  const atual = sel.value;
+  const contas = dados?.contas ?? [];
+  sel.innerHTML = contas.map((c) => `<option value="${esc(c.nick)}" translate="no">${esc(c.nick)}</option>`).join('');
+  sel.value = contas.some((c) => c.nick === atual) ? atual : (contas.find((c) => c.principal)?.nick ?? contas[0]?.nick ?? '');
+  await carregarPrecos();
+}
+async function carregarPrecos() {
+  for (const b of document.querySelectorAll('#precos-abas [data-pr-aba]')) { const sim = b.dataset.prAba === precosAba; b.setAttribute('aria-pressed', String(sim)); b.setAttribute('aria-selected', String(sim)); b.tabIndex = sim ? 0 : -1; }
+  for (const b of document.querySelectorAll('#precos-moeda [data-moeda]')) b.setAttribute('aria-pressed', String(b.dataset.moeda === precosMoeda));
+  $('precos-conta-campo').hidden = precosAba !== 'meus';
+  $('precos-moeda').hidden = precosAba !== 'tendencias';
+  $('precos-status').textContent = '';
+  if (precosAba === 'simular') { precosDados = null; desenharSimulador(); return; }
+  precosDados = precosAba === 'meus' ? await window.hub.precosMeus($('precos-conta').value || null) : await window.hub.precosTendencias(precosMoeda);
+  desenharPrecos();
+}
+function desenharPrecos() {
+  const r = precosDados;
+  const corpo = $('precos-corpo');
+  if (!r?.ok) { corpo.innerHTML = `<div class="caca-estado">${esc(r?.erro ?? 'Sem dados.')}</div>`; return; }
+  corpo.innerHTML = precosAba === 'meus' ? htmlMeusPrecos(r) : htmlTendencias(r);
+  aplicarMedidas(corpo);
+  corpo.querySelectorAll('table.caca-tabela').forEach((t, i) => ligarTabela(t, `precos:${precosAba}:${i}`, { chips: [] }));
+}
+const situacaoDoPreco = (l, monitor) => (l.precoLido ? 'sem vendas parecidas'
+  : !monitor ? 'ligue o monitor do Mercado'
+    : l.filaPos === 0 ? 'lendo agora' : l.filaPos ? `na fila (${l.filaPos}º)` : 'na fila');
+function celulaSugerida(b, moeda, l, monitor) {
+  if (!b?.sugestao) return `<td class="n" data-v="-1"><small class="espera">${esc(b === null && l.precoLido && moeda === 'orb' && l.gold ? 'sem vendas em gemas' : situacaoDoPreco(l, monitor))}</small></td>`;
+  const s = b.sugestao;
+  const titulo = `Venda rápida: ${inteiro(s.rapido.preco)} · Sugerido: ${inteiro(s.sugerido.preco)} · Mais alto: ${inteiro(s.alto.preco)} (${NOME_MOEDA_PR[moeda]}). Você recebe, sem a taxa do jogo: ${inteiro(s.sugerido.liquido)}.`;
+  return `<td class="n pr-sug" data-v="${s.sugerido.preco}" title="${esc(titulo)}"><b>${compacto(s.sugerido.preco)}</b>${s.poucas ? ' <span class="contagem-mini" title="Menos de 5 vendas de nota parecida: o preço é só uma referência.">poucas</span>' : ''}
+    <small>${compacto(s.rapido.preco)} – ${compacto(s.alto.preco)}</small>${b.comExtras != null ? `<small class="pr-extras" title="O valor das vendas mais o preço do disco de cada golpe extra no Mercado.">com os discos: ${compacto(b.comExtras)}</small>` : ''}</td>`;
+}
+function htmlMeusPrecos(r) {
+  const seloExtras = (x) => `${x.zmove ? ` <span class="selo-variante pr-zmove" title="Este pokémon tem Z-Move ${esc(x.zmove)}">Z-Move ${esc(x.zmove)}</span>` : ''}${x.aoe ? ' <span class="selo-variante pr-aoe" title="Este pokémon tem golpe em área (AoE)">AoE</span>' : ''}`;
+  const linhas = r.linhas.map((l) => `<tr${l.papel === 'ativo' ? ' class="atual"' : ''}>
+      <td class="hunt">${icPk([...(l.looktypes ?? []), ltDoNome(l.nome)], 26)}<b>${esc(l.nome)}</b>${l.shiny ? ' <span class="marca-shiny">✦ shiny</span>' : ''}${seloExtras(l.extras ?? {})}
+        <small>${l.papel ? esc(PAPEL_PR[l.papel]) : ''}${l.evolucao ? `${l.papel ? ' · ' : ''}<span class="risco-ok" title="Lucro de ${l.evolucao.tipo === 'mega' ? 'fazer Mega' : 'evoluir'} e vender, já descontada a pedra">${l.evolucao.tipo === 'mega' ? 'Mega' : 'evoluir'} para ${esc(l.evolucao.nome)}: +${compacto(l.evolucao.lucro)}</span>` : ''}</small></td>
+      <td class="n" data-v="${l.nivel ?? 0}">${inteiro(l.nivel)}</td>
+      <td class="n" data-v="${l.nota}">${dec(l.nota)}</td>
+      ${celulaSugerida(l.gold, 'gold', l, r.monitor)}
+      ${celulaSugerida(l.orb, 'orb', l, r.monitor)}
+      <td class="n" data-v="${l.raridade?.topPct ?? 999}">${l.raridade ? `top ${inteiro(l.raridade.topPct)}%` : '—'}</td>
+      <td class="n" data-v="${l.vendas}">${inteiro(l.vendas)}</td>
+      <td>${l.gold?.sugestao || l.orb?.sugestao ? `<button type="button" class="botao-pequeno" data-simular="${l.id}" title="Abrir o simulador com o preço sugerido">Simular</button>` : ''}</td></tr>`);
+  const total = r.linhas.reduce((t, l) => t + (l.gold?.sugestao?.sugerido.preco ?? 0), 0);
+  const comPreco = r.linhas.filter((l) => l.gold?.sugestao || l.orb?.sugestao).length;
+  const f = r.fora ?? {};
+  const foraTxt = [f.nivel ? `${inteiro(f.nivel)} abaixo do nível 50` : null, f.nota ? `${inteiro(f.nota)} com nota abaixo de 3,5` : null, f.lendario ? `${inteiro(f.lendario)} lendário ou mítico (sem nota)` : null, f.inicial ? `${inteiro(f.inicial)} inicial` : null].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join(' · ');
+  return `<div class="caca-resumo">
+      <div><span class="rotulo">Podem ir ao Mercado</span><b>${inteiro(r.total)}</b><span class="rotulo">nível 50+ e nota 3,5+</span></div>
+      <div><span class="rotulo">Com preço</span><b>${inteiro(comPreco)}</b><span class="rotulo">${r.monitor ? (r.fila ? `${inteiro(r.fila)} espécies na fila de leitura` : 'Tabela de Preços em dia') : 'ligue o monitor do Mercado'}</span></div>
+      <div><span class="rotulo">Soma dos sugeridos</span><b>${compacto(total)}</b><span class="rotulo">em ouro, antes da taxa</span></div>
+    </div>
+    ${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Nota', n: true }, { t: 'Sugerido em ouro', n: true }, { t: 'Sugerido em gemas', n: true }, { t: 'Raridade', n: true }, { t: 'Vendas lidas', n: true }, ''], linhas, 'Nenhum pokémon desta conta pode ir ao Mercado agora (precisa de nível 50+ e nota 3,5+).')}
+    ${foraTxt ? `<p class="caca-nota pr-fora"><span>Fora da lista:</span> ${foraTxt}${r.total > r.mostrados ? ` <span>Mostrando os ${inteiro(r.mostrados)} de maior nota.</span>` : ''}</p>` : ''}
+    <p class="caca-nota">Sugerido: a mediana das vendas reais dos últimos 30 dias (Tabela de Preços do jogo) da mesma espécie e shiny, pesando nota parecida, nível parecido e venda recente. Embaixo, a faixa típica: venda rápida (25% das vendas saíram por menos) até o mais alto (75%). Passe o mouse para ver quanto você recebe sem a taxa do jogo. Raridade: em quantos % das vendas da espécie a nota era igual ou maior.</p>
+    <p class="caca-nota">Z-Move e golpe em área: as vendas da Tabela de Preços não dizem se o pokémon tinha esses golpes. Por isso o hub mostra também o valor "com os discos": o sugerido mais o preço, no Mercado, do disco de cada golpe extra (média de 7 dias, ou o menor anúncio). É o que um comprador gastaria para pôr o golpe num pokémon igual: use como teto.</p>`;
+}
+function graficoSemanas(semanas, moeda) {
+  const vals = semanas.map((s) => s.preco).filter((v) => v > 0);
+  if (vals.length < 2) return '<small class="espera">—</small>';
+  const max = Math.max(...vals);
+  const min = Math.min(...vals);
+  const y = (v) => (max === min ? 10 : 18 - ((v - min) / (max - min)) * 16).toFixed(1);
+  const pts = semanas.map((s, i) => (s.preco > 0 ? `${(4 + i * 20).toFixed(0)},${y(s.preco)}` : null)).filter(Boolean).join(' ');
+  const titulo = `Preço típico por semana (${NOME_MOEDA_PR[moeda]}), da mais antiga para a mais nova: ${semanas.map((s) => (s.preco ? inteiro(s.preco) : '—')).join('; ')}`;
+  return `<svg class="pr-semanas" viewBox="0 0 68 20" role="img" aria-label="${esc(titulo)}"><title>${esc(titulo)}</title><polyline points="${pts}"/>${semanas.map((s, i) => (s.preco > 0 ? `<circle cx="${4 + i * 20}" cy="${y(s.preco)}" r="1.8"/>` : '')).join('')}</svg>`;
+}
+function textoTendencia(t) {
+  if (t.poucas || t.variacao == null) return '<span class="contagem-mini" title="Menos de 3 vendas em uma das duas janelas.">poucas vendas</span>';
+  const v = t.variacao;
+  const cls = v >= 3 ? 'risco-ok' : v <= -3 ? 'fin-saida' : '';
+  const seta = v >= 3 ? '▲' : v <= -3 ? '▼' : '=';
+  const janela = t.janela === '7d' ? 'últimos 7 dias contra os dias antes' : 'metade mais recente das vendas lidas contra a mais antiga';
+  return `<span class="${cls}" title="Pokémon de nota parecida: ${janela} (${inteiro(t.recentes)} e ${inteiro(t.anteriores)} vendas)">${seta} ${v > 0 ? '+' : v < 0 ? '−' : ''}${dec(Math.abs(v), 1)}%</span>`;
+}
+function htmlTendencias(r) {
+  const busca = precosBusca.trim().toLowerCase();
+  const lista = r.linhas.filter((l) => !busca || l.nome.toLowerCase().includes(busca));
+  const linhas = lista.map((l) => `<tr>
+      <td class="hunt">${icPk([...(l.looktypes ?? []), ltDoNome(l.nome)], 24)}<b>${esc(l.nome)}</b>${l.shiny ? ' <span class="marca-shiny">✦ shiny</span>' : ''}${l.cortada ? '<small title="Espécie muito vendida: o hub lê as vendas mais recentes, não os 30 dias inteiros.">vendas mais recentes</small>' : ''}</td>
+      <td class="n" data-v="${l.vendas}">${inteiro(l.vendas)}</td>
+      <td class="n" data-v="${l.porDia ?? 0}">${l.porDia != null ? dec(l.porDia, 1) : '—'}</td>
+      <td class="n" data-v="${l.tipico ?? 0}">${compacto(l.tipico)}</td>
+      <td class="n" data-v="${l.variacao ?? -1e9}">${textoTendencia(l)}</td>
+      <td>${graficoSemanas(l.semanas, r.moeda)}</td>
+      <td data-v="${l.lidoEm ?? 0}"><small>${l.lidoEm ? esc(dataCurta(l.lidoEm)) : '—'}</small></td></tr>`);
+  return `<div class="pr-filtros"><label class="caca-campo">Espécie <input type="search" id="precos-busca" value="${esc(precosBusca)}" placeholder="Procurar pelo nome" autocomplete="off"></label></div>
+    ${tabela(['Espécie', { t: 'Vendas', n: true }, { t: 'Por dia', n: true }, { t: `Preço típico (${NOME_MOEDA_PR[r.moeda]})`, n: true }, { t: 'Tendência', n: true }, 'Semanas', 'Lido em'], linhas, busca ? 'Nenhuma espécie com esse nome.' : `Nenhuma venda em ${NOME_MOEDA_PR[r.moeda]} lida ainda. ${r.monitor ? 'O hub lê a Tabela de Preços das espécies das suas capturas, da vitrine e de Precificar.' : 'Ligue o monitor do Mercado para o hub ler a Tabela de Preços.'}`)}
+    <p class="caca-nota">Vendas reais dos últimos 30 dias (Tabela de Preços do jogo), das ${inteiro(r.especiesLidas)} espécies que o hub já leu; a lista cresce conforme você usa as capturas, a vitrine e o Precificar. Preço típico: a mediana das vendas. Tendência: o preço de pokémon de nota parecida (o hub ajusta pela nota) nos últimos 7 dias contra os dias antes. Semanas: o mesmo preço, semana a semana, da mais antiga para a mais nova.</p>`;
+}
+// ---------- simulador de anúncio ----------
+function desenharSimulador() {
+  const s = simEstado;
+  const corpo = $('precos-corpo');
+  const pk = s.tipo === 'pokemon';
+  corpo.innerHTML = `<div class="sim-grade">
+    <form class="sim-form" id="sim-form" novalidate>
+      <div class="caca-ordem" role="group" aria-label="O que vai anunciar" id="sim-tipo"><button type="button" data-tipo="pokemon" aria-pressed="${pk}">Pokémon</button><button type="button" data-tipo="item" aria-pressed="${!pk}">Item</button></div>
+      <div class="caca-ordem" role="group" aria-label="Moeda" id="sim-moeda"><button type="button" data-sm="gold" aria-pressed="${s.moeda === 'gold'}">Ouro</button><button type="button" data-sm="orb" aria-pressed="${s.moeda === 'orb'}">Gemas</button></div>
+      <label class="caca-campo">${pk ? 'Preço do anúncio' : 'Preço de cada unidade'} <input type="number" id="sim-preco" min="2" step="1" inputmode="numeric" value="${esc(s.preco)}" placeholder="ex.: 1000000"></label>
+      ${pk ? `<label class="caca-campo">Dias do anúncio <input type="number" id="sim-dias" min="1" max="30" step="1" value="${esc(s.dias)}"></label>` : `<label class="caca-campo">Quantidade <input type="number" id="sim-qtd" min="1" step="1" value="${esc(s.qtd)}"></label>`}
+      <label class="caca-campo">Quero receber <input type="number" id="sim-receber" min="1" step="1" inputmode="numeric" value="${esc(s.receber)}" placeholder="opcional"></label>
+    </form>
+    <div class="sim-resultado" id="sim-resultado" aria-live="polite"></div>
+  </div>
+  <p class="caca-nota">As contas são as da tela de anúncio do jogo: taxa de 15% em ouro; em gemas, 15% para item e, para pokémon, por faixa do valor (13% até 500, 10% de 500 a 5.000 e 7,5% acima), arredondada para cima. Anúncio de pokémon paga diária em ouro, à vista, também quando o preço é em gemas; os dias pagos não voltam se o pokémon for vendido ou o anúncio cancelado antes. Item não paga diária. O hub só calcula: anunciar é com você, no jogo.</p>`;
+  calcularSimulacao();
+}
+async function calcularSimulacao() {
+  const s = simEstado;
+  const alvo = $('sim-resultado');
+  if (!alvo) return;
+  if (!(Number(s.preco) > 0) && !(Number(s.receber) > 0)) { alvo.innerHTML = '<div class="caca-estado">Digite o preço do anúncio (ou quanto quer receber).</div>'; return; }
+  const r = await window.hub.simularAnuncio({ tipo: s.tipo, moeda: s.moeda, preco: Number(s.preco) || 0, qtd: Number(s.qtd) || 1, dias: Number(s.dias) || 7, receber: Number(s.receber) || 0 });
+  if (!$('sim-resultado')) return;
+  const m = NOME_MOEDA_PR[s.moeda];
+  const receber = r.paraReceber ? `<div class="sim-receber"><span class="rotulo">Para receber ${inteiro(r.paraReceber.liquido)} ${m}</span><b>anuncie por ${inteiro(r.paraReceber.preco)}</b>${s.tipo === 'item' ? `<span class="rotulo">cada unidade · ${inteiro(r.paraReceber.total)} no total</span>` : '<span class="rotulo">já com a taxa do jogo</span>'}</div>` : '';
+  if (!r.ok) { alvo.innerHTML = `${receber}${Number(s.preco) > 0 ? `<div class="caca-estado">${esc(r.erro)}</div>` : ''}`; return; }
+  const faixas = r.faixas?.length ? `<table class="caca-tabela sim-faixas"><thead><tr><th scope="col">Faixa</th><th scope="col" class="n">%</th><th scope="col" class="n">Taxa</th></tr></thead><tbody>${r.faixas.map((f) => `<tr><td>${inteiro(f.de)} a ${f.ate != null ? inteiro(f.ate) : 'mais'}</td><td class="n">${dec(f.pct, 1)}%</td><td class="n">${dec(f.valor, 2)}</td></tr>`).join('')}</tbody></table>` : '';
+  const diaria = r.diaria ? `<div><span class="rotulo">Diária do anúncio</span><b class="fin-saida">−${compacto(r.diaria.total)}</b><span class="rotulo">${inteiro(r.diaria.porDia)} ouro × ${inteiro(r.diaria.dias)} ${r.diaria.dias === 1 ? 'dia' : 'dias'}, à vista</span></div>` : '';
+  const resultado = s.moeda === 'gold'
+    ? `<div><span class="rotulo">Sobra em ouro</span><b class="${r.resultadoOuro < 0 ? 'fin-saida' : 'risco-ok'}">${r.resultadoOuro < 0 ? '−' : ''}${compacto(Math.abs(r.resultadoOuro))}</b><span class="rotulo">${r.diaria ? 'o que recebe menos a diária' : 'o que recebe na venda'}</span></div>`
+    : `<div><span class="rotulo">Resultado</span><b class="risco-ok">+${compacto(r.resultadoGemas)} gemas</b><span class="rotulo">${r.diaria ? `e −${compacto(r.diaria.total)} de ouro da diária` : 'sem diária'}</span></div>`;
+  alvo.innerHTML = `${receber}<div class="caca-resumo">
+      <div><span class="rotulo">Total do anúncio</span><b>${compacto(r.total)}</b><span class="rotulo">${m}${r.tipo === 'item' ? ` · ${inteiro(r.qtd)} × ${inteiro(r.unitario)}` : ''}</span></div>
+      <div><span class="rotulo">Taxa do jogo</span><b class="fin-saida">−${compacto(r.taxa)}</b><span class="rotulo">${dec(r.pctEfetivo, 2)}% do total</span></div>
+      <div><span class="rotulo">Você recebe</span><b>${compacto(r.liquido)}</b><span class="rotulo">${m}, se vender</span></div>
+      ${diaria}${resultado}
+    </div>${faixas}`;
+}
+function agendarSimulacao() { clearTimeout(simTimer); simTimer = setTimeout(calcularSimulacao, 250); }
+$('precos-corpo').addEventListener('input', (e) => {
+  if (e.target.id === 'precos-busca') { precosBusca = e.target.value; clearTimeout(simTimer); simTimer = setTimeout(() => { const pos = e.target.selectionStart; desenharPrecos(); const b = $('precos-busca'); if (b) { b.focus(); b.setSelectionRange(pos, pos); } }, 250); return; }
+  const campos = { 'sim-preco': 'preco', 'sim-qtd': 'qtd', 'sim-dias': 'dias', 'sim-receber': 'receber' };
+  if (campos[e.target.id]) { simEstado[campos[e.target.id]] = e.target.value; agendarSimulacao(); }
+});
+$('precos-corpo').addEventListener('click', (e) => {
+  const tipo = e.target.closest('#sim-tipo [data-tipo]');
+  if (tipo) { simEstado.tipo = tipo.dataset.tipo; desenharSimulador(); return; }
+  const moeda = e.target.closest('#sim-moeda [data-sm]');
+  if (moeda) { simEstado.moeda = moeda.dataset.sm; desenharSimulador(); return; }
+  const b = e.target.closest('[data-simular]');
+  if (b && precosDados?.linhas) {
+    const l = precosDados.linhas.find((x) => String(x.id) === b.dataset.simular);
+    const m = l?.gold?.sugestao ? 'gold' : l?.orb?.sugestao ? 'orb' : 'gold';
+    simEstado = { ...simEstado, tipo: 'pokemon', moeda: m, preco: String(l?.[m]?.sugestao?.sugerido.preco ?? ''), receber: '' };
+    precosAba = 'simular';
+    carregarPrecos();
+    $('precos-status').textContent = l ? `Simulando ${l.nome}${l.shiny ? ' shiny' : ''} pelo preço sugerido em ${NOME_MOEDA_PR[m]}.` : '';
+  }
+});
+$('precos-corpo').addEventListener('submit', (e) => e.preventDefault());
+$('precos-abas').addEventListener('click', (e) => { const b = e.target.closest('[data-pr-aba]'); if (b) { precosAba = b.dataset.prAba; carregarPrecos(); } });
+$('precos-moeda').addEventListener('click', (e) => { const b = e.target.closest('[data-moeda]'); if (b) { precosMoeda = b.dataset.moeda; carregarPrecos(); } });
+$('precos-conta').addEventListener('change', carregarPrecos);
+$('precos-fechar').addEventListener('click', () => precosDialogo.close());
+precosDialogo.addEventListener('close', () => window.hub.sobreposicao(!!document.querySelector('dialog[open]')));
 
 // ---------- galeria: shiny e drops raros ----------
 const galeriaDialogo = $('galeria');

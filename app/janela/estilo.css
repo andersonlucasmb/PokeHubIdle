@@ -1294,3 +1294,26 @@ kbd { display: inline-block; min-width: 20px; padding: 2px 6px; border-radius: 5
 .alerta-pk { margin-top: 2px; }
 .alerta-pk .alerta-pk-num { width: 110px; }
 #plano-ouro { width: 150px; }
+
+/* ---------- 1.0.9: preços dos pokémon (precificar, tendências e simulador) ---------- */
+.precos-dialogo { width: min(1180px, calc(100vw - 48px)); }
+.precos-dialogo .caca-cabeca { flex-wrap: wrap; gap: 8px 12px; }
+.precos-dialogo td.hunt small { display: block; color: var(--texto-suave); font-size: 12px; margin-top: 2px; }
+.precos-dialogo td.pr-sug small { display: block; color: var(--texto-suave); font-size: 12px; white-space: nowrap; }
+.precos-dialogo td.pr-sug small.pr-extras { color: var(--ambar); }
+.selo-variante.pr-zmove { background: #4a2a10; color: #ffd9a8; box-shadow: inset 0 0 0 1px #c27a2c; }
+.selo-variante.pr-aoe { background: #10324a; color: #bfe4ff; box-shadow: inset 0 0 0 1px #3d8cc2; }
+.pr-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; }
+.pr-filtros input[type="search"] { min-width: 220px; }
+.pr-semanas { display: block; width: 72px; height: 22px; overflow: visible; }
+.pr-semanas polyline { fill: none; stroke: var(--ambar); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.pr-semanas circle { fill: var(--ambar); }
+.sim-grade { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+.sim-form { display: grid; gap: 12px; }
+.sim-form .caca-campo { display: grid; gap: 4px; }
+.sim-form input[type="number"] { width: 100%; max-width: 260px; }
+.sim-resultado .caca-resumo { margin-top: 0; }
+.sim-receber { display: grid; gap: 2px; margin-bottom: 12px; padding: 10px 14px; border-radius: 10px; background: var(--petroleo-claro); }
+.sim-receber b { font-size: 18px; }
+.sim-faixas { max-width: 420px; margin-top: 10px; }
+@media (max-width: 760px) { .sim-grade { grid-template-columns: minmax(0, 1fr); } }

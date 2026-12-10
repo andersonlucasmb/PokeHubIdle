@@ -71,6 +71,9 @@
           <p class="lat-titulo-flutuante">Mercado</p>
           <button type="button" data-acao="mercado">Itens observados</button>
           <button type="button" data-acao="mercado-pokemon">Pokémon à venda</button>
+          <button type="button" data-acao="precos:meus">Precificar meus pokémon</button>
+          <button type="button" data-acao="precos:tendencias">Tendências de preço</button>
+          <button type="button" data-acao="precos:simular">Simular anúncio</button>
         </div>
       </div>
       <div class="lat-grupo lat-unico" data-grupo="atividade">
@@ -614,6 +617,24 @@
     </div>
     <p class="caca-status" id="financas-status" role="status" aria-live="polite"></p>
     <div class="caca-corpo" id="financas-corpo"></div>
+  </dialog>
+
+  <dialog class="caca precos-dialogo" id="precos" aria-labelledby="precos-titulo">
+    <div class="caca-cabeca">
+      <h2 id="precos-titulo">Preços dos pokémon</h2>
+      <label class="caca-campo" id="precos-conta-campo">Conta <select id="precos-conta"></select></label>
+      <div class="caca-ordem" role="group" aria-label="Moeda" id="precos-moeda" hidden><button type="button" data-moeda="gold" aria-pressed="true">Ouro</button><button type="button" data-moeda="orb" aria-pressed="false">Gemas</button></div>
+      <button type="button" class="caca-fechar" id="precos-fechar">Fechar</button>
+    </div>
+    <div class="abas-linha">
+      <div class="abas" role="tablist" aria-label="Seções dos preços" id="precos-abas">
+        <button type="button" role="tab" data-pr-aba="meus" aria-pressed="true">Meus pokémon</button>
+        <button type="button" role="tab" data-pr-aba="tendencias" aria-pressed="false">Tendências</button>
+        <button type="button" role="tab" data-pr-aba="simular" aria-pressed="false">Simular anúncio</button>
+      </div>
+    </div>
+    <p class="caca-status" id="precos-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo" id="precos-corpo"></div>
   </dialog>
 
   <dialog class="caca galeria-dialogo" id="galeria" aria-labelledby="galeria-titulo">

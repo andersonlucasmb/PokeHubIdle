@@ -214,7 +214,29 @@ secao('11. Comprar no Mercado', 'Sempre com o seu clique em Confirmar', 'compra-
     'Em Gemas, só com a opção ligada em <b>Preferências › Compras</b> (desligada por padrão).',
 ], 'O hub avisa quando o vendedor é uma conta sua. Se a conta pedir o código de duas etapas, a compra termina na janela do jogo.')
 
-secao('12. Finanças: Extrato', 'O que entrou e saiu de ouro, gemas e diamantes', 'financas-extrato', [
+secao('12. Precificar meus pokémon', 'Por quanto anunciar cada pokémon da conta', 'precos-meus', [
+    'Abra <b>Mercado › Precificar meus pokémon</b> e escolha a conta.',
+    'A lista traz os pokémon que podem ir ao Mercado (nível 50+ e nota 3,5+), com o <b>sugerido</b> em ouro e em gemas.',
+    'Embaixo do sugerido, a faixa: da venda rápida ao mais alto. Passe o mouse para ver quanto você recebe sem a taxa.',
+    'Pokémon com <b>Z-Move</b> ou <b>AoE</b> mostram também o valor "com os discos" (o sugerido mais o preço do disco no Mercado).',
+    'Aperte <b>Simular</b> para abrir o simulador com o preço sugerido.',
+], 'O preço vem das vendas reais dos últimos 30 dias (Tabela de Preços). Com o monitor do Mercado ligado, o hub lê as espécies que faltam.')
+
+secao('13. Tendências de preço', 'A espécie está subindo ou caindo?', 'precos-tendencias', [
+    'Abra <b>Mercado › Tendências de preço</b> e escolha ouro ou gemas.',
+    'Cada espécie lida mostra as vendas, quantas por dia e o preço típico.',
+    'A <b>tendência</b> compara pokémon de nota parecida nos últimos 7 dias contra os dias antes.',
+    'A linha mostra o preço semana a semana, da mais antiga para a mais nova. Procure a espécie pelo nome.',
+])
+
+secao('14. Simular anúncio', 'Taxa, diária e quanto sobra, antes de anunciar', 'precos-simular', [
+    'Abra <b>Mercado › Simular anúncio</b>. Escolha pokémon ou item, e ouro ou gemas.',
+    'Digite o preço: o hub mostra a taxa do jogo, quanto você recebe e, no pokémon, a diária do anúncio.',
+    'Em gemas, a taxa do pokémon é por faixa (13%, 10% e 7,5%): a tabela mostra cada faixa.',
+    'Em <b>Quero receber</b>, digite o valor e o hub diz por quanto anunciar.',
+], 'A diária do anúncio de pokémon é paga em ouro, à vista, mesmo no anúncio em gemas, e não volta se vender antes. O hub só calcula: anunciar é com você.')
+
+secao('15. Finanças: Extrato', 'O que entrou e saiu de ouro, gemas e diamantes', 'financas-extrato', [
     'Abra <b>Finanças › Extrato</b> na barra lateral.',
     'Escolha a conta (ou todas) e o período: 7, 30 ou 90 dias.',
     'O gráfico mostra o que entrou e o que saiu em cada dia; as tabelas separam por categoria: caça, vendas no Mercado e ao NPC, '
@@ -222,39 +244,39 @@ secao('12. Finanças: Extrato', 'O que entrou e saiu de ouro, gemas e diamantes'
     'Tudo fica no seu PC, em dados/livro-caixa.json.',
 ])
 
-secao('13. Finanças: Lucro realizado', 'Quanto cada revenda deu de verdade', 'financas-lucro', [
+secao('16. Finanças: Lucro realizado', 'Quanto cada revenda deu de verdade', 'financas-lucro', [
     'Abra <b>Finanças › Lucro realizado</b>.',
     'Cada venda no Mercado aparece ligada à compra do mesmo item, com o lucro já sem a taxa do jogo.',
     'Quando só há uma compra possível, o hub liga sozinho. Nas outras, escolha a compra na lista.',
     'Para desfazer uma ligação, use <b>Desligar</b>.',
 ])
 
-secao('14. Finanças: Comparar contas', 'As contas lado a lado', 'financas-comparar', [
+secao('17. Finanças: Comparar contas', 'As contas lado a lado', 'financas-comparar', [
     'Abra <b>Finanças › Comparar contas</b>.',
     'A tabela mostra, por conta: tempo online, XP e XP/h, ouro da caça e ouro/h, vendas, gasto e o resultado em ouro.',
     'No fim da linha: capturas, shinies e quedas no período. Use para ver qual conta rende mais e qual cai mais.',
 ], 'Com menos de 15 minutos online no período, o ritmo por hora fica em branco.')
 
-secao('15. Shiny e drops raros', 'A galeria da conta', 'galeria', [
+secao('18. Shiny e drops raros', 'A galeria da conta', 'galeria', [
     'Abra <b>Shiny e drops raros</b> em Sua conta.',
     'Cada shiny capturado, shiny de ovo e drop raro aparece com data, conta e hunt.',
     'Filtre por tipo, conta e período, ou busque pelo nome.',
 ])
 
-secao('16. Diamantes do Discord', 'Resgatar o código do servidor oficial', 'conta-discord', [
+secao('19. Diamantes do Discord', 'Resgatar o código do servidor oficial', 'conta-discord', [
     'No Discord do jogo, copie o código do canal <b>#reedem-codes</b> (tag IDLE ou convites).',
     'Na janela da conta, abra a aba <b>Discord</b>, cole o código e aperte <b>Resgatar</b>.',
     'A aba mostra o que o jogo respondeu e como está a tag IDLE.',
 ], 'O hub não entra no seu Discord, não clica no bot e não lê o seu privado. O código vale uma vez só.')
 
-secao('17. Preferências', 'Idioma, temas, avisos, compras e ícones', 'prefs', [
+secao('20. Preferências', 'Idioma, temas, avisos, compras e ícones', 'prefs', [
     'Abra <b>Hub › Preferências</b>.',
     'Em <b>Aparência</b>, escolha o idioma (português, inglês ou espanhol) e o tema de cor.',
     '<b>Ícones de reserva</b> (ligado): só quando o ícone do jogo não carrega, o hub usa o sprite do PokeAPI.',
     'Ligue ou desligue os avisos, o Discord e o Telegram, as compras em Gemas e o ícone na bandeja.',
 ])
 
-secao('18. Apoie o projeto', 'O hub é gratuito; qualquer doação é bem-vinda', 'apoie', [
+secao('21. Apoie o projeto', 'O hub é gratuito; qualquer doação é bem-vinda', 'apoie', [
     'Aperte <b>♥ Apoie</b> no topo da tela.',
     'Aponte a câmera do app do banco para o QR Code, ou copie o Pix copia e cola ou a chave.',
     'Confira o nome (Anderson Lucas Moreira) no app do banco antes de confirmar.',
