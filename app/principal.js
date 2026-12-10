@@ -46,7 +46,7 @@ import { curvaConfere, equipeComXpShare, planejarNivel, planejarOuro } from '../
 import { LivroCaixa, moedaDoJogo } from '../src/livro-caixa.js';
 import { Galeria } from '../src/galeria.js';
 import { extrasDoPokemon, precoParaReceber, simularAnuncio, sugestaoDeAnuncio, tendenciaDaEspecie, valorDosExtras } from '../src/precificador.js';
-import { ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote, retencaoRestante } from '../src/compras.js';
+import { avisoDaCompra, ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote, retencaoRestante } from '../src/compras.js';
 import { LINK_DISCORD, RegistroDiscord, TEXTO_SITUACAO, codigoValido, ehAvisoDoDiscord, normalizarCodigo } from '../src/resgate-discord.js';
 import { Bandeja, notificar } from './bandeja.js';
 import { ImagensDoJogo, registrarEsquema } from './imagens.js';
@@ -606,6 +606,8 @@ function receberResultadoDeCompra(nick, e) {
   salvarCompras();
   lancarCompra(r);
   log(`${nick}: compra no Mercado (${r.descricao}): ${TEXTO_ESTADO[r.estado] ?? r.estado}${r.detalhe ? ` (${r.detalhe})` : ''}`);
+  const aviso = avisoDaCompra(r);
+  if (aviso) mostrarAviso(aviso);
 }
 // Compra que o jogo confirmou vira saída no livro-caixa (com a quantidade, para o lucro de quando vender).
 function lancarCompra(r) {
@@ -719,7 +721,7 @@ function receberAvisoDoJogo({ nick, chave, params }) {
 
 function rodadaCompras() {
   const mexidas = compras.vencer();
-  if (mexidas.length) { salvarCompras(); for (const r of mexidas) log(`${r.nick}: compra no Mercado (${r.descricao}): sem resposta do jogo; confira no Mercado do jogo`); }
+  if (mexidas.length) { salvarCompras(); for (const r of mexidas) { log(`${r.nick}: compra no Mercado (${r.descricao}): sem resposta do jogo; confira no Mercado do jogo`); const aviso = avisoDaCompra(r); if (aviso) mostrarAviso(aviso); } }
   const antes = JSON.stringify(resgates.lista.slice(0, 5));
   resgates.vencer();
   if (JSON.stringify(resgates.lista.slice(0, 5)) !== antes) salvarResgates();

@@ -3,6 +3,13 @@
 // Nomes do jogo (pokémon, itens, golpes) ficam em inglês, como no próprio jogo.
 window.I18N_DICIONARIO = {
   en: {
+    "Capturas nesta sessão · {n} shiny": "Catches this session · {n} shiny",
+    "Capturas nesta sessão": "Catches this session",
+    "Capturas nesta sessão · {n} por hora": "Catches this session · {n} per hour",
+    "Capturas nesta sessão · {n} por hora · {n} shiny": "Catches this session · {n} per hour · {n} shiny",
+    "Resultado das compras no Mercado feitas pelo hub (feita, em parte, perdida no sorteio ou recusada)": "Result of Market purchases made by the hub (done, partial, lost in the draw or refused)",
+    "Aviso das compras feitas pelo hub: compra feita, feita em parte, perdida no sorteio, recusada ou sem resposta (Preferências > Avisos).": "Notice for purchases made by the hub: done, partially done, lost in the draw, refused or no answer (Preferences > Notices).",
+    "Visão geral: o cartão de cada conta mostra as capturas da sessão (passe o mouse para ver por hora e os shinies).": "Overview: each account's card shows the session's catches (hover to see per hour and the shinies).",
     "Z-Move {*}": "Z-Move {*}",
     "AoE": "AoE",
     "Precificar meus pokémon": "Price my pokémon",
@@ -1604,6 +1611,13 @@ window.I18N_DICIONARIO = {
     "{n} · {*}": "{n} · {*}"
   },
   es: {
+    "Capturas nesta sessão · {n} shiny": "Capturas en esta sesión · {n} shiny",
+    "Capturas nesta sessão": "Capturas en esta sesión",
+    "Capturas nesta sessão · {n} por hora": "Capturas en esta sesión · {n} por hora",
+    "Capturas nesta sessão · {n} por hora · {n} shiny": "Capturas en esta sesión · {n} por hora · {n} shiny",
+    "Resultado das compras no Mercado feitas pelo hub (feita, em parte, perdida no sorteio ou recusada)": "Resultado de las compras en el Mercado hechas por el hub (hecha, en parte, perdida en el sorteo o rechazada)",
+    "Aviso das compras feitas pelo hub: compra feita, feita em parte, perdida no sorteio, recusada ou sem resposta (Preferências > Avisos).": "Aviso de las compras hechas por el hub: hecha, hecha en parte, perdida en el sorteo, rechazada o sin respuesta (Preferencias > Avisos).",
+    "Visão geral: o cartão de cada conta mostra as capturas da sessão (passe o mouse para ver por hora e os shinies).": "Vista general: la tarjeta de cada cuenta muestra las capturas de la sesión (pasa el ratón para ver por hora y los shinies).",
     "Z-Move {*}": "Z-Move {*}",
     "AoE": "AoE",
     "Precificar meus pokémon": "Precio de mis pokémon",

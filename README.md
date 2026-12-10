@@ -113,7 +113,7 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Votar:** mostra quando o voto do IdleHub libera em cada conta e avisa. O botão abre a página no seu navegador; votar é com você.
 - **Discord:** em Preferências, cole o webhook de um canal seu e escolha quais avisos vão para lá (chega no celular). O endereço fica cifrado no PC. Mensagem privada vai sem o conteúdo.
 - **Leveza:** limite de quadros por segundo na tela do jogo e recarga das lives de tempos em tempos (uma por vez).
-- **Visão geral das contas (Ctrl G):** cada conta num mini aparelho, lado a lado e ocupando a coluna inteira (2 × 2 com quatro contas): o pokémon que está caçando, os níveis, XP/h, ouro/h, estoque e ouro. Clicar no cartão abre a conta. Desligada, a tela volta a ser a de sempre.
+- **Visão geral das contas (Ctrl G):** cada conta num mini aparelho, lado a lado e ocupando a coluna inteira (2 × 2 com quatro contas): o pokémon que está caçando, os níveis, XP/h, ouro/h, abates/h, as capturas da sessão, estoque e ouro. Clicar no cartão abre a conta. Desligada, a tela volta a ser a de sempre.
 - **Histórico (janela da conta > Histórico):** 7, 30 ou 90 dias de XP, ouro, capturas e horas online, o desempenho de cada hunt e a linha do tempo das quedas. Fica em `dados/historico.json`.
 - **Meus pokémons para farm (Caçar > Meus pokémons para farm):** a melhor hunt liberada de cada pokémon da conta (o ativo, a equipe e os de maior nível, até 20), em XP/h e ouro/h, com filtro por elemento.
 - **Telegram:** os avisos marcados na coluna Celular vão também para um bot seu (token cifrado no cofre). No shiny e no drop raro, o aviso do Discord e do Telegram leva o ícone do jogo.
@@ -134,7 +134,7 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Ícones de reserva (Preferências > Aparência, ligado por padrão):** os ícones do jogo vêm sempre primeiro. Só quando um não carrega, o hub usa o sprite do projeto aberto [PokeAPI/sprites](https://github.com/PokeAPI/sprites), pelo número da Pokédex. Megas e formas especiais ficam com a pokébola. Cada sprite é baixado uma vez, só o que faltou, e fica em `dados/`: o repositório continua sem nenhuma imagem.
 - **Novidades:** depois de cada atualização, o hub mostra uma vez o que mudou. Para ver de novo: **Hub > Novidades**.
 - **Relatar um problema (Hub > Relatar um problema):** salva um relatório de erro em texto (versão, sistema e as últimas linhas do registro) para anexar no GitHub. Sessões, senhas, cookies, o webhook, e-mails, o seu usuário do PC e os nicks ficam de fora; a janela mostra o texto inteiro antes. O hub não envia nada sozinho.
-- Avisos novos: venda no mercado (gemas, ouro ou os dois), mensagem privada, voto liberado e objetivo vencendo.
+- Avisos novos: venda no mercado (gemas, ouro ou os dois), resultado das compras feitas pelo hub (feita, em parte, perdida no sorteio, recusada ou sem resposta), mensagem privada, voto liberado e objetivo vencendo.
 - As explicações de cada aba (como a conta é feita, de onde vem cada número) ficam fechadas em **ⓘ Como funciona**, embaixo de cada área. Status e avisos continuam à vista.
 - **Prey:** as cartelas de hoje entram no **Onde caçar** e nas **Capturas**. Dano e defesa contam só na luta contra a espécie da cartela; a captura multiplica só ela, junto com os boosts, até o teto. O **Spawn** só marca a hunt (Prey +N/onda): o jogo não diz o tamanho das ondas, então o hub não soma os extras na estimativa.
 

@@ -22,6 +22,7 @@ export const TIPOS_AVISO = [
   ['melhorHunt', 'Hunt melhor liberada quando o treinador sobe de nível'],
   ['termos', 'Termos de Uso novos para aceitar no jogo, ou guild fora do corte da Guerra de Guilds'],
   ['venda', 'Venda de um anúncio seu no mercado da comunidade'],
+  ['compra', 'Resultado das compras no Mercado feitas pelo hub (feita, em parte, perdida no sorteio ou recusada)'],
   ['mensagem', 'Mensagem privada de outro jogador (amigo ou comércio)'],
   ['voto', 'Voto do IdleHub liberado de novo'],
   ['objetivos', 'Objetivo da sua lista vencendo em 1 h sem marcar'],
@@ -29,7 +30,7 @@ export const TIPOS_AVISO = [
 ];
 // Quais avisos de venda: dos dois tipos, só em gemas ou só em ouro.
 // Os que vão para o Discord quando você liga ele (dá para mudar cada um).
-const DISCORD_PADRAO = new Set(['conta', 'lives', 'shiny', 'drop', 'venda', 'mensagem', 'voto', 'objetivos']);
+const DISCORD_PADRAO = new Set(['conta', 'lives', 'shiny', 'drop', 'venda', 'compra', 'mensagem', 'voto', 'objetivos']);
 export const MOEDAS_VENDA = ['ambas', 'gemas', 'ouro'];
 
 export const PREFS_PADRAO = Object.freeze({

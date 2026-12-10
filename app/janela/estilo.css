@@ -1121,7 +1121,7 @@ details.info { display: none; }
 .mini-barra { display: block; height: 5px; border: 2px solid var(--madeira-linha, #480e1e); border-radius: 4px; background: rgba(0, 0, 0, .25); box-sizing: content-box; overflow: hidden; }
 .mini-barra > span { display: block; height: 100%; width: 0; background: var(--ambar); background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, .22) 0 4px, transparent 4px 8px); }
 .mini-barra.pokemon > span { background-color: var(--verde); }
-.mini-ritmo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
+.mini-ritmo { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; margin: 0; }
 .mini-ritmo div { padding: 5px 8px; border-radius: 8px; background: var(--petroleo-claro); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .35), 0 0 0 1px var(--madeira-linha, transparent); min-width: 0; }
 .mini-ritmo dt { font-size: 11px; color: var(--texto-suave); }
 .mini-ritmo dd { margin: 0; font-family: var(--titulo-fonte, inherit); font-size: 14px; white-space: nowrap; }

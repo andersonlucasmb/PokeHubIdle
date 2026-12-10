@@ -5,6 +5,13 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.0.10',
+    itens: [
+      'Aviso das compras feitas pelo hub: compra feita, feita em parte, perdida no sorteio, recusada ou sem resposta (Preferências > Avisos).',
+      'Visão geral: o cartão de cada conta mostra as capturas da sessão (passe o mouse para ver por hora e os shinies).',
+    ],
+  },
+  {
     versao: '1.0.9',
     itens: [
       'Precificar meus pokémon (Mercado): o preço sugerido para anunciar cada pokémon da conta que pode ir ao Mercado, em ouro e em gemas, com a faixa da venda rápida até o mais alto, quanto você recebe sem a taxa e a raridade da nota.',

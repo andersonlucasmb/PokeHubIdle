@@ -201,3 +201,27 @@ export const TEXTO_ESTADO = {
   codigo: 'precisa do código (termine no jogo)',
   'sem-resposta': 'sem resposta',
 };
+
+/**
+ * Aviso do Windows com o resultado de uma compra feita pelo hub (ela leva até 2 min por causa do sorteio, e a
+ * janela de compra pode já estar fechada). null = estado que não avisa (ainda esperando o jogo).
+ */
+export function avisoDaCompra(r) {
+  if (!r || ['enviada', 'sorteio'].includes(r.estado)) return null;
+  const moeda = r.moeda === 'orb' ? 'gemas' : 'de ouro';
+  const valor = (v) => `${inteiro(v).toLocaleString('pt-BR')} ${moeda}`;
+  const desc = String(r.descricao || 'item').slice(0, 80);
+  const textos = {
+    comprada: r.tipo === 'lote' ? `${inteiro(r.qtdComprada ?? r.qtd).toLocaleString('pt-BR')} × ${desc} por ${valor(r.valor)}.` : `${desc} por ${valor(r.valor)}.${r.detalhe ? ` ${r.detalhe.charAt(0).toUpperCase()}${r.detalhe.slice(1)}.` : ''}`,
+    parcial: `${inteiro(r.qtdComprada).toLocaleString('pt-BR')} de ${inteiro(r.qtd).toLocaleString('pt-BR')} × ${desc} por ${valor(r.valor)}${r.detalhe ? `: ${r.detalhe}` : ''}.`,
+    nada: `${desc}: nada comprado${r.detalhe ? ` (${r.detalhe})` : ''}.`,
+    perdeu: `${desc}: outro jogador levou no sorteio. Nada foi cobrado.`,
+    recusada: `${desc}: ${r.detalhe ?? 'o jogo recusou'}.`,
+    codigo: `${desc}: a conta pede o código de duas etapas. Termine a compra na janela do jogo.`,
+    'sem-resposta': `${desc}: o jogo não respondeu. Confira no Mercado do jogo.`,
+  };
+  const titulos = { comprada: 'compra feita', parcial: 'compra feita em parte', nada: 'compra não saiu', perdeu: 'compra perdida no sorteio', recusada: 'compra recusada', codigo: 'compra precisa do código', 'sem-resposta': 'compra sem resposta' };
+  if (!textos[r.estado]) return null;
+  return { tipo: 'compra', titulo: `${r.nick}: ${titulos[r.estado]}`, texto: textos[r.estado], alvo: 'hub' };
+}
+

@@ -3101,6 +3101,7 @@ function cartaoDaConta(c) {
       <div><dt>XP/h</dt><dd>${r.xpTreinadorH ? compacto(r.xpTreinadorH) : '—'}</dd></div>
       <div><dt>Ouro/h</dt><dd>${r.ouroH ? compacto(r.ouroH) : '—'}</dd></div>
       <div><dt>Abates/h</dt><dd>${r.abatesH ? inteiro(r.abatesH) : '—'}</dd></div>
+      <div title="${esc(`Capturas nesta sessão${r.capturasH != null ? ` · ${inteiro(r.capturasH)} por hora` : ''}${c.metricas?.shinies ? ` · ${inteiro(c.metricas.shinies)} shiny` : ''}`)}"><dt>Capturas</dt><dd>${c.metricas?.capturas != null ? inteiro(c.metricas.capturas) : '—'}${c.metricas?.shinies ? ' <span class="marca-shiny">✦</span>' : ''}</dd></div>
     </dl>
     <div class="mini-rodape">
       <span class="mini-estoque${classeEstoque(est?.pocoes, est?.autoPocao)}" title="Poções">${est?.pocaoPrincipal ? icItem(est.pocaoPrincipal.id, 16) : ''}${est?.temEstoque ? inteiro(est?.pocoes?.qtd ?? 0) : '—'} <small>${dura(est?.pocoes)}</small></span>
