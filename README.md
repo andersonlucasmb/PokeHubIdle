@@ -10,7 +10,7 @@ App do seu PC que mantém a conta do PokeIdle caçando **sem abrir o jogo no nav
 
 - **Telinha da conta**: um visor que mostra a caça ao vivo (o que está enfrentando, abates, capturas, shiny), o ritmo por hora e os bônus ativos.
 - **Ver o jogo**: troca a telinha pela tela oficial do jogo quando você quiser olhar; ao voltar, a conexão leve retoma sozinha.
-- **Lives** (desligadas por padrão): até 2 da Twitch e 2 da Kick em telinhas mudas e na menor qualidade, com saldo de pontos, pontos por hora e os pacotes de horas dos bônus. Canais onde você é sub vêm primeiro.
+- **Lives** (desligadas por padrão): até 2 da Twitch e 2 da Kick, mudas, na menor qualidade e, por padrão, sem imagem (o player toca escondido; o botão Ver vídeo mostra), com saldo de pontos, pontos por hora e os pacotes de horas dos bônus. Canais onde você é sub vêm primeiro.
 - **Torre Eterna e Guerra de Guilds (só leitura)**: relógio da entrada do dia da Torre e aviso quando a guild fica fora do corte das 64.
 - **Aviso dos Termos novos**: avisa quando uma conta ainda não aceitou a versão nova dos Termos do jogo (o aceite é sempre você, no jogo).
 - **Idiomas**: português, inglês e espanhol (Preferências › Aparência).
@@ -91,7 +91,9 @@ As lives vêm **desligadas**. Para ligar, aperte **Ligar as lives** (ou o botão
 2. Em **Automático**, o hub abre as lives oficiais que o jogo indicar como ao vivo (no máximo 2 por plataforma, porque elas só pagam pontos em 2 por vez). Na **Kick**, antes de abrir ou trocar cada live, ele espera um tempo sorteado entre 30 s e 2 min. Essa espera não esconde nada da Kick: o risco descrito acima continua o mesmo. Você também pode escolher uma live fixa em cada telinha.
 3. **Sou sub:** marque a ★ embaixo da telinha nos canais em que você é inscrito. No Automático, eles vêm primeiro.
 4. Embaixo de cada telinha: saldo de pontos, pontos por hora, baús e os bônus do PokeIdle que dá para resgatar (com o maior pacote de horas que o saldo já paga).
-5. **⚙ Opções**, no alto da coluna: entrar na Twitch e na Kick, modo leve, o baú e o **Como funciona** das lives.
+5. **⚙ Opções**, no alto da coluna: entrar na Twitch e na Kick, modo leve, **lives sem imagem**, o baú e o **Como funciona** das lives.
+   - **Lives sem imagem (1.1.1, ligado por padrão, em teste):** o player de cada live continua tocando escondido, porque é ele que conta como assistindo; só o vídeo deixa de ser desenhado na janela. O botão **Ver vídeo** em cada telinha mostra a imagem só daquela live.
+   - **Qualidade da Kick (1.1.1):** o seletor da Kick passou a valer. O hub escolhe a qualidade no player da Kick (160p por padrão); em **Auto**, a própria Kick decide. Ele só escolhe a qualidade: não pausa, não mexe no volume e não clica em nada.
 
 As telinhas e os chats escondidos só navegam dentro da Twitch e da Kick. Um link de fora, nas janelas Assistir e Resgatar, abre no seu navegador.
 

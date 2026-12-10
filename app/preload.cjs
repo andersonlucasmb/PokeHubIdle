@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('hub', {
   marcarSub: (plataforma, canal, sim) => ipcRenderer.invoke('lives:sub', { plataforma, canal, sim }),
   pegarBau: (ligado) => ipcRenderer.invoke('lives:bau', ligado),
   modoLeve: (ligado) => ipcRenderer.invoke('lives:leve', ligado),
+  mostrarVideo: (ligado) => ipcRenderer.invoke('lives:mostrarVideo', ligado),
+  verVideo: (lugar, sim) => ipcRenderer.invoke('lives:verVideo', lugar, sim),
   resgatar: (lugar) => ipcRenderer.invoke('lives:resgatar', lugar),
   escolherLive: (lugar, escolha) => ipcRenderer.invoke('lives:escolher', lugar, escolha),
   assistirLive: (lugar) => ipcRenderer.invoke('lives:assistir', lugar),

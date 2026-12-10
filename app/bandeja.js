@@ -23,6 +23,7 @@ export class Bandeja {
 
   // Refaz o menu só quando o texto muda (o Windows pisca o menu aberto se ele for trocado à toa).
   atualizar({ dica = 'PokeIdle Hub', linhas = [], avisosLigados = true }) {
+    if (this.tray.isDestroyed()) return; // o hub está fechando: uma rodada atrasada não mexe mais na bandeja
     const assinatura = JSON.stringify([dica, linhas, avisosLigados]);
     if (assinatura === this.assinatura) return;
     this.assinatura = assinatura;
@@ -42,6 +43,7 @@ export class Bandeja {
 
   // Balão da bandeja: reserva para quando a notificação do Windows não sai.
   balao(titulo, texto) {
+    if (this.tray.isDestroyed()) return;
     try { this.tray.displayBalloon({ title: titulo, content: texto, iconType: 'info', respectQuietTime: true }); } catch { /* sem balão */ }
   }
 

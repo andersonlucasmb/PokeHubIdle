@@ -137,7 +137,7 @@ function abrirInfo(botao) {
   let notas;
   if (botao.classList.contains('solto')) {
     notas = [];
-    for (let x = botao.nextElementSibling; x?.matches?.('p.caca-nota:not(.fica)'); x = x.nextElementSibling) notas.push(x);
+    for (let x = botao.nextElementSibling; x?.matches?.('p.caca-nota:not(.fica)'); x = x.nextElementSibling) if (!x.hidden) notas.push(x);
   } else {
     notas = notasAVista(botao.closest('dialog'));
   }
@@ -145,7 +145,8 @@ function abrirInfo(botao) {
   const titulo = botao.closest('dialog')?.querySelector('.caca-cabeca h2')?.textContent?.trim();
   $('info-popup-titulo').textContent = titulo ? `Como funciona · ${titulo}` : 'Como funciona';
   const corpo = $('info-popup-corpo');
-  corpo.replaceChildren(...notas.map((n) => { const c = n.cloneNode(true); c.removeAttribute('id'); c.classList.add('fica'); return c; }));
+  // Só as classes do popup: uma classe do lugar de origem (ex.: lives-nota, que some em tela baixa) não pode esconder o texto aqui.
+  corpo.replaceChildren(...notas.map((n) => { const c = n.cloneNode(true); c.removeAttribute('id'); c.className = 'caca-nota fica'; return c; }));
   const pop = $('info-popup');
   if (!pop.open) {
     // Sem outra janela aberta, a tela do jogo ficaria por cima do popup: some enquanto ele está aberto.
@@ -650,15 +651,11 @@ const emSegundos = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60)
 function opcoesDeQualidade(tela, l) {
   const sel = tela.querySelector('.sel-qualidade');
   if (document.activeElement === sel) return;
-  if (tela.dataset.plataforma === 'kick') {
-    if (!sel.options.length) sel.innerHTML = '<option value="auto">Auto</option>';
-    sel.disabled = true;
-    sel.title = 'A Kick escolhe a qualidade sozinha pelo tamanho da telinha';
-    sel.closest('label').hidden = false;
-    return;
-  }
-  if (!sel.options.length) sel.innerHTML = QUALIDADES_TWITCH.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  // Kick: o hub escolhe a qualidade no player dela (1.1.1); "Auto" deixa a Kick decidir.
+  const kick = tela.dataset.plataforma === 'kick';
+  if (!sel.options.length) sel.innerHTML = QUALIDADES_TWITCH.map(([v, t]) => `<option value="${v}">${kick && v === 'maxima' ? 'Auto' : t}</option>`).join('');
   sel.value = l?.escolha?.qualidade ?? '160p';
+  sel.title = kick ? (l?.qualidadeKick && l.qualidadeKick !== 'auto' ? `Tocando em ${l.qualidadeKick}` : 'Em Auto, a Kick escolhe a qualidade') : '';
 }
 
 const relogio = (ms) => {
@@ -756,6 +753,7 @@ function desenharLives() {
   $('lives-desligadas').hidden = ligadas;
   if (document.activeElement !== $('bau') && !$('aviso-bau').open) $('bau').checked = dados.pegarBau === true;
   $('modo-leve').setAttribute('aria-pressed', String(!!dados.modoLeve));
+  $('sem-imagem').setAttribute('aria-pressed', String(dados.mostrarVideo === false));
 
   document.querySelectorAll('.tela').forEach((tela, i) => {
     const l = lives[i];
@@ -768,6 +766,10 @@ function desenharLives() {
     tela.querySelector('.resgatar').disabled = !l?.canal;
     tela.querySelector('.assistir').disabled = !l?.canal;
     tela.querySelector('.assistir').textContent = l?.assistindo ? 'Ver janela' : 'Assistir';
+    // Lives sem imagem: "Ver vídeo" na faixa da telinha; com o vídeo aberto, "Esconder vídeo" embaixo dele.
+    const semImagem = dados.mostrarVideo === false && !!l?.canal && !l?.assistindo;
+    tela.querySelector('.ver-video').hidden = !semImagem || !!l?.verVideo;
+    tela.querySelector('.esconder-video').hidden = !semImagem || !l?.verVideo;
     const sub = tela.querySelector('.sub');
     sub.setAttribute('aria-pressed', String(!!l?.sub));
     sub.setAttribute('aria-label', l?.sub ? `Você é sub em ${l?.canal}: clique para desmarcar` : `Marcar: sou sub em ${l?.canal ?? 'este canal'}`);
@@ -776,24 +778,37 @@ function desenharLives() {
     if (!l?.canal) {
       tela.dataset.ocupada = 'false';
       tela.dataset.vazia = 'true';
+      tela.dataset.semVideo = 'false';
       const escolha = l?.escolha?.canal ?? 'off';
-      video.textContent = l?.espera ? `Abrindo ${l.espera.canal} em ${emSegundos(l.espera.emS)} (espera do Automático da Kick).`
+      textoDoVideo(video, l?.espera ? `Abrindo ${l.espera.canal} em ${emSegundos(l.espera.emS)} (espera do Automático da Kick).`
         : escolha === 'off' ? 'Desligada.' : !dados.contas.length
-          ? 'As lives aparecem depois que a conta entra.' : `Nenhuma live oficial da ${nomePlataforma} livre agora.`;
+          ? 'As lives aparecem depois que a conta entra.' : `Nenhuma live oficial da ${nomePlataforma} livre agora.`);
       trocarHTML(situacao, '');
       return;
     }
     tela.dataset.vazia = 'false';
-    tela.dataset.ocupada = l.assistindo ? 'false' : 'true';
-    video.textContent = l.assistindo ? 'Aberta numa janela com som. A telinha volta quando você fechar a janela.' : '';
+    const semVideo = !l.assistindo && l.video === false;
+    tela.dataset.semVideo = String(semVideo);
+    tela.dataset.ocupada = l.assistindo || semVideo ? 'false' : 'true';
+    const qualidade = l.plataforma === 'kick' ? (l.qualidadeKick && l.qualidadeKick !== 'auto' ? ` · ${l.qualidadeKick.replace(/^(\d+p)\d*$/, '$1')}` : '') : ` · ${(l.escolha?.qualidade ?? '160p').replace('maxima', 'máxima')}`;
+    textoDoVideo(video, l.assistindo ? 'Aberta numa janela com som. A telinha volta quando você fechar a janela.'
+      : semVideo ? `Sem imagem${qualidade}` : '');
+    video.title = semVideo ? 'A live toca escondida e conta pontos do mesmo jeito. Para ver, aperte Ver vídeo.' : '';
     trocarHTML(situacao, situacaoDaLive(l, nomePlataforma));
   });
   const n = lives.filter((l) => l.canal).length;
   $('lives-nota').textContent = n
     ? 'Sem som: o player fica com o volume ligado (para contar como assistindo) e o hub silencia a janela. Cada plataforma só paga pontos em 2 lives por vez. Na Twitch os pontos e o baú chegam na hora; ' + (dados.modoLeve ? 'modo leve: o chat da Kick só abre a cada 3 min para ler o saldo.' : 'na Kick o saldo é lido a cada minuto.') + ' O resgate é você quem faz, em Resgatar.'
     : 'O hub abre sozinho as lives oficiais que estiverem no ar (na Kick, depois de uma espera de 30 s a 2 min), ou a que você escolher em cada telinha.';
+  $('lives-nota-video').hidden = !n || dados.mostrarVideo !== false;
   ajustarVideos();
   enviarLimitesDasLives();
+}
+
+// Texto da área do vídeo (telinha vazia, aberta numa janela ou sem imagem), sem apagar o botão Ver vídeo.
+function textoDoVideo(video, texto) {
+  const span = video.querySelector('.tela-video-texto');
+  if (span.textContent !== texto) span.textContent = texto;
 }
 
 // O vídeo é dimensionado pela altura que sobra na coluna, para as duas fileiras caberem sem rolar:
@@ -805,7 +820,7 @@ function ajustarVideos() {
   const grade = $('lives-grade');
   if (coluna.dataset.ligadas !== 'true') return;
   const telas = [...grade.querySelectorAll('.tela')];
-  const ocupadas = (t) => t.dataset.vazia !== 'true';
+  const ocupadas = (t) => t.dataset.vazia !== 'true' && t.dataset.semVideo !== 'true';
   const estilo = getComputedStyle(coluna);
   const gapGrade = parseFloat(getComputedStyle(grade).rowGap) || 16;
   const topoGrade = grade.getBoundingClientRect().top - coluna.getBoundingClientRect().top + coluna.scrollTop - parseFloat(estilo.borderTopWidth || 0);
@@ -851,6 +866,14 @@ document.querySelectorAll('.tela').forEach((tela, i) => {
     botao.focus();
   });
   tela.querySelector('.assistir').addEventListener('click', () => window.hub.assistirLive(i));
+  const alternarVideo = async (ver) => {
+    const r = await window.hub.verVideo(i, ver);
+    if (dados.lives?.[i]) { dados.lives[i].verVideo = !!r; dados.lives[i].video = dados.mostrarVideo !== false || !!r; }
+    desenharLives();
+    tela.querySelector(r ? '.esconder-video' : '.ver-video').focus();
+  };
+  tela.querySelector('.ver-video').addEventListener('click', () => alternarVideo(true));
+  tela.querySelector('.esconder-video').addEventListener('click', () => alternarVideo(false));
   tela.querySelector('.sel-qualidade').addEventListener('change', (ev) => {
     window.hub.escolherLive(i, { qualidade: ev.target.value });
     ev.target.blur();
@@ -1070,6 +1093,13 @@ $('aviso-lives-cancelar').addEventListener('click', () => $('aviso-lives').close
 $('aviso-lives-ligar').addEventListener('click', async () => {
   $('aviso-lives').close();
   await ligarLives(true);
+});
+$('sem-imagem').addEventListener('click', async (ev) => {
+  const semImagem = ev.currentTarget.getAttribute('aria-pressed') !== 'true';
+  ev.currentTarget.setAttribute('aria-pressed', String(semImagem));
+  dados.mostrarVideo = await window.hub.mostrarVideo(!semImagem);
+  for (const l of dados.lives ?? []) { if (dados.mostrarVideo) l.video = true; else { l.verVideo = false; l.video = false; } }
+  desenharLives();
 });
 $('modo-leve').addEventListener('click', async (ev) => {
   const ligar = ev.currentTarget.getAttribute('aria-pressed') !== 'true';
@@ -3710,7 +3740,7 @@ let precosBusca = '';
 let simEstado = { tipo: 'pokemon', moeda: 'gold', preco: '', qtd: 1, dias: 7, receber: '' };
 let simTimer = null;
 const NOME_MOEDA_PR = { gold: 'ouro', orb: 'gemas' };
-const PAPEL_PR = { ativo: 'caçando', equipe: 'na equipe' };
+const PAPEL_PR = { ativo: 'caçando', equipe: 'na equipe', colecao: 'na Coleção (destrave no jogo para anunciar)' };
 async function abrirPrecos(aba = null) {
   if (aba && ['meus', 'tendencias', 'simular'].includes(aba)) precosAba = aba;
   if (!precosDialogo.open) { window.hub.sobreposicao(true); precosDialogo.showModal(); }

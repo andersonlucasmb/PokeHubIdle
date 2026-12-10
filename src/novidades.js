@@ -5,6 +5,21 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.1.1',
+    itens: [
+      'Lives sem imagem (em teste, ligado): o player de cada live continua tocando escondido, porque é ele que conta como assistindo, mas o vídeo não é mais desenhado na janela. O botão Ver vídeo, em cada telinha, mostra a imagem só daquela live. Para voltar ao jeito antigo: Lives > Opções > Lives sem imagem.',
+      'Kick em 160p: o seletor de qualidade da Kick passou a valer. O hub escolhe a qualidade no player da Kick (160p por padrão); em Auto, a própria Kick decide.',
+    ],
+  },
+  {
+    versao: '1.1.0',
+    itens: [
+      'Bateria de testes de desempenho, bugs e visual: 10 min com as janelas abrindo e fechando sem parar, sem vazamento de memória (núcleo estável em ~155 MB, tela em ~145 MB) e com processador abaixo de 3%; tela conferida em 7 tamanhos, 2 temas e 3 idiomas.',
+      'Correções: o "Como funciona" das lives aparecia vazio em telas baixas; o Precificar não contava o refino na nota do pokémon (a nota e o preço sugerido ficavam abaixo do que o jogo mostra); um aviso podia tentar mexer no ícone da bandeja depois de o hub fechar.',
+      'Precificar meus pokémon: os pokémon travados na Coleção aparecem marcados (destrave no jogo antes de anunciar).',
+    ],
+  },
+  {
     versao: '1.0.10',
     itens: [
       'Aviso das compras feitas pelo hub: compra feita, feita em parte, perdida no sorteio, recusada ou sem resposta (Preferências > Avisos).',

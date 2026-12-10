@@ -94,6 +94,13 @@ const CONFERIR = `
       problemas.push({ tipo: s.textOverflow === 'ellipsis' ? 'texto com reticências' : 'texto cortado', el: caminho(el), texto: el.textContent.trim().slice(0, 60) });
     }
   }
+  // Janela aberta sem nada para ler (ex.: popup "Como funciona" com o texto escondido por CSS).
+  const popupInfo = document.querySelector('dialog#info-popup[open]');
+  if (popupInfo) {
+    const corpo = popupInfo.querySelector('#info-popup-corpo');
+    const textoVisivel = [...(corpo?.querySelectorAll('*') ?? [])].some((el) => visivel(el) && el.textContent.trim());
+    if (!textoVisivel) problemas.push({ tipo: 'popup vazio', el: '#info-popup' });
+  }
   if (dialogo) {
     const r = dialogo.getBoundingClientRect();
     if (r.top < -1 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || r.left < -1) problemas.push({ tipo: 'diálogo não cabe', el: nome(dialogo), caixa: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)], janela: [innerWidth, innerHeight] });

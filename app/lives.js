@@ -6,11 +6,13 @@
 
 import { BrowserWindow, View, WebContentsView, app, session, shell } from 'electron';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { escreverSeguro } from '../src/arquivos.js';
 import { join } from 'node:path';
 import { distribuirLives } from './lives-regras.js';
 import { amostrasRecentes, lerSaldo, ritmoDaLive } from './pontos.js';
 import { precisaRecuperar, recuperacoesRecentes } from '../src/saude-lives.js';
 import { diaLocal, limparPorDia, porDiaDoHistorico, somarGanho } from '../src/pontos-dia.js';
+import { MOSTRAR_VIDEO_PADRAO, scriptQualidadeKick } from '../src/lives-leves.js';
 
 const PARTICAO = { twitch: 'persist:twitch', kick: 'persist:kick' };
 // Quadros de anúncio embutidos (só nas páginas escondidas do hub). O vídeo e os pontos não passam por eles.
@@ -38,6 +40,8 @@ export function travarNavegacao(wc, { externo = false } = {}) {
   wc.on('will-redirect', (e, url) => { if (!urlDasLives(url)) e.preventDefault(); });
   wc.setWindowOpenHandler(({ url }) => { if (!urlDasLives(url)) deFora(url); return { action: 'deny' }; });
 }
+// Tamanho do player escondido (lives sem imagem): o de uma telinha comum, para a página montar como sempre.
+const TAMANHO_ESCONDIDO = Object.freeze({ width: 400, height: 225 });
 const LEITURA_A_CADA_MS = 60_000; // o saldo de cada live é conferido a cada minuto
 const RECARREGAR_LEITOR_MS = 60 * 60_000; // o chat escondido é recarregado de hora em hora (memória)
 // Modo leve: a Kick não tem baú, então o chat dela não precisa ficar aberto. O hub abre, lê o saldo e fecha,
@@ -222,7 +226,9 @@ function saldoKickDaApi(candidatos, daTela) {
 
 // Na Kick o hub só abre a live que você escolher: "automático" (de versões anteriores) vira "desligada".
 function escolhaInicial(plataforma, salva) {
-  return { canal: 'auto', qualidade: '160p', ...(salva ?? {}) };
+  const e = { canal: 'auto', qualidade: '160p', ...(salva ?? {}) };
+  if (!Object.hasOwn(QUALIDADES_TWITCH, e.qualidade)) e.qualidade = '160p'; // a Kick antiga guardava 'auto' (sem efeito)
+  return e;
 }
 const listaDeSubs = (v) => (Array.isArray(v) ? v.filter((c) => typeof c === 'string' && /^[\w.-]{1,40}$/.test(c)).slice(0, 50) : []);
 
@@ -250,6 +256,9 @@ export class Lives {
     // proíbem trapacear nos prêmios). Só liga se a pessoa marcar e confirmar o aviso.
     this._pegarBau = salvas.pegarBau ?? false;
     this._modoLeve = salvas.modoLeve ?? false;
+    // Lives sem imagem (1.1.1): o player segue tocando escondido (é ele que conta como assistindo); a imagem só
+    // aparece no lugar em que você apertar "Ver vídeo". Ver src/lives-leves.js.
+    this._mostrarVideo = typeof salvas.mostrarVideo === 'boolean' ? salvas.mostrarVideo : MOSTRAR_VIDEO_PADRAO;
     // Canais onde você é sub (marcados por você na telinha): no automático, eles vêm primeiro.
     this.subs = { twitch: listaDeSubs(salvas.subs?.twitch), kick: listaDeSubs(salvas.subs?.kick) };
     this.sortearEspera = sortearEsperaKick;
@@ -260,7 +269,9 @@ export class Lives {
       saldo: null, saldoExato: false, amostras: [], bausSessao: 0, farmadoSessao: 0, logado: null, problema: null,
       ultimaLeitura: 0, candidatos: [], desde: 0, ultimoBau: 0, ultimoWatch: 0, bauPronto: false,
       canalId: null, eventos: false, assistindo: null, ultimoGanho: null, espera: null, timerEspera: null, moldura: null,
+      verVideo: false, qualidadeKick: null,
     }));
+    if (this._ligadas) this.log(`Lives ${this._mostrarVideo ? 'com imagem' : 'sem imagem (os players tocam escondidos)'}: qualidade da Kick: ${this.lugares.filter((l) => l.plataforma === 'kick').map((l) => l.escolha.qualidade).join(' e ')}`);
     this.limites = {};
     this.aoVivo = { twitch: [], kick: [] };
     this.avisosVistos = new Set();
@@ -305,12 +316,35 @@ export class Lives {
     this.log(`Modo leve ${this._modoLeve ? 'ligado: chat da Kick só abre para ler o saldo, a cada 3 min' : 'desligado: chats sempre abertos, Kick lida a cada minuto'}`);
   }
 
+  // Lives sem imagem: ligado (padrão), cada player toca escondido e a imagem só aparece no lugar com "Ver vídeo".
+  get mostrarVideo() { return this._mostrarVideo; }
+  set mostrarVideo(v) {
+    if (this._mostrarVideo === !!v) return;
+    this._mostrarVideo = !!v;
+    if (!this._mostrarVideo) for (const l of this.lugares) l.verVideo = false;
+    this.log(this._mostrarVideo ? 'Lives com imagem: as telinhas aparecem de novo' : 'Lives sem imagem: os players seguem tocando escondidos, sem desenhar o vídeo');
+    this.salvarEscolhas();
+    this.aplicarLimites();
+  }
+
+  // "Ver vídeo" / "Esconder vídeo" de um lugar (só vale com as lives sem imagem; não fica salvo).
+  verVideo(indice, sim) {
+    const l = this.lugares[indice];
+    if (!l) return false;
+    l.verVideo = !!sim;
+    this.aplicarLimites();
+    return l.verVideo;
+  }
+
+  // A imagem deste lugar aparece? (com as lives sem imagem, só com "Ver vídeo")
+  videoVisivel(l) { return this._mostrarVideo || !!l.verVideo; }
+
   // Este lugar está no modo de visita (abre, lê e fecha)?
   visitado(l) { return this._modoLeve && l.plataforma === 'kick'; }
 
   salvarEscolhas() {
     try {
-      writeFileSync(this.arquivoEscolhas, JSON.stringify({ ligadas: this._ligadas, pegarBau: this._pegarBau, modoLeve: this._modoLeve, subs: this.subs, lugares: this.lugares.map((l) => l.escolha) }, null, 1));
+      escreverSeguro(this.arquivoEscolhas, JSON.stringify({ ligadas: this._ligadas, pegarBau: this._pegarBau, modoLeve: this._modoLeve, mostrarVideo: this._mostrarVideo, subs: this.subs, lugares: this.lugares.map((l) => l.escolha) }, null, 1));
     } catch { /* sem disco */ }
   }
 
@@ -327,7 +361,7 @@ export class Lives {
   }
 
   salvarCanais() {
-    try { writeFileSync(this.arquivoCanais, JSON.stringify(this.canais, null, 1)); } catch { /* sem disco */ }
+    try { escreverSeguro(this.arquivoCanais, JSON.stringify(this.canais, null, 1)); } catch { /* sem disco */ }
   }
 
   // Consultado pela tela a cada segundo: a resposta vale por 30 s (o login não muda sozinho a cada instante).
@@ -439,7 +473,11 @@ export class Lives {
       this.log(`Lugar ${indice + 1} (${l.plataforma}): você escolheu ${canal === 'auto' ? 'automático' : canal === 'off' ? 'desligar' : canal}`);
       l.escolha.canal = canal;
     }
-    if (qualidade && (l.plataforma === 'kick' || Object.hasOwn(QUALIDADES_TWITCH, qualidade))) l.escolha.qualidade = qualidade;
+    if (qualidade && Object.hasOwn(QUALIDADES_TWITCH, qualidade) && qualidade !== l.escolha.qualidade) {
+      l.escolha.qualidade = qualidade;
+      // Kick: troca a qualidade no player que já está tocando (a Twitch recarrega o player com a nova).
+      if (l.plataforma === 'kick' && l.player) this.aplicarQualidadeKick(l, l.player);
+    }
     this.salvarEscolhas();
     this.aplicar();
     return true;
@@ -528,6 +566,9 @@ export class Lives {
     if (mudouCanal && canal) l.amostras = this.amostrasRecentes(l.plataforma, canal);
     l.canal = canal;
     l.qualidadeAplicada = l.escolha.qualidade;
+    clearTimeout(l.timerQualidadeKick);
+    l.qualidadeKick = null;
+    l.qualidadeKickEm = 0;
     if (!canal) return;
     if (l.assistindo) return; // assistindo na janela: a telinha volta quando a janela fechar
     const player = new WebContentsView({
@@ -566,12 +607,43 @@ export class Lives {
           if (l.player !== player || !wc || wc.isDestroyed()) return;
           wc.executeJavaScript(
             "(() => { const v = document.querySelector('video'); if (v) { v.muted = false; if (v.volume === 0) v.volume = 0.5; } return true; })()", true).catch(() => {});
+          this.aplicarQualidadeKick(l, player);
         }, 4000);
       });
     }
     player.webContents.loadURL(urlPlayer(l.plataforma, canal)).catch(() => { /* sem rede: a telinha tenta de novo na próxima troca */ });
     if ((mudouCanal || !l.leitor) && !this.visitado(l)) this.abrirLeitor(l);
     this.log(`Live no lugar ${this.lugares.indexOf(l) + 1}: ${l.plataforma} ${canal}`);
+  }
+
+  // Qualidade da Kick (ver src/lives-leves.js): o player ainda pode estar montando, então tenta de novo algumas vezes.
+  aplicarQualidadeKick(l, player, tentativa = 0) {
+    const wc = player?.webContents;
+    if (l.plataforma !== 'kick' || l.player !== player || !wc || wc.isDestroyed()) return;
+    clearTimeout(l.timerQualidadeKick);
+    l.qualidadeKickEm = Date.now();
+    const lugar = `Lugar ${this.lugares.indexOf(l) + 1} (kick ${l.canal})`;
+    wc.executeJavaScript(scriptQualidadeKick(l.escolha.qualidade ?? '160p'), true).then((r) => {
+      if (l.player !== player) return;
+      if (r?.ok) {
+        const nova = r.auto ? 'auto' : r.aplicada;
+        if (nova !== l.qualidadeKick) this.log(`${lugar}: qualidade ${r.auto ? 'automática da Kick' : r.aplicada} (a Kick oferece ${r.nomes.join(', ')})`);
+        l.qualidadeKick = nova;
+        l.qualidadeKickFalha = null;
+      } else if (tentativa < 5) {
+        l.timerQualidadeKick = setTimeout(() => this.aplicarQualidadeKick(l, player, tentativa + 1), 10_000);
+      } else if (l.qualidadeKickFalha !== r?.motivo) {
+        l.qualidadeKickFalha = r?.motivo ?? 'sem resposta';
+        this.log(`${lugar}: não consegui escolher a qualidade (${l.qualidadeKickFalha}); fica a que a Kick escolher`);
+      }
+    }).catch(() => {});
+  }
+
+  // A cada 5 min confere se a Kick não voltou sozinha para outra qualidade (o player pode se recarregar).
+  conferirQualidadeKick(agora = Date.now()) {
+    for (const l of this.lugares) {
+      if (l.plataforma === 'kick' && l.player && !l.assistindo && agora - (l.qualidadeKickEm ?? 0) > 5 * 60_000) this.aplicarQualidadeKick(l, l.player);
+    }
   }
 
   // ---------- o chat escondido de cada live ----------
@@ -710,7 +782,7 @@ export class Lives {
   gravarPorDia(agora = Date.now()) {
     this.porDiaGravadoEm = agora;
     this.porDia = limparPorDia(this.porDia, diaLocal(agora));
-    try { writeFileSync(this.arquivoPorDia, JSON.stringify(this.porDia)); } catch { /* sem disco */ }
+    try { escreverSeguro(this.arquivoPorDia, JSON.stringify(this.porDia)); } catch { /* sem disco */ }
   }
 
   // Processos de cada live (player e chat), para o monitor separar a memória da Twitch e da Kick.
@@ -753,7 +825,7 @@ export class Lives {
     // O histórico é só para consulta: grava no máximo uma vez por minuto (os totais já foram gravados acima).
     if (agora - (this.historicoGravadoEm ?? 0) >= 60_000) {
       this.historicoGravadoEm = agora;
-      try { writeFileSync(this.arquivoHistorico, JSON.stringify(this.historico)); } catch { /* sem disco */ }
+      try { escreverSeguro(this.arquivoHistorico, JSON.stringify(this.historico)); } catch { /* sem disco */ }
     }
   }
 
@@ -785,6 +857,7 @@ export class Lives {
         l.ultimaLeitura = agora;
         await this.ler(l).catch(() => false);
       }
+      this.conferirQualidadeKick();
     } finally { this.rodando = false; }
   }
 
@@ -863,6 +936,13 @@ export class Lives {
       if (!l.player) { l.moldura?.setVisible(false); return; }
       const r = this.limites[i];
       const corte = r?.corte ?? r;
+      if (!this.videoVisivel(l)) {
+        // Sem imagem: o player segue tocando escondido, num tamanho de telinha normal (a página monta igual).
+        l.moldura?.setVisible(false);
+        l.player.setVisible(false);
+        l.player.setBounds({ x: 0, y: 0, width: TAMANHO_ESCONDIDO.width, height: TAMANHO_ESCONDIDO.height });
+        return;
+      }
       if (this.oculto || l.assistindo || !r || !corte || corte.width < 10 || corte.height < 10) { l.moldura?.setVisible(false); l.player.setVisible(false); return; }
       const m = this.molduraDe(l);
       m.setVisible(true);
@@ -939,6 +1019,9 @@ export class Lives {
         problema: l.problema,
         lido: l.ultimaLeitura > 0 || l.saldo != null,
         assistindo: !!l.assistindo,
+        video: this.videoVisivel(l),
+        verVideo: !!l.verVideo,
+        qualidadeKick: l.plataforma === 'kick' ? l.qualidadeKick : null,
         leve: this.visitado(l),
         recuperacoes: recuperacoesRecentes(l.recuperacoes ?? []).length,
         ultimaRecuperacao: l.recuperacoes?.at(-1) ?? null,
@@ -949,7 +1032,7 @@ export class Lives {
 
   encerrar() {
     clearInterval(this.timer);
-    try { writeFileSync(this.arquivoHistorico, JSON.stringify(this.historico)); } catch { /* sem disco */ }
+    try { escreverSeguro(this.arquivoHistorico, JSON.stringify(this.historico)); } catch { /* sem disco */ }
     for (const l of this.lugares) if (l.assistindo) { const j = l.assistindo; l.assistindo = null; j.close(); }
     for (const l of this.lugares) { this.limparEspera(l); this.trocar(l, null); }
   }

@@ -45,8 +45,9 @@ import { AvisosDeEventos, avisoDeHuntMelhor, avisoDeMensagem, huntsLiberadas } f
 import { curvaConfere, equipeComXpShare, planejarNivel, planejarOuro } from '../src/planejador.js';
 import { LivroCaixa, moedaDoJogo } from '../src/livro-caixa.js';
 import { Galeria } from '../src/galeria.js';
+import { escreverSeguro } from '../src/arquivos.js';
 import { extrasDoPokemon, precoParaReceber, simularAnuncio, sugestaoDeAnuncio, tendenciaDaEspecie, valorDosExtras } from '../src/precificador.js';
-import { avisoDaCompra, ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote, retencaoRestante } from '../src/compras.js';
+import { avisoDaCompra, ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote } from '../src/compras.js';
 import { LINK_DISCORD, RegistroDiscord, TEXTO_SITUACAO, codigoValido, ehAvisoDoDiscord, normalizarCodigo } from '../src/resgate-discord.js';
 import { Bandeja, notificar } from './bandeja.js';
 import { ImagensDoJogo, registrarEsquema } from './imagens.js';
@@ -64,7 +65,7 @@ let historico = normalizarHistorico(null);
 try { historico = normalizarHistorico(JSON.parse(readFileSync(ARQUIVO_HISTORICO, 'utf8'))); } catch { /* primeira vez */ }
 const ultimasMetricas = new Map(); // nick -> última leitura das métricas da sessão (para somar só o que entrou)
 const statusAnterior = new Map();
-function gravarHistorico() { try { podarHistorico(historico, diaLocal()); writeFileSync(ARQUIVO_HISTORICO, JSON.stringify(historico)); } catch { /* sem disco */ } }
+function gravarHistorico() { try { podarHistorico(historico, diaLocal()); escreverSeguro(ARQUIVO_HISTORICO, JSON.stringify(historico)); } catch { /* sem disco */ } }
 // Livro-caixa (entradas e saídas de ouro, gemas e diamantes que o hub vê) e a galeria de shiny e drops raros.
 // Gravados a cada minuto e ao fechar (as vendas ao NPC podem vir a cada poucos segundos).
 const ARQUIVO_LIVRO = join(PASTA_DADOS, 'livro-caixa.json');
@@ -75,8 +76,8 @@ const galeria = new Galeria(lerJsonCedo(ARQUIVO_GALERIA, []));
 let livroMudou = false;
 let galeriaMudou = false;
 function gravarLivroEGaleria(forcar = false) {
-  if (livroMudou || forcar) { try { livro.podar(); writeFileSync(ARQUIVO_LIVRO, JSON.stringify(livro.paraSalvar())); livroMudou = false; } catch { /* sem disco */ } }
-  if (galeriaMudou || forcar) { try { writeFileSync(ARQUIVO_GALERIA, JSON.stringify(galeria.paraSalvar())); galeriaMudou = false; } catch { /* sem disco */ } }
+  if (livroMudou || forcar) { try { livro.podar(); escreverSeguro(ARQUIVO_LIVRO, JSON.stringify(livro.paraSalvar())); livroMudou = false; } catch { /* sem disco */ } }
+  if (galeriaMudou || forcar) { try { escreverSeguro(ARQUIVO_GALERIA, JSON.stringify(galeria.paraSalvar())); galeriaMudou = false; } catch { /* sem disco */ } }
 }
 function lancar(l) { const r = livro.lancar(l); if (r) livroMudou = true; return r; }
 let tempoOnline = {};
@@ -139,7 +140,7 @@ const hubJaUsado = existsSync(ARQUIVO_PREFS) || existsSync(ARQUIVO_CONTAS);
 let prefs = normalizarPrefs(PREFS_PADRAO);
 try { prefs = normalizarPrefs(JSON.parse(readFileSync(ARQUIVO_PREFS, 'utf8'))); } catch { /* primeira vez */ }
 function salvarPrefs() {
-  try { writeFileSync(ARQUIVO_PREFS, JSON.stringify(prefs, null, 1)); } catch { /* sem disco */ }
+  try { escreverSeguro(ARQUIVO_PREFS, JSON.stringify(prefs, null, 1)); } catch { /* sem disco */ }
 }
 let avisadosDoDisco = {};
 try { avisadosDoDisco = JSON.parse(readFileSync(ARQUIVO_AVISADOS, 'utf8')); } catch { /* primeira vez */ }
@@ -149,10 +150,10 @@ const vigia = new Vigia({ avisados: avisadosDoDisco });
 const lerJsonDe = (arquivo, padrao) => { try { return JSON.parse(readFileSync(arquivo, 'utf8')); } catch { return padrao; } };
 const ARQUIVO_ATIVIDADE = join(PASTA_DADOS, 'atividade.json');
 let atividade = normalizarAtividade(lerJsonDe(ARQUIVO_ATIVIDADE, {}));
-const salvarAtividade = () => { try { writeFileSync(ARQUIVO_ATIVIDADE, JSON.stringify(atividade)); } catch { /* sem disco */ } };
+const salvarAtividade = () => { try { escreverSeguro(ARQUIVO_ATIVIDADE, JSON.stringify(atividade)); } catch { /* sem disco */ } };
 const ARQUIVO_OBJETIVOS = join(PASTA_DADOS, 'objetivos.json');
 let objetivos = normalizarObjetivos(lerJsonDe(ARQUIVO_OBJETIVOS, {}));
-const salvarObjetivos = () => { try { writeFileSync(ARQUIVO_OBJETIVOS, JSON.stringify(objetivos, null, 1)); } catch { /* sem disco */ } };
+const salvarObjetivos = () => { try { escreverSeguro(ARQUIVO_OBJETIVOS, JSON.stringify(objetivos, null, 1)); } catch { /* sem disco */ } };
 // O endereço do webhook é uma senha: cifrado no disco (como as sessões das contas), nunca na tela nem no registro.
 const ARQUIVO_DISCORD = join(PASTA_DADOS, 'discord.json');
 // Telegram: o token do bot (cifrado, como o webhook) e o chat.
@@ -163,7 +164,7 @@ function lerTelegram() {
   if (!g?.token) return { token: null, chat: null };
   try { const token = decifrar(g.token); return { token: tokenValido(token) ? token : null, chat: chatValido(g.chat) ? String(g.chat) : null }; } catch { return { token: null, chat: null }; }
 }
-function gravarTelegram({ token, chat }) { writeFileSync(ARQUIVO_TELEGRAM, JSON.stringify(token ? { token: cifrar(token), chat: chat ?? null } : {})); }
+function gravarTelegram({ token, chat }) { escreverSeguro(ARQUIVO_TELEGRAM, JSON.stringify(token ? { token: cifrar(token), chat: chat ?? null } : {})); }
 const telegramSalvo = () => { const t = lerTelegram(); return t.token ? { bot: mascararToken(t.token), chat: !!t.chat } : null; };
 
 // Ícone do aviso (pokémon ou item, do próprio jogo) para o Discord e o Telegram: a janela recorta e devolve PNG.
@@ -424,7 +425,7 @@ const reabFalhas = new Map(); // nick|chave -> falhas seguidas (cada conta conta
 const reabAvisos = new Map(); // nick -> avisos da última rodada
 let reabUltimoMotivo = '';
 function salvarReab() {
-  try { writeFileSync(ARQUIVO_REAB, JSON.stringify(reab, null, 1)); } catch { /* sem disco */ }
+  try { escreverSeguro(ARQUIVO_REAB, JSON.stringify(reab, null, 1)); } catch { /* sem disco */ }
 }
 const gastoHoje = (nick) => (reab.gasto[nick]?.dia === diaDe(Date.now()) ? reab.gasto[nick].ouro : 0);
 function somarGasto(nick, v) {
@@ -496,7 +497,7 @@ function rodadaReabastecer() {
 // dele), com os mesmos pedidos da tela oficial. Em Gemas, só com a opção ligada em Preferências > Compras.
 const ARQUIVO_COMPRAS = join(PASTA_DADOS, 'compras.json');
 const compras = new RegistroDeCompras(lerJsonDe(ARQUIVO_COMPRAS, []));
-const salvarCompras = () => { try { writeFileSync(ARQUIVO_COMPRAS, JSON.stringify(compras.paraSalvar())); } catch { /* sem disco */ } };
+const salvarCompras = () => { try { escreverSeguro(ARQUIVO_COMPRAS, JSON.stringify(compras.paraSalvar())); } catch { /* sem disco */ } };
 const cotacoes = new Map(); // nick -> { seq, itemId, moeda, pedidaEm, cotacao, espera }
 let seqCotacao = 0;
 const pedeCodigoNaCompra = new Set(); // contas que pediram o código de duas etapas para comprar (até fechar o hub)
@@ -664,7 +665,7 @@ function comprarNaLoja(nick, { kind, id, qtd } = {}) {
 // O hub não entra no seu Discord: você copia o código do #reedem-codes e o hub manda o mesmo /resgatar do chat.
 const ARQUIVO_RESGATES = join(PASTA_DADOS, 'discord-resgates.json');
 const resgates = new RegistroDiscord(lerJsonDe(ARQUIVO_RESGATES, {}));
-const salvarResgates = () => { try { writeFileSync(ARQUIVO_RESGATES, JSON.stringify(resgates.paraSalvar())); } catch { /* sem disco */ } };
+const salvarResgates = () => { try { escreverSeguro(ARQUIVO_RESGATES, JSON.stringify(resgates.paraSalvar())); } catch { /* sem disco */ } };
 
 function estadoDosResgates(nick) {
   const s = hub?.sessoes.get(nick);
@@ -786,7 +787,7 @@ const mercado = (() => {
   return { config: normalizarMercado(config), precos, pedidoEm: 0, ultimoPedidoOk: null };
 })();
 function salvarMercado() {
-  try { writeFileSync(ARQUIVO_MERCADO, JSON.stringify(mercado.config, null, 1)); } catch { /* sem disco */ }
+  try { escreverSeguro(ARQUIVO_MERCADO, JSON.stringify(mercado.config, null, 1)); } catch { /* sem disco */ }
 }
 function pedirMercado(nick = null) {
   const alvo = nick ?? [...hub.sessoes.entries()].find(([, s]) => s.status === 'online')?.[0];
@@ -818,7 +819,7 @@ function receberMercado({ resumo, medias, em }) {
     h.push([em, l.minGold, l.minOrb, l.anuncios]);
     if (h.length > 500) h.splice(0, h.length - 500);
   }
-  try { writeFileSync(ARQUIVO_PRECOS, JSON.stringify(mercado.precos)); } catch { /* sem disco */ }
+  try { escreverSeguro(ARQUIVO_PRECOS, JSON.stringify(mercado.precos)); } catch { /* sem disco */ }
   const abaixo = mercado.config.observados.filter((o) => situacaoObservado(o, linhas.get(o.itemId)).abaixo);
   log(`Mercado: preços lidos (${linhas.size} itens)${abaixo.length ? `; abaixo do seu alvo: ${abaixo.map((o) => o.nome).join(', ')}` : ''}`);
 }
@@ -848,7 +849,7 @@ function receberVitrine(e) {
   if (!potencial.resumo().emAndamento) {
     const u = potencial.ultimaCompleta;
     log(`Mercado: vitrine de pokémon lida (${u.paginas} ${u.paginas === 1 ? 'página' : 'páginas'}, ${u.anuncios} anúncios com nota; ${textoDoFiltro(potencial.filtro)})`);
-    try { writeFileSync(ARQUIVO_POTENCIAL, JSON.stringify(potencial.paraSalvar())); } catch { /* sem disco */ }
+    try { escreverSeguro(ARQUIVO_POTENCIAL, JSON.stringify(potencial.paraSalvar())); } catch { /* sem disco */ }
   }
 }
 const textoDoFiltro = (f) => [f.moeda === 'gold' ? 'só ouro' : f.moeda === 'orb' ? 'só gemas' : 'todas as moedas', f.soShiny ? 'só shiny' : null, f.notaMin ? `nota ${f.notaMin}+` : null, f.outland === 'sem' ? 'sem Outland' : f.outland === 'so' ? 'só Outland' : null].filter(Boolean).join(', ');
@@ -943,7 +944,7 @@ function receberPrecosPk({ seq, linhas, temMais }) {
   avaliador.cache[t.k] = { em: Date.now(), nome: t.nome, amostras: amostras.slice(0, 120) };
   const chaves = Object.keys(avaliador.cache);
   if (chaves.length > 300) for (const k of chaves.sort((a, b) => avaliador.cache[a].em - avaliador.cache[b].em).slice(0, chaves.length - 300)) delete avaliador.cache[k];
-  try { writeFileSync(ARQUIVO_PRECOS_PK, JSON.stringify(avaliador.cache)); } catch { /* sem disco */ }
+  try { escreverSeguro(ARQUIVO_PRECOS_PK, JSON.stringify(avaliador.cache)); } catch { /* sem disco */ }
 }
 // Espécies que valem consulta: capturas com nota de Mercado (3,5+, nível 50+) e o que elas viram ao evoluir ou fazer Mega.
 function destinosDaCaptura(c) {
@@ -1035,12 +1036,13 @@ function precificarConta(nick) {
   if (!especies) return { ok: false, erro: 'O catálogo do jogo ainda está carregando. Tente de novo em alguns segundos.' };
   const fora = { lendario: 0, inicial: 0, nivel: 0, nota: 0 };
   const aptos = [];
+  const travados = new Set((conta.automation?.pokemonTravado ?? []).map(Number)); // na Coleção: destrave no jogo antes de anunciar
   for (const p of Array.isArray(conta.pokemons) ? conta.pokemons : []) {
     const speciesId = Number(p.speciesId);
     if (mod?.mistico?.ehLendarioOuMitico?.(speciesId)) { fora.lendario++; continue; }
     if (p.starter) { fora.inicial++; continue; }
     if (!(Number(p.level) >= 50)) { fora.nivel++; continue; }
-    const nota = notaDaFicha({ speciesId, ivs: p.ivs, quality: p.quality, potencia: p.potencia, shiny: !!p.shiny });
+    const nota = notaDaFicha({ ...p, speciesId }); // a ficha inteira: o refino também muda a nota
     if (!(nota >= 3.5)) { fora.nota++; continue; }
     aptos.push({ p, speciesId, nota });
   }
@@ -1066,7 +1068,7 @@ function precificarConta(nick) {
       id: p.id, nome: p.nome ?? especies.get(speciesId)?.name ?? `#${speciesId}`, speciesId, shiny: !!p.shiny,
       looktypes: [p.shiny ? p.lookShiny : null, p.looktype].map(Number).filter((x) => x > 1),
       nivel: Number(p.level) || null, nota, potencia: Number(p.potencia) || 0, qualidade: Number(p.quality) || null,
-      extras, papel: p.id === conta.activeId ? 'ativo' : p.slot != null ? 'equipe' : null,
+      extras, papel: p.id === conta.activeId ? 'ativo' : p.slot != null ? 'equipe' : travados.has(Number(p.id)) ? 'colecao' : null,
       precoLido: !!cache, filaPos: cache ? null : filas.get(k) ?? null,
       gold: blocoDaMoeda(av?.gold, 'gold', somar, mod), orb: blocoDaMoeda(av?.orb, 'orb', somar, mod),
       raridade: av?.raridade ?? null, vendas: av?.vendas ?? 0, extrasValor: valorExtras, extrasNasVendas: !!av?.vendasComExtras, evolucao,
@@ -1491,6 +1493,7 @@ function mostrarAviso(aviso, { forcar = false } = {}) {
 
 // A cada 30 s, com a janela à vista ou não (é justamente quando você não está olhando que o aviso serve).
 async function rodadaAvisos() {
+  if (encerrado) return; // o hub está fechando
   if (!hub || modoDemo) return;
   const painel = hub.estadoParaPainel();
   const extras = Object.fromEntries(painel.contas.map((c) => [c.nick, extrasDaConta(c.nick)]));
@@ -1532,7 +1535,7 @@ async function rodadaAvisos() {
   for (const a of vigia.verificar(condicoes.concat(extrasDeAviso))) mostrarAviso(a);
   for (const [nick, s] of hub.sessoes) if (s.status === 'online') await conferirHuntMelhor(nick, s).catch((e) => log(`Hunt melhor: ${e.message}`));
   if (JSON.stringify(vigia.avisados) !== antes) {
-    try { writeFileSync(ARQUIVO_AVISADOS, JSON.stringify(vigia.avisados)); } catch { /* sem disco */ }
+    try { escreverSeguro(ARQUIVO_AVISADOS, JSON.stringify(vigia.avisados)); } catch { /* sem disco */ }
   }
   atualizarBandeja(painel);
 }
@@ -1680,11 +1683,12 @@ async function atualizarJanela() {
     atividadeNova: naoVistos(atividade),
     atividadePorConta: modoDemo ? (await import('./demo.js')).atividadePorContaDemo(atividade) : naoVistosPorConta(atividade),
     flutuanteAberto: !!(flutuante && !flutuante.isDestroyed()),
-    lives: modoDemo ? painel.lives.map((l) => ({ ...l, sub: !!l.canal && (lives?.subs[l.plataforma] ?? []).includes(l.canal) })) : livesComResgate(),
+    lives: modoDemo ? painel.lives.map((l, i) => ({ ...l, sub: !!l.canal && (lives?.subs[l.plataforma] ?? []).includes(l.canal), video: lives ? lives.videoVisivel(lives.lugares[i]) : true, verVideo: !!lives?.lugares[i]?.verVideo, qualidadeKick: l.plataforma === 'kick' ? '160p30' : null })) : livesComResgate(),
     livesSubs: lives?.subs ?? { twitch: [], kick: [] },
     oficiais: modoDemo ? painel.oficiais : oficiais,
     livesLigadas: lives?.ligadas ?? false,
     pegarBau: lives?.pegarBau ?? false,
+    mostrarVideo: lives?.mostrarVideo ?? true,
     atualizacao: modoDemo && process.env.HUB_DEMO_ATUALIZACAO ? { versao: '0.4.0', modo: 'instalado', repo: 'exemplo/pokeidle-hub', situacao: 'pronta', versaoNova: '0.4.1', pronta: true } : atualizacao?.resumo() ?? null,
     modoLeve: modoDemo ? !!process.env.HUB_DEMO_LEVE : lives?.modoLeve ?? false,
     livesLogado: { twitch: await lives?.logado('twitch'), kick: await lives?.logado('kick') },
@@ -1873,6 +1877,8 @@ function registrarAcoes() {
   ipcMain.handle('lives:ligar', (_e, ligado) => { lives.ligadas = !!ligado; return lives.ligadas; });
   ipcMain.handle('lives:bau', (_e, ligado) => { lives.pegarBau = !!ligado; lives.salvarEscolhas(); return lives.pegarBau; });
   ipcMain.handle('lives:leve', (_e, ligado) => { lives.modoLeve = !!ligado; lives.salvarEscolhas(); return lives.modoLeve; });
+  ipcMain.handle('lives:mostrarVideo', (_e, ligado) => { lives.mostrarVideo = !!ligado; return lives.mostrarVideo; });
+  ipcMain.handle('lives:verVideo', (_e, lugar, sim) => lives.verVideo(Number(lugar), !!sim));
   ipcMain.handle('lives:resgatar', (_e, lugar) => lives.abrirResgate(Number(lugar)));
   ipcMain.handle('lives:assistir', (_e, lugar) => lives.assistir(Number(lugar)));
   // Apoie o projeto: a chave Pix do autor e o "Pix copia e cola" (o QR da janela é este mesmo texto).
@@ -1917,12 +1923,12 @@ function registrarAcoes() {
   ipcMain.handle('discord:salvar', (_e, url) => {
     const limpo = String(url ?? '').trim();
     if (!webhookValido(limpo)) return { ok: false, erro: 'Endereço inválido: no Discord, copie o "URL do webhook" (Configurações do canal > Integrações > Webhooks).' };
-    try { writeFileSync(ARQUIVO_DISCORD, JSON.stringify({ webhook: cifrar(limpo) })); } catch (e) { return { ok: false, erro: e.message }; }
+    try { escreverSeguro(ARQUIVO_DISCORD, JSON.stringify({ webhook: cifrar(limpo) })); } catch (e) { return { ok: false, erro: e.message }; }
     log('Discord: webhook salvo no cofre');
     return { ok: true, salvo: mascararWebhook(limpo) };
   });
   ipcMain.handle('discord:apagar', () => {
-    try { writeFileSync(ARQUIVO_DISCORD, '{}'); } catch { /* sem disco */ }
+    try { escreverSeguro(ARQUIVO_DISCORD, '{}'); } catch { /* sem disco */ }
     log('Discord: webhook apagado');
     return { ok: true, salvo: null };
   });
@@ -2040,7 +2046,7 @@ function registrarAcoes() {
       if (!vista && hubJaUsado && !modoDemo) vista = '1.0.2';
       if (modoDemo && process.env.HUB_DEMO_VERSAO_VISTA) vista = process.env.HUB_DEMO_VERSAO_VISTA;
       novidadesDaAbertura = novidadesAoAbrir(vista, atual);
-      if (novidadesDaAbertura.gravar) { try { writeFileSync(arquivo, JSON.stringify({ versao: novidadesDaAbertura.gravar })); } catch { /* sem disco */ } }
+      if (novidadesDaAbertura.gravar) { try { escreverSeguro(arquivo, JSON.stringify({ versao: novidadesDaAbertura.gravar })); } catch { /* sem disco */ } }
       const entregue = novidadesDaAbertura.mostrar;
       novidadesDaAbertura = { ...novidadesDaAbertura, mostrar: [] };
       return { versao: atual, mostrar: entregue, todas: NOVIDADES };
@@ -2252,7 +2258,7 @@ function registrarAcoes() {
     log(`Mercado: lendo a vitrine de pokémon (${textoDoFiltro(potencial.filtro)})`);
     if (nick && espera <= 0 && !avaliador.emAndamento) varrerVitrine(nick, agora, msg);
     else potencial.esperando = null; // sai na próxima vez livre, em até 10 s
-    try { writeFileSync(ARQUIVO_POTENCIAL, JSON.stringify(potencial.paraSalvar())); } catch { /* sem disco */ }
+    try { escreverSeguro(ARQUIVO_POTENCIAL, JSON.stringify(potencial.paraSalvar())); } catch { /* sem disco */ }
     return { ok: true, filtro: potencial.filtro };
   });
   ipcMain.handle('mercado:atualizar', async () => {
@@ -2445,7 +2451,7 @@ app.whenReady().then(() => {
   setInterval(() => { try { rodadaChocadeira(); } catch (e) { log(`Chocadeira: ${e.message}`); } }, 5_000);
   setInterval(() => { try { rodadaPasse(); } catch (e) { log(`Passe: ${e.message}`); } }, 10_000);
   setInterval(() => { try { rodadaVendaNpc(); } catch (e) { log(`Venda ao NPC: ${e.message}`); } }, 3_000);
-  setInterval(() => { try { writeFileSync(ARQUIVO_ONLINE, JSON.stringify(tempoOnline)); } catch { /* sem disco */ } }, 60_000);
+  setInterval(() => { try { escreverSeguro(ARQUIVO_ONLINE, JSON.stringify(tempoOnline)); } catch { /* sem disco */ } }, 60_000);
   setInterval(gravarHistorico, 60_000);
   setInterval(() => gravarLivroEGaleria(), 60_000);
   log('Hub aberto');
@@ -2632,7 +2638,7 @@ let encerrado = false;
 function encerrarTudo() {
   if (encerrado) return;
   encerrado = true;
-  try { contarOnline(); writeFileSync(ARQUIVO_ONLINE, JSON.stringify(tempoOnline)); } catch { /* sem disco */ }
+  try { contarOnline(); escreverSeguro(ARQUIVO_ONLINE, JSON.stringify(tempoOnline)); } catch { /* sem disco */ }
   gravarHistorico();
   gravarLivroEGaleria(true);
   hub?.encerrar();

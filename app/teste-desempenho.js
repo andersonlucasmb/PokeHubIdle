@@ -30,8 +30,15 @@ export async function rodarTesteDesempenho(janela, { arquivo, minutos = 6 }) {
     atrasos.sort((a, b) => a - b);
     return { nome, cpuNucleo: media('cpuNucleo'), cpuTela: media('cpuTela'), cpuGpu: media('cpuGpu'), memNucleoMB: media('memNucleoMB'), memTelaMB: media('memTelaMB'), atrasoMedianoMs: atrasos[Math.floor(atrasos.length / 2)] ?? 0, atrasoP99Ms: atrasos[Math.floor(atrasos.length * 0.99)] ?? 0 };
   };
+  // Tamanho do que o núcleo manda para a janela (por canal), para achar estado grande demais.
+  const envios = {};
+  const enviarOriginal = wc.send.bind(wc);
+  wc.send = (canal, ...args) => {
+    try { const n = JSON.stringify(args).length; const e = (envios[canal] ??= { vezes: 0, bytes: 0, maior: 0 }); e.vezes++; e.bytes += n; e.maior = Math.max(e.maior, n); } catch { /* não serializa */ }
+    return enviarOriginal(canal, ...args);
+  };
   await esperar(6000);
-  const resultado = { fases: [], linhaDoTempo: [] };
+  const resultado = { fases: [], linhaDoTempo: [], envios };
   resultado.fases.push(await fase('janela à vista', 40_000));
   janela.hide();
   resultado.fases.push(await fase('janela escondida', 40_000));
@@ -40,7 +47,20 @@ export async function rodarTesteDesempenho(janela, { arquivo, minutos = 6 }) {
   // Vazamento: eventos de batalha a cada 1,2 s (demonstração) por vários minutos, abrindo e fechando diálogos.
   const inicio = Date.now();
   while (Date.now() - inicio < minutos * 60_000) {
-    await naTela("document.getElementById('abrir-conta').click(); await new Promise(r => setTimeout(r, 1500)); document.getElementById('conta-dialogo').close(); document.getElementById('abrir-caca').click(); await new Promise(r => setTimeout(r, 2500)); document.getElementById('caca').close(); return true;").catch(() => {});
+    // Abre e fecha as janelas mais pesadas (conta, caça, mercado, finanças, preços, galeria) e a visão geral.
+    await naTela(`
+      const fechar = () => document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+      const ir = async (sel, ms) => { const b = document.querySelector(sel); if (b) { b.click(); await new Promise(r => setTimeout(r, ms)); } fechar(); await new Promise(r => setTimeout(r, 300)); };
+      await ir('#abrir-conta', 1500);
+      await ir('#abrir-caca', 2500);
+      await ir('[data-acao="mercado"]', 1500);
+      await ir('[data-acao="mercado-pokemon"]', 1500);
+      await ir('[data-acao="financas:extrato"]', 1200);
+      await ir('[data-acao="precos:meus"]', 1200);
+      await ir('[data-acao="precos:tendencias"]', 1000);
+      await ir('[data-acao="galeria"]', 1000);
+      document.getElementById('visao-botao')?.click(); await new Promise(r => setTimeout(r, 1500)); document.getElementById('visao-botao')?.click();
+      return true;`).catch(() => {});
     await esperar(20_000);
     try { await naTela('if (window.gc) window.gc(); return true;'); } catch { /* sem gc */ }
     resultado.linhaDoTempo.push({ min: (Date.now() - inicio) / 60_000, ...metrica(), tela: await tela() });
