@@ -63,7 +63,8 @@ test('Apoie: Pix copia e cola no padrão do BR Code (CRC certo, nome e cidade se
   assert.equal(crc16('123456789'), '29B1', 'valor de conferência do CRC16-CCITT');
   const c = codigoPix();
   assert.ok(c.startsWith('000201'));
-  assert.ok(c.includes(`0014br.gov.bcb.pix0136${APOIO.chave}`));
+  assert.equal(APOIO.chave, 'andersonlucasmb@gmail.com');
+  assert.ok(c.includes(`0014br.gov.bcb.pix0125${APOIO.chave}`), 'campo 01 com o tamanho do e-mail (25)');
   assert.ok(c.includes('5922ANDERSON LUCAS MOREIRA6007TIANGUA'));
   assert.equal(c.slice(-4), crc16(c.slice(0, -4)));
   assert.ok(codigoPix({ chave: APOIO.chave, nome: 'Ânderson', cidade: 'Tianguá' }).includes('5908ANDERSON6007TIANGUA'));

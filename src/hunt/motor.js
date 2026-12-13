@@ -29,7 +29,7 @@
 //   fator = o do degrau evolutivo da espécie (teto de captura) ou, para lendário/mítico, o do preço
 //   Shiny/h = abates/h × chance de captura × chance de Shiny (só espécies com arte Shiny)
 
-import { idAtual, multCapturaPrey, multDanoPrey, multDefesaPrey } from './prey.js';
+import { extrasDeSpawnPrey, idAtual, multCapturaPrey, multDanoPrey, multDefesaPrey } from './prey.js';
 
 export const REGRAS = Object.freeze({
   aleatorioMedio: 0.925,
@@ -55,6 +55,10 @@ export const RITMO = Object.freeze({
   corridaVoltaS: 20.6 * 0.51, // a corrida de volta depois de morrer
   amostrasHp: 16, // abates simulados por espécie (IV de HP espalhado de 1 a 32)
   maxGolpesPorAbate: 3000,
+  // Ondas (Hunt Analyser do jogo: MS_ONDA = 2600, MAX_MOBS = 16): a parada entre ondas e o máximo de selvagens.
+  paradaOndaS: 2.6,
+  maxPorOnda: 16,
+  pisoSPorAbate: 1.41,
 });
 
 const STATS = ['hp', 'atk', 'def', 'spAtk', 'spDef', 'speed'];
@@ -235,12 +239,26 @@ const tipoDaInvestida = (tipos, ef, alvo) => (tipos[1] && ef(tipos[0], alvo[0], 
 export function simularHunt(h, pk, ctx) {
   const { especies, consts, mod, ef } = ctx;
   const alvos = (h.especies ?? []).map((e) => ({ esp: especies.get(e.pokeId), pontos: Number(e.pontos) || 0 })).filter((e) => e.esp && e.pontos > 0);
-  const total = alvos.reduce((s, e) => s + e.pontos, 0);
-  if (!total) return null;
+  const semPrey = alvos.reduce((s, e) => s + e.pontos, 0);
+  if (!semPrey) return null;
+  // Prey de Spawn: +N selvagens da espécie da cartela em cada onda. Os pontos da hunt são os selvagens de cada
+  // onda (como o Hunt Analyser do jogo conta, até 16): a espécie da cartela pesa mais na mistura, e a parada
+  // entre uma onda e outra se divide por mais selvagens.
+  let extrasSpawn = 0;
+  for (const a of alvos) {
+    const n = extrasDeSpawnPrey(ctx.prey, a.esp.pokeId);
+    if (n > 0) { a.pontos += n; extrasSpawn += n; }
+  }
+  const total = semPrey + extrasSpawn;
   const nivel = h.nivel ?? 1;
   const doMapa = ctx.tabelaDeMapas?.mapas?.[ctx.tabelaDeMapas?.hunts?.[h.slug]]?.s;
-  const sMapa = ctx.ritmoMedido?.[h.slug] ?? doMapa ?? ctx.tabelaDeMapas?.faixa?.mediana ?? RITMO.sPorAbateTipico;
+  let sMapa = ctx.ritmoMedido?.[h.slug] ?? doMapa ?? ctx.tabelaDeMapas?.faixa?.mediana ?? RITMO.sPorAbateTipico;
   const origemRitmo = ctx.ritmoMedido?.[h.slug] ? 'medido' : doMapa ? 'mapa' : 'tipico';
+  // O ritmo medido já tem o Spawn dentro (foi medido com a cartela valendo); os outros ganham a parada repartida.
+  if (extrasSpawn > 0 && origemRitmo !== 'medido') {
+    const onda = Math.min(RITMO.maxPorOnda, semPrey);
+    sMapa = Math.max(RITMO.pisoSPorAbate, sMapa - RITMO.paradaOndaS / onda + RITMO.paradaOndaS / (onda + extrasSpawn));
+  }
   const multHp = consts.multHpSelvagem ?? 5;
   const multDano = consts.multDanoSelvagem ?? 1.8;
 

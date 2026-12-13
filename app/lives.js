@@ -13,6 +13,7 @@ import { amostrasRecentes, lerSaldo, ritmoDaLive } from './pontos.js';
 import { precisaRecuperar, recuperacoesRecentes } from '../src/saude-lives.js';
 import { diaLocal, limparPorDia, porDiaDoHistorico, somarGanho } from '../src/pontos-dia.js';
 import { MOSTRAR_VIDEO_PADRAO, scriptQualidadeKick } from '../src/lives-leves.js';
+import { resgateNoSaldo } from '../src/painel-extras.js';
 
 const PARTICAO = { twitch: 'persist:twitch', kick: 'persist:kick' };
 // Quadros de anúncio embutidos (só nas páginas escondidas do hub). O vídeo e os pontos não passam por eles.
@@ -259,6 +260,8 @@ export class Lives {
     // Lives sem imagem (1.1.1): o player segue tocando escondido (é ele que conta como assistindo); a imagem só
     // aparece no lugar em que você apertar "Ver vídeo". Ver src/lives-leves.js.
     this._mostrarVideo = typeof salvas.mostrarVideo === 'boolean' ? salvas.mostrarVideo : MOSTRAR_VIDEO_PADRAO;
+    // Último resgate de pontos que o hub viu (o saldo caiu de uma leitura para a outra): só para mostrar.
+    this.ultimoResgate = salvas.ultimoResgate && typeof salvas.ultimoResgate === 'object' ? salvas.ultimoResgate : null;
     // Canais onde você é sub (marcados por você na telinha): no automático, eles vêm primeiro.
     this.subs = { twitch: listaDeSubs(salvas.subs?.twitch), kick: listaDeSubs(salvas.subs?.kick) };
     this.sortearEspera = sortearEsperaKick;
@@ -344,7 +347,7 @@ export class Lives {
 
   salvarEscolhas() {
     try {
-      escreverSeguro(this.arquivoEscolhas, JSON.stringify({ ligadas: this._ligadas, pegarBau: this._pegarBau, modoLeve: this._modoLeve, mostrarVideo: this._mostrarVideo, subs: this.subs, lugares: this.lugares.map((l) => l.escolha) }, null, 1));
+      escreverSeguro(this.arquivoEscolhas, JSON.stringify({ ligadas: this._ligadas, pegarBau: this._pegarBau, modoLeve: this._modoLeve, mostrarVideo: this._mostrarVideo, ultimoResgate: this.ultimoResgate, subs: this.subs, lugares: this.lugares.map((l) => l.escolha) }, null, 1));
     } catch { /* sem disco */ }
   }
 
@@ -630,8 +633,9 @@ export class Lives {
         if (nova !== l.qualidadeKick) this.log(`${lugar}: qualidade ${r.auto ? 'automática da Kick' : r.aplicada} (a Kick oferece ${r.nomes.join(', ')})`);
         l.qualidadeKick = nova;
         l.qualidadeKickFalha = null;
-      } else if (tentativa < 5) {
-        l.timerQualidadeKick = setTimeout(() => this.aplicarQualidadeKick(l, player, tentativa + 1), 10_000);
+      } else if (tentativa < 8) {
+        // O player da Kick às vezes demora a listar as qualidades: tenta por ~2 min antes de desistir.
+        l.timerQualidadeKick = setTimeout(() => this.aplicarQualidadeKick(l, player, tentativa + 1), 15_000);
       } else if (l.qualidadeKickFalha !== r?.motivo) {
         l.qualidadeKickFalha = r?.motivo ?? 'sem resposta';
         this.log(`${lugar}: não consegui escolher a qualidade (${l.qualidadeKickFalha}); fica a que a Kick escolher`);
@@ -820,6 +824,15 @@ export class Lives {
     l.amostras.push({ em: agora, saldo: l.saldo });
     l.amostras = l.amostras.filter((a) => agora - a.em <= 3 * 3_600_000);
     const k = `${l.plataforma}:${l.canal}`;
+    // Só com as duas leituras exatas (a Kick às vezes mostra "123 mil", e o arredondamento não é resgate).
+    const exatas = !!l.saldoExato && l.leituraAnteriorExata === `${k}`;
+    l.leituraAnteriorExata = l.saldoExato ? k : null;
+    const resgate = exatas ? resgateNoSaldo(this.historico[k]?.at(-1), [agora, l.saldo]) : null;
+    if (resgate) {
+      this.ultimoResgate = { plataforma: l.plataforma, canal: l.canal, pts: resgate.pts, em: agora };
+      this.log(`${l.plataforma === 'twitch' ? 'Twitch' : 'Kick'} ${l.canal}: resgate de ${resgate.pts.toLocaleString('pt-BR')} pontos`);
+      this.salvarEscolhas();
+    }
     (this.historico[k] ??= []).push([agora, l.saldo]);
     this.historico[k] = this.historico[k].slice(-2000);
     // O histórico é só para consulta: grava no máximo uma vez por minuto (os totais já foram gravados acima).

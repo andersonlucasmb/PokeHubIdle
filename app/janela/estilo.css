@@ -1333,3 +1333,32 @@ kbd { display: inline-block; min-width: 20px; padding: 2px 6px; border-radius: 5
 }
 .tela-video-texto { min-width: 0; }
 #lives-nota-video[hidden] { display: none; }
+
+/* ---------- 1.1.2: bônus de XP, ritmo da conta, hunt melhor, VPN, metas e ausência ---------- */
+.conta-extra { display: grid; gap: 6px; font-size: 13px; color: var(--texto-suave); line-height: 1.45; }
+.conta-extra[hidden] { display: none; }
+.conta-extra .bonus-total { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.conta-extra .bonus-soma { color: var(--texto); font-weight: 600; font-variant-numeric: tabular-nums; }
+.conta-extra .bonus-parte { padding: 1px 7px; border-radius: 5px; background: var(--petroleo-claro); color: var(--texto); font-size: 12px; white-space: nowrap; }
+.conta-extra .ritmo-conta span { white-space: nowrap; }
+.conta-extra .hunt-melhor {
+  justify-self: start; font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; cursor: pointer; text-align: left;
+  background: transparent; color: var(--ambar); border: 1px solid var(--ambar);
+}
+.conta-extra .hunt-melhor:hover { background: rgba(255, 200, 80, .08); }
+.rodape-vpn {
+  flex: none; font: inherit; font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 6px; cursor: pointer;
+  color: #1b1b1b; background: var(--ambar); border: 0; white-space: nowrap;
+}
+.rodape-vpn[hidden] { display: none; }
+.pontos-canais .meta-celula { min-width: 150px; }
+.pontos-canais .meta-celula input { width: 96px; font: inherit; font-size: 13px; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--linha); background: transparent; color: var(--texto); text-align: right; }
+.pontos-canais .meta-celula small { display: block; color: var(--texto-suave); font-size: 11.5px; }
+.pontos-canais .meta-barra { display: block; height: 4px; margin-top: 3px; border-radius: 2px; background: var(--petroleo-claro); overflow: hidden; }
+.pontos-canais .meta-barra i { display: block; height: 100%; background: var(--verde); }
+.ausencia { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0 8px; font-size: 13.5px; }
+.ausencia input { width: 64px; font: inherit; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--linha); background: transparent; color: var(--texto); text-align: right; }
+/* O título das lives pode ter duas linhas (dono + último resgate): os botões ao lado não encolhem. */
+.lives-cabeca h2 { flex: 1 1 auto; }
+.lives-contas { flex: none; }
+#lives-ligadas, #lives-opcoes-botao { white-space: nowrap; }

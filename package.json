@@ -1,6 +1,6 @@
 {
   "name": "pokeidle-hub",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Hub não oficial do PokeIdle: contas sem navegador, Guardião, métricas e painel local. Sem ligação com o Pokeidle.io nem com a The Pokémon Company.",
   "author": "Anderson Lucas Moreira <andersonlucasmb@gmail.com>",
   "type": "module",
@@ -28,7 +28,7 @@
   },
   "build": {
     "appId": "io.pokeidle.hub.pernastortas",
-    "productName": "PokeIdle Hub",
+    "productName": "PokeHubIdle",
     "copyright": "Copyright (c) 2026 Anderson Lucas Moreira",
     "directories": {
       "output": "dist"
@@ -55,12 +55,12 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "PokeIdle Hub",
-      "artifactName": "PokeIdle-Hub-${version}-instalador.${ext}",
+      "shortcutName": "PokeHubIdle",
+      "artifactName": "PokeHubIdle-${version}-instalador.${ext}",
       "deleteAppDataOnUninstall": false
     },
     "portable": {
-      "artifactName": "PokeIdle-Hub-${version}-portatil.${ext}"
+      "artifactName": "PokeHubIdle-${version}-portatil.${ext}"
     },
     "linux": {
       "target": [
@@ -69,7 +69,7 @@
       ],
       "icon": "app/icone-grande.png",
       "category": "Game",
-      "artifactName": "PokeIdle-Hub-${version}.${ext}",
+      "artifactName": "PokeHubIdle-${version}.${ext}",
       "maintainer": "Anderson Lucas Moreira <andersonlucasmb@gmail.com>",
       "synopsis": "Hub não oficial do PokeIdle"
     },

@@ -3,7 +3,14 @@
 // arquivo e, só se bater, deixa abrir a versão nova. O arquivo velho fica onde está (você apaga quando quiser).
 // Sem Electron, para dar para testar.
 
-export const nomeDoPortatil = (versao) => `PokeIdle-Hub-${String(versao).replace(/^v/, '')}-portatil.exe`;
+export const nomeDoPortatil = (versao) => `PokeHubIdle-${String(versao).replace(/^v/, '')}-portatil.exe`;
+// Até a 1.1.1 o projeto se chamava PokeIdle Hub: o arquivo e o repositório podem vir com qualquer um dos nomes.
+const nomeAntigoDoPortatil = (versao) => `PokeIdle-Hub-${String(versao).replace(/^v/, '')}-portatil.exe`;
+const REPOS_IRMAOS = [['andersonlucasmb/pokeidle-hub', 'andersonlucasmb/pokehubidle']];
+const reposAceitos = (repo) => {
+  const r = String(repo ?? '').toLowerCase();
+  return [r, ...REPOS_IRMAOS.filter((par) => par.includes(r)).flat()];
+};
 
 export const digestValido = (d) => typeof d === 'string' && /^sha256:[0-9a-f]{64}$/i.test(d);
 
@@ -14,11 +21,12 @@ export const digestValido = (d) => typeof d === 'string' && /^sha256:[0-9a-f]{64
 export function assetDoPortatil(release, repo) {
   const versao = String(release?.tag_name ?? '').replace(/^v/, '');
   if (!/^\d+\.\d+\.\d+$/.test(versao)) return { ok: false, motivo: 'versão publicada sem número' };
-  const nome = nomeDoPortatil(versao);
-  const a = (Array.isArray(release?.assets) ? release.assets : []).find((x) => x?.name === nome);
-  if (!a) return { ok: false, motivo: `a versão ${versao} não tem o arquivo ${nome}` };
+  const nomes = [nomeDoPortatil(versao), nomeAntigoDoPortatil(versao)];
+  const a = (Array.isArray(release?.assets) ? release.assets : []).find((x) => nomes.includes(x?.name));
+  if (!a) return { ok: false, motivo: `a versão ${versao} não tem o arquivo ${nomes[0]}` };
+  const nome = a.name;
   const url = String(a.browser_download_url ?? '');
-  if (!url.startsWith(`https://github.com/${repo}/releases/download/`)) return { ok: false, motivo: 'endereço de download fora do repositório' };
+  if (!reposAceitos(repo).some((r) => url.toLowerCase().startsWith(`https://github.com/${r}/releases/download/`))) return { ok: false, motivo: 'endereço de download fora do repositório' };
   if (!digestValido(a.digest)) return { ok: false, motivo: 'o GitHub não mandou o resumo SHA-256 do arquivo' };
   return { ok: true, versao, nome, url, tamanho: Number(a.size) || null, sha256: a.digest.slice(7).toLowerCase() };
 }

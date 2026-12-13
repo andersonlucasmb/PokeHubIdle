@@ -32,7 +32,7 @@ const limpar = (s, max) => String(s ?? '').replace(/@/g, '@​').replace(/[`*_~|
 /** Corpo do POST para o webhook. */
 export function mensagemDoAviso(aviso) {
   return {
-    username: 'PokeIdle Hub',
+    username: 'PokeHubIdle',
     allowed_mentions: { parse: [] },
     embeds: [{ title: limpar(aviso.titulo, 240), description: limpar(aviso.texto, 1800) || undefined, color: COR[aviso.tipo] ?? 0x16292c, timestamp: new Date(aviso.em ?? Date.now()).toISOString() }],
   };
@@ -63,7 +63,7 @@ export class EnvioDiscord {
   /** Envia já (o botão de teste) e devolve { ok, status }. */
   async testar(url) {
     if (!webhookValido(url)) return { ok: false, erro: 'Endereço inválido: copie o "URL do webhook" no Discord.' };
-    return this.postar(url, mensagemDoAviso({ tipo: 'teste', titulo: 'Teste do PokeIdle Hub', texto: 'Os avisos do hub vão chegar aqui.' }));
+    return this.postar(url, mensagemDoAviso({ tipo: 'teste', titulo: 'Teste do PokeHubIdle', texto: 'Os avisos do hub vão chegar aqui.' }));
   }
 
   // Com imagem (o ícone do pokémon ou do item, tirado do próprio jogo): vai anexada e aparece no canto do aviso.

@@ -5,6 +5,19 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.1.2',
+    itens: [
+      'Novo nome: PokeHubIdle (antes PokeIdle Hub), para não confundir o projeto com a marca do jogo. Dados, logins e configurações continuam onde estavam.',
+      'Onde caçar? passa a contar o Prey de Spawn: a espécie da cartela pesa mais no XP e no ouro por abate, e a parada entre ondas se divide por mais selvagens.',
+      'Lembrete de VPN: se a internet estiver saindo por uma VPN ou um proxy (o jogo bloqueia), o hub avisa e mostra um alerta no rodapé. Ele só avisa: nunca mexe na VPN.',
+      'Cartão da conta: o bônus de XP somado com cada parte, quando chegam o próximo nível do treinador e do pokémon e a próxima hunt, e a hunt melhor que a de agora (a troca é sua, em Onde caçar).',
+      'Conta online sem abates há 10 min vira aviso: pokémon desmaiado sem revive, falta de poção ou hunt travada.',
+      'Lives: meta de pontos por canal em Pontos por dia, o último resgate ao lado do título e a memória da Twitch e da Kick no rodapé.',
+      'Poções e bolas: Planejar a ausência mostra quanto de cada item a conta gasta em X horas e quanto falta comprar.',
+      'Apoie: a chave Pix agora é o e-mail andersonlucasmb@gmail.com.',
+    ],
+  },
+  {
     versao: '1.1.1',
     itens: [
       'Lives sem imagem (em teste, ligado): o player de cada live continua tocando escondido, porque é ele que conta como assistindo, mas o vídeo não é mais desenhado na janela. O botão Ver vídeo, em cada telinha, mostra a imagem só daquela live. Para voltar ao jeito antigo: Lives > Opções > Lives sem imagem.',

@@ -4,9 +4,9 @@
 //  - captura: chance de captura daquela espécie ×(1 + valor%)  (2% a 10%; não vale no Safari)
 //  - dano:    seu dano nela ×(1 + valor%)                       (10% a 50%)
 //  - defesa:  o dano dela em você ×(1 − valor%)                 (10% a 50%)
-//  - spawn:   +valor selvagens dela em cada onda (1 a 5). O jogo não manda o tamanho das ondas, então o hub
-//             não muda a composição da hunt por isso: só mostra onde o Spawn vale. O ritmo medido da hunt
-//             de agora já inclui o efeito.
+//  - spawn:   +valor selvagens dela em cada onda (1 a 5). O "Onde caçar?" soma esses selvagens à onda da hunt
+//             (a espécie pesa mais no XP e no ouro por abate, e a parada entre ondas se divide por mais
+//             selvagens; ver simularHunt). O ritmo medido da hunt de agora já inclui o efeito.
 
 export const BONUS_PREY = ['dano', 'defesa', 'captura', 'spawn'];
 const MAX_EXTRAS = 5;

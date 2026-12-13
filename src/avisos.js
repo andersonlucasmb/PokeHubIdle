@@ -4,8 +4,11 @@
 // condição FICA ativa (e continua ativa pelo tempo de espera, para não avisar de quedas de segundos),
 // uma vez só, e só arma de novo quando ela sai (ou quando `rearmar` diz que saiu de vez).
 
+import { MINUTOS_SEM_ABATE } from './painel-extras.js';
+
 export const TIPOS_AVISO = [
-  ['conta', 'Conta caiu, foi aberta em outro lugar ou foi bloqueada'],
+  ['conta', 'Conta caiu, foi aberta em outro lugar, foi bloqueada ou está online sem abates há 10 min'],
+  ['vpn', 'VPN ou proxy ligado (o jogo bloqueia): lembrete para desligar'],
   ['lives', 'Lugar de live sem live oficial livre, ou Twitch/Kick desconectada'],
   ['estoque', 'Poções ou pokébolas acabando (menos de 30 min, sem reabastecer ligado), ou revives acabando'],
   ['mercado', 'Mercado: item observado abaixo do alvo, ou oferta ÓTIMA/EXCEPCIONAL'],
@@ -19,7 +22,7 @@ export const TIPOS_AVISO = [
   ['shiny', 'Shiny apareceu ou foi capturado'],
   ['drop', 'Drop raro (fragmentos de chave, shiny, bicicleta e mega)'],
   ['desmaio', 'Seu pokémon desmaiou (no máximo um aviso a cada 10 min)'],
-  ['melhorHunt', 'Hunt melhor liberada quando o treinador sobe de nível'],
+  ['melhorHunt', 'Hunt melhor que a de agora (10%+ de XP/h), ou liberada quando o treinador sobe de nível'],
   ['termos', 'Termos de Uso novos para aceitar no jogo, ou guild fora do corte da Guerra de Guilds'],
   ['venda', 'Venda de um anúncio seu no mercado da comunidade'],
   ['compra', 'Resultado das compras no Mercado feitas pelo hub (feita, em parte, perdida no sorteio ou recusada)'],
@@ -30,7 +33,7 @@ export const TIPOS_AVISO = [
 ];
 // Quais avisos de venda: dos dois tipos, só em gemas ou só em ouro.
 // Os que vão para o Discord quando você liga ele (dá para mudar cada um).
-const DISCORD_PADRAO = new Set(['conta', 'lives', 'shiny', 'drop', 'venda', 'compra', 'mensagem', 'voto', 'objetivos']);
+const DISCORD_PADRAO = new Set(['conta', 'vpn', 'lives', 'shiny', 'drop', 'venda', 'compra', 'mensagem', 'voto', 'objetivos']);
 export const MOEDAS_VENDA = ['ambas', 'gemas', 'ouro'];
 
 export const PREFS_PADRAO = Object.freeze({
@@ -130,6 +133,14 @@ export function condicoesDoHub({ contas = [], lives = [], livesLogado = {}, extr
       texto: conta.motivo || 'O hub está tentando reconectar.',
       volta: { titulo: `${conta.nick} voltou a ficar online`, texto: 'A conexão leve está de pé de novo.' },
       alvo: 'hub',
+    });
+    // Dados parados: online e na hunt, mas nenhum abate há 10 min (desmaiado sem revive, sem poção, hunt travada).
+    c.push({
+      chave: `parada:${conta.nick}`, tipo: 'conta', ativo: !ruim && (Number(conta.semAbatesMin) || 0) >= MINUTOS_SEM_ABATE, esperarMs: 0,
+      titulo: `${conta.nick}: online, mas sem abates há ${MINUTOS_SEM_ABATE} min`,
+      texto: 'A conta está conectada e na hunt, mas nada caiu nesse tempo. Pode ser pokémon desmaiado sem revive, falta de poção ou a hunt travada. Abra Ver o jogo para conferir.',
+      volta: { titulo: `${conta.nick} voltou a caçar`, texto: 'Os abates voltaram a entrar.' },
+      alvo: conta.nick,
     });
   }
   lives.forEach((l, i) => {

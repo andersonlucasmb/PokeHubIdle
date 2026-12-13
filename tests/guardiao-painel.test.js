@@ -97,7 +97,7 @@ test('Painel: escuta só no PC, recusa pedido de fora e não mostra token', asyn
     assert.equal(comChave.status, 200);
     assert.equal(sessaoFalsa.status, 'pausada');
     const pagina = await (await fetch(base)).text();
-    assert.ok(pagina.includes('PokeIdle Hub'));
+    assert.ok(pagina.includes('PokeHubIdle'));
   } finally {
     servidor.close();
   }

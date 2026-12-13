@@ -3,22 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: hubimg:">
-  <title>PokeIdle Hub</title>
+  <title>PokeHubIdle</title>
   <link rel="stylesheet" href="estilo.css">
   <link rel="stylesheet" href="tema-pokeidle.css" id="tema-css">
 </head>
 <body>
   <header class="topo">
-    <div class="marca" aria-label="PokeIdle Hub">
+    <div class="marca" aria-label="PokeHubIdle">
       <span class="marca-led" aria-hidden="true"></span>
-      <span class="marca-nome">PokeIdle Hub</span>
+      <span class="marca-nome">PokeHubIdle</span>
     </div>
     <nav class="contas" id="contas" aria-label="Contas"></nav>
     <button class="botao visao-botao" id="visao-botao" type="button" aria-pressed="false" title="Ver as contas lado a lado, cada uma num cartão (Ctrl 0)"><span class="visao-ic" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="so-largo">Visão geral</span></button>
     <button class="botao botao-claro" id="adicionar">Adicionar conta</button>
     <div class="topo-fim">
       <button class="botao botao-atualizar" id="atualizar" type="button" hidden></button>
-      <button class="botao botao-apoie" id="abrir-apoie" title="O PokeIdle Hub é gratuito: se ele te ajuda, apoie o projeto com qualquer valor pelo Pix">♥ Apoie</button>
+      <button class="botao botao-apoie" id="abrir-apoie" title="O PokeHubIdle é gratuito: se ele te ajuda, apoie o projeto com qualquer valor pelo Pix">♥ Apoie</button>
       <button class="botao botao-parar" id="parar" aria-pressed="false">Parar tudo</button>
       <button class="botao botao-desligar" id="desligar" aria-label="Desligar o hub" title="Desligar o hub: fecha a conta, as lives e o ícone da bandeja">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 3v9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
@@ -180,6 +180,7 @@
         <div><dt>Ouro</dt><dd id="r-ouro">—</dd><span class="unidade" id="r-ouro-un">por hora</span></div>
         <div><dt>Abates</dt><dd id="r-abates">—</dd><span class="unidade">por hora</span></div>
       </dl>
+      <div class="conta-extra" id="conta-extra" hidden></div>
       <button class="link-detalhe" id="detalhar-xp" data-aba="xp">Ver todo o XP: bônus ativos e XP por abate</button>
 
       <ul class="contagem" id="contagem">
@@ -232,6 +233,7 @@
   <footer class="rodape">
     <button class="rodape-botao" id="abrir-registro" aria-haspopup="dialog">Registro do Guardião e do hub</button>
     <span class="rodape-ultimo" id="rodape-ultimo" aria-live="polite"></span>
+    <button class="rodape-vpn" id="rodape-vpn" type="button" hidden>VPN ligada? Desligue para jogar</button>
     <button class="rodape-botao rodape-fim" id="memoria" type="button" title="Monitor: CPU e memória por parte">—</button>
     <button class="rodape-botao" id="rodape-flutuante" type="button" aria-pressed="false">Relatório flutuante</button>
   </footer>
@@ -374,16 +376,16 @@
 
   <dialog class="caca apoie-dialogo" id="apoie" aria-labelledby="apoie-titulo">
     <div class="caca-cabeca">
-      <h2 id="apoie-titulo">Apoie o PokeIdle Hub</h2>
+      <h2 id="apoie-titulo">Apoie o PokeHubIdle</h2>
       <button type="button" class="caca-fechar" id="apoie-fechar">Fechar</button>
     </div>
     <div class="caca-corpo apoie-corpo">
       <div class="apoie-texto">
-        <p>O PokeIdle Hub é gratuito e feito por um jogador, nas horas vagas. Se ele te poupa tempo no jogo, considere apoiar o projeto: <b>qualquer doação é bem-vinda</b> e ajuda a manter as atualizações.</p>
+        <p>O PokeHubIdle é gratuito e feito por um jogador, nas horas vagas. Se ele te poupa tempo no jogo, considere apoiar o projeto: <b>qualquer doação é bem-vinda</b> e ajuda a manter as atualizações.</p>
         <p>Aponte a câmera do app do seu banco para o QR Code ou copie o código. Você escolhe o valor.</p>
         <dl class="apoie-dados">
           <div><dt>Recebe</dt><dd>Anderson Lucas Moreira</dd></div>
-          <div><dt>Chave Pix (aleatória)</dt><dd class="apoie-chave" id="apoie-chave"></dd></div>
+          <div><dt>Chave Pix (e-mail)</dt><dd class="apoie-chave" id="apoie-chave"></dd></div>
         </dl>
         <div class="apoie-botoes">
           <button type="button" class="botao botao-claro" id="apoie-copiar-codigo">Copiar Pix copia e cola</button>
@@ -392,7 +394,7 @@
         <p class="caca-nota fica" id="apoie-status" role="status" aria-live="polite"></p>
         <p class="caca-nota">Confira o nome de quem recebe no app do banco antes de confirmar. Doar não muda nada no hub: todas as funções continuam liberadas para todo mundo.</p>
       </div>
-      <img class="apoie-qr" src="apoie-pix.png" width="220" height="220" alt="QR Code do Pix para apoiar o PokeIdle Hub">
+      <img class="apoie-qr" src="apoie-pix.png" width="220" height="220" alt="QR Code do Pix para apoiar o PokeHubIdle">
       <section class="apoie-indicacao" aria-labelledby="apoie-indicacao-titulo">
         <h3 id="apoie-indicacao-titulo">Ainda não joga o PokeIdle?</h3>
         <p>Crie a sua conta pelo link de indicação do autor do hub. É outra forma de apoiar, sem gastar nada.</p>

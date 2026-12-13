@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title PokeIdle Hub (modo leve, sem janela)
+title PokeHubIdle (modo leve, sem janela)
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (

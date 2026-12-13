@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 
 const html = (chave) => `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PokeIdle Hub</title>
+<title>PokeHubIdle</title>
 <style>
  body{font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;margin:24px;color:#1d1d1f;background:#fafafa}
  h1{font-size:20px;margin:0 0 4px} .sub{color:#666;margin:0 0 16px}
@@ -18,7 +18,7 @@ const html = (chave) => `<!doctype html>
  #parar{background:#b3261e;color:#fff;border:0;padding:6px 14px;border-radius:4px}
  code{font-size:12px;color:#555}
 </style></head><body>
-<h1>PokeIdle Hub</h1>
+<h1>PokeHubIdle</h1>
 <p class="sub" id="sub">carregando…</p>
 <p><button id="parar">Parar tudo</button> <button id="liberar">Liberar comandos</button></p>
 <h2>Contas</h2>

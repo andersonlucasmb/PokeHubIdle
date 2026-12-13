@@ -54,7 +54,7 @@ export function prefsSemSegredos(obj, nicks = [], fundo = 0) {
 export function montarRelatorio({ versao, modo, sistema, electron, node, idioma, contas = [], prefs = {}, registros = [], agora = Date.now() }) {
   const nicks = contas.map((c) => c.nick);
   const linhas = [
-    'Relatório de erro do PokeIdle Hub',
+    'Relatório de erro do PokeHubIdle',
     `Gerado em: ${new Date(agora).toISOString()}`,
     '',
     '== Versão e sistema ==',

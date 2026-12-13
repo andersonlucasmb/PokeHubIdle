@@ -65,7 +65,7 @@ export class EnvioTelegram {
   async testar(token, chat) {
     if (!tokenValido(token)) return { ok: false, erro: 'Token inválido: copie o token que o @BotFather mandou.' };
     if (!chatValido(chat)) return { ok: false, erro: 'Falta o chat: mande uma mensagem para o seu bot e aperte "Descobrir o chat".' };
-    return this.postar({ token, chat, texto: 'Teste do PokeIdle Hub\nOs avisos do hub vão chegar aqui.' });
+    return this.postar({ token, chat, texto: 'Teste do PokeHubIdle\nOs avisos do hub vão chegar aqui.' });
   }
 
   /** Lê as mensagens que chegaram para o bot e devolve o chat da mais nova. */

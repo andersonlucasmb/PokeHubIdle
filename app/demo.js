@@ -47,6 +47,10 @@ function estadoDemoUma(agora) {
         estoque: { pocoes: { qtd: 3120, gastoH: 2540, horasRestantes: 1.23 }, bolas: { qtd: 1588, gastoH: 650, horasRestantes: 2.44 }, revives: { qtd: 12, gastoH: null, horasRestantes: null }, bolaPrincipal: { id: 4, nome: 'Ultra Ball', qtd: 1588 }, pocaoPrincipal: { id: 200, nome: 'Small Potion' }, temEstoque: true, autoPocao: true, autoBola: false },
         online: { sessaoMs: 2.4 * 3_600_000, hojeMs: 5.1 * 3_600_000, semanaMs: 31 * 3_600_000, totalMs: 64 * 3_600_000 },
         custos: { custoH: 211_500, lucroH: 884_920, custo: 507_600, lucro: 2_123_808 },
+        bonusXp: { treinador: 107.9, pokemon: 107.9, itens: [{ nome: 'VIP', pct: 50, quem: 'ambos' }, { nome: 'Ranking da guild', pct: 5, quem: 'ambos' }, { nome: 'Boost da Guild', pct: 10, quem: 'ambos' }, { nome: 'Evento', pct: 20, quem: 'ambos' }] },
+        ritmoConta: { treinador: 0.73, pokemon: 1.65, nomePokemon: 'Nincada', nivelPokemon: 181, proximaHunt: { nome: 'Mothim', nivel: 1250, horas: 532 } },
+        huntMelhor: process.env.HUB_DEMO_HUNT_MELHOR ? { slug: 'ilex', nome: 'Ilex Forest', nivel: 1240, ganho: 14, atual: 'Viridian Forest' } : null,
+        semAbatesMin: 0,
         relogios: [
           { grupo: 'Chocadeira', nome: 'Mystery Egg P3', ate: Date.now() - 1000, pronto: true, detalhe: 'slot 1' },
           { grupo: 'Torre', nome: 'Torre: entrada disponível', ate: null, pronto: true, detalhe: '12 Boss Tokens · recorde da semana: andar 34' },
@@ -523,7 +527,8 @@ export function pontosDemo(dias = 30, plataforma = 'todas') {
   }
   const total = lista.reduce((s, d) => s + d.pts, 0);
   const com = lista.filter((d) => d.pts > 0);
-  const canais = Object.entries(porCanal).filter(([k]) => plataforma === 'todas' || k.startsWith(plataforma)).map(([k, [pts, baus]]) => ({ canal: k, plataforma: k.split(':')[0], nome: k.split(':')[1], pts, baus })).sort((a, b) => b.pts - a.pts);
+  const saldos = { 'twitch:rodil': 12843, 'twitch:guaxilol1': 4210, 'kick:yetz': 2210 };
+  const canais = Object.entries(porCanal).filter(([k]) => plataforma === 'todas' || k.startsWith(plataforma)).map(([k, [pts, baus]]) => ({ canal: k, plataforma: k.split(':')[0], nome: k.split(':')[1], pts, baus, saldo: saldos[k] ?? null })).sort((a, b) => b.pts - a.pts);
   return { dias: lista, total, media: com.length ? Math.round(total / com.length) : 0, diasComPontos: com.length, melhor: com.reduce((m, d) => (!m || d.pts > m.pts ? d : m), null), porCanal: canais };
 }
 

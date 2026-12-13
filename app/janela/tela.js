@@ -400,9 +400,30 @@ $('atualizar').addEventListener('click', async (ev) => {
   else if (acao === 'pagina') window.hub.paginaDaAtualizacao();
 });
 
+function desenharVpn() {
+  const v = dados.vpn;
+  const b = $('rodape-vpn');
+  b.hidden = !v;
+  if (!v) return;
+  const proxy = v.nomes?.length === 1 && v.nomes[0] === 'proxy';
+  const texto = proxy ? 'Proxy ligado? Desligue para jogar' : 'VPN ligada? Desligue para jogar';
+  if (b.textContent !== texto) b.textContent = texto;
+  b.title = `${(v.motivos ?? []).join('; ')}. O PokeIdle não deixa jogar por VPN, VPS nem proxy e bloqueia a conexão. Clique para conferir de novo depois de desligar.`;
+}
+$('rodape-vpn').addEventListener('click', async (ev) => {
+  const b = ev.currentTarget;
+  b.disabled = true;
+  const r = await window.hub.conferirVpn().catch(() => null);
+  b.disabled = false;
+  if (r && !r.vpn) { dados.vpn = null; desenharVpn(); }
+});
+
 function desenharTopo() {
   desenharAtualizacao();
-  $('memoria').textContent = `${dados.monitor?.cpuPc != null ? `CPU ${Math.round(dados.monitor.cpuPc)}% · ` : ''}${num(dados.memoriaMB)} MB · ${(dados.contas ?? []).filter((c) => c.status === 'online').length}/${(dados.contas ?? []).length} online`;
+  desenharVpn();
+  const pt = dados.monitor?.partes;
+  const livesMb = pt && (pt.twitch?.mb || pt.kick?.mb) ? ` (Twitch ${num(pt.twitch?.mb ?? 0)} · Kick ${num(pt.kick?.mb ?? 0)})` : '';
+  $('memoria').textContent = `${dados.monitor?.cpuPc != null ? `CPU ${Math.round(dados.monitor.cpuPc)}% · ` : ''}${num(dados.memoriaMB)} MB${livesMb} · ${(dados.contas ?? []).filter((c) => c.status === 'online').length}/${(dados.contas ?? []).length} online`;
   const novos = dados.atividadeNova ?? 0;
   $('lat-atividade-selo').hidden = !novos;
   $('lat-atividade-selo').textContent = novos > 9 ? '9+' : String(novos);
@@ -427,9 +448,13 @@ function desenharTopo() {
   const principal = dados.contas.find((c) => c.principal);
   // Só a principal pode estar vinculada à Twitch/Kick no jogo; uma secundária vinculada aparece em alerta.
   const vinculadas = dados.contas.filter((c) => !c.principal && (c.lives?.twitch?.vinculado || c.lives?.kick?.vinculado)).map((c) => c.nick);
-  $('lives-dono').textContent = principal && dados.contas.length > 1
+  const ur = dados.ultimoResgate;
+  const resgate = ur ? `último resgate: ${inteiro(ur.pts)} pontos em ${ur.canal} às ${new Date(ur.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${new Date(ur.em).toDateString() !== new Date(dados.agora).toDateString() ? ` de ${new Date(ur.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : ''}` : '';
+  const dono = principal && dados.contas.length > 1
     ? `bônus para ${principal.nick}${vinculadas.length ? ` · atenção: ${vinculadas.join(', ')} também vinculada` : ''}`
     : '';
+  const textoDono = [dono, resgate].filter(Boolean).join(' · ');
+  if ($('lives-dono').textContent !== textoDono) $('lives-dono').textContent = textoDono;
   $('lives-dono').classList.toggle('lives-dono-alerta', vinculadas.length > 0);
 }
 
@@ -473,9 +498,10 @@ function desenharConta() {
     : c.status === 'sem-nick' ? 'Esta conta ainda não tem personagem. Crie o nick em Ver o jogo, ou, se não vai usar, remova em Menu › Conta › Remover do hub.'
     : c.status === 'excluida' ? 'A conta foi excluída no jogo. Remova do hub em Menu › Conta › Remover do hub.'
     : c.status === 'sessao-invalida' ? 'Sessão vencida: entre de novo em Adicionar. Se a conta não existe mais, remova em Menu › Conta › Remover do hub.'
+    : (c.extras?.semAbatesMin ?? 0) >= 10 && c.status === 'online' ? `Online, mas sem abates há ${inteiro(c.extras.semAbatesMin)} min: confira em Ver o jogo (desmaiado sem revive, sem poção ou hunt travada).`
     : c.termosPendentes ? 'O PokeIdle tem Termos de Uso novos: abra Ver o jogo e aceite lá. O hub não aceita por você.'
     : c.avisoGuerra ?? '';
-  $('dica').classList.toggle('dica-alerta', !jogoAberto && !!(c.termosPendentes || c.avisoGuerra) && !['aberta-em-outro-lugar', 'sem-nick', 'excluida', 'sessao-invalida'].includes(c.status));
+  $('dica').classList.toggle('dica-alerta', !jogoAberto && !!(c.termosPendentes || c.avisoGuerra || ((c.extras?.semAbatesMin ?? 0) >= 10 && c.status === 'online')) && !['aberta-em-outro-lugar', 'sem-nick', 'excluida', 'sessao-invalida'].includes(c.status));
 
   const r = c.ritmo ?? {};
   $('r-xpt').textContent = num(r.xpTreinadorH);
@@ -493,8 +519,37 @@ function desenharConta() {
   $('c-desmaios').textContent = num(m.desmaios ?? 0);
   $('c-quedas').textContent = num(c.quedas ?? 0);
   desenharBonus(c);
+  desenharContaExtra(c);
   if (jogoAberto) enviarLimitesDoVisor();
 }
+
+// Bônus de XP somado (com cada parte), o ritmo da conta (próximo nível, nível do pokémon, próxima hunt) e,
+// quando houver, a hunt melhor que a de agora (a troca é sua, em Onde caçar).
+const pctBonus = (v) => `${v >= 0 ? '+' : ''}${dec(v, Number.isInteger(v) ? 0 : 1)}%`;
+function desenharContaExtra(c) {
+  const e = c.extras ?? {};
+  const partes = [];
+  const b = e.bonusXp;
+  if (b && (b.treinador > 0 || b.itens.length)) {
+    const itens = b.itens.map((i) => `<span class="bonus-parte" title="${esc(i.quem === 'pokemon' ? 'Só o XP do pokémon' : i.quem === 'treinador' ? 'Só o XP do treinador' : 'Treinador e pokémon')}">${esc(i.nome)} ${pctBonus(i.pct)}</span>`).join('');
+    const pk = b.pokemon !== b.treinador ? `<span class="bonus-soma">pokémon ${pctBonus(b.pokemon)}</span>` : '';
+    partes.push(`<div class="bonus-total"><span class="bonus-soma">Bônus de XP ${pctBonus(b.treinador)}</span>${pk}${itens}</div>`);
+  }
+  const r = e.ritmoConta;
+  if (r) {
+    const t = [];
+    if (r.treinador != null) t.push(`Próximo nível em ~${esc(duracao(r.treinador))}`);
+    if (r.pokemon != null && r.nomePokemon) t.push(`${esc(r.nomePokemon)} nível ${inteiro(r.nivelPokemon)} em ~${esc(duracao(r.pokemon))}`);
+    if (r.proximaHunt) t.push(r.proximaHunt.horas != null ? `Próxima hunt (nível ${inteiro(r.proximaHunt.nivel)}) em ~${esc(duracao(r.proximaHunt.horas))}` : `Próxima hunt (nível ${inteiro(r.proximaHunt.nivel)}) quando subir de nível`);
+    if (t.length) partes.push(`<div class="ritmo-conta">${t.map((x) => `<span>${x}</span>`).join(' · ')}</div>`);
+  }
+  const h = e.huntMelhor;
+  if (h) partes.push(`<button type="button" class="hunt-melhor" title="A hunt de agora é ${esc(h.atual)}. A troca é você quem faz, em Onde caçar.">Hunt melhor agora: ${esc(h.nome)} (nível ${inteiro(h.nivel)}), +${inteiro(h.ganho)}% de XP/h · ver em Onde caçar</button>`);
+  const el = $('conta-extra');
+  el.hidden = !partes.length;
+  trocarHTML(el, partes.join(''));
+}
+$('conta-extra').addEventListener('click', (ev) => { if (ev.target.closest('.hunt-melhor')) abrirCaca('xp'); });
 
 const duracao = (h) => {
   if (h == null || !Number.isFinite(h)) return null;
@@ -1247,7 +1302,7 @@ function desenharCaca(r) {
   $('caca-nota').innerHTML = [
     `${esc(r.pokemon.nome)} nível ${inteiro(r.pokemon.level)} (${esc(r.pokemon.tipos.map((t) => TIPO_PT[t] ?? t).join('/'))}), treinador nível ${inteiro(r.nivelTreinador)}: ${r.liberadas} hunts liberadas.`,
     'XP e ouro sem bônus (VIP, lives, boosts): eles multiplicam todas as hunts por igual e não mudam a ordem.',
-    prey.length ? 'Prey: o dano a mais e a defesa entram na luta só contra a espécie da cartela, e a captura só nela (o teto de captura continua valendo). O Spawn põe selvagens a mais em cada onda, mas o jogo não diz o tamanho das ondas: o hub marca a hunt e não soma os extras na estimativa (o ritmo medido na hunt de agora já inclui).' : '',
+    prey.length ? 'Prey: o dano a mais e a defesa entram na luta só contra a espécie da cartela, e a captura só nela (o teto de captura continua valendo). O Spawn soma os selvagens a mais em cada onda: a espécie da cartela pesa mais no XP e no ouro por abate, e a parada entre ondas se divide por mais selvagens (o ritmo medido na hunt de agora já inclui).' : '',
     aj?.aplicado ? `Ajustado pelo ritmo real medido na hunt de agora${aj.mesmoPokemon ? '' : ' (medido com o pokémon que está caçando)'}: multiplica todas as linhas por igual.` : '',
     r.captura ? `Shiny/h com ${esc(r.captura.bola.nome)} em todo selvagem caído (arremesso automático)${r.captura.multCaptura > 1 ? `, captura ×${r.captura.multCaptura.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} pelos bônus ativos` : ''}${r.captura.multShiny > 1 ? `, Shiny ×${r.captura.multShiny.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}` : ''}.` : '',
     r.tempoPorMapa ? `Tempo por abate de cada mapa: tabela do simulador do jogo publicada pelo pokeidleguide.io (${inteiro(r.tempoPorMapa.mapas)} mapas, jogo ${esc(r.tempoPorMapa.versao ?? '?')}).` : 'Sem a tabela de tempo por mapa: usando o tempo típico dos mapas (3,4 s por abate).',
@@ -1635,7 +1690,43 @@ function abaCapturas(d) {
   <p class="caca-nota">Vale: o hub lê a Tabela de Preços do jogo (vendas reais dos últimos 30 dias, só leitura, uma consulta a cada 5 s com duas contas online ou 10 s com uma, com o monitor do mercado ligado) e pega a mediana das vendas da mesma espécie e shiny, pesando nota parecida, nível parecido e venda recente; já sem a taxa do jogo (ouro 15%; gemas de 13% a 7,5% por faixa). Raridade: em quantos % das vendas da espécie a nota era igual ou maior. Evoluir ou Mega: o líquido depois de evoluir menos o de vender como está, menos a pedra pelo menor anúncio. Só pokémon com nota 3,5+ e nível 50+ (a regra do Mercado).</p>`;
 }
 
+// Planejar a ausência: quanto de cada bola, poção e revive a conta gasta em X horas, no ritmo medido.
+let horasAusencia = 8;
+let ultimoEstoque = null;
+function tabelaDaAusencia(d) {
+  const e = d.estoque;
+  const precos = new Map((d.custos?.linhas ?? []).map((l) => [`${l.kind}:${l.id}`, l.preco]));
+  const linhas = [
+    ...e.bolas.map((b) => ({ ...b, kind: 'ball' })),
+    ...e.pocoes.map((p) => ({ ...p, kind: 'item' })),
+    ...(e.revives ?? []).map((p) => ({ ...p, kind: 'item' })),
+  ].filter((x) => x.gastoH > 0);
+  if (!linhas.length) return '<p class="caca-nota fica">O gasto por hora aparece depois de alguns minutos caçando nesta abertura.</p>';
+  let custo = 0;
+  const html = linhas.map((x) => {
+    const precisa = Math.ceil(x.gastoH * horasAusencia);
+    const falta = Math.max(0, precisa - x.qtd);
+    const preco = precos.get(`${x.kind}:${x.id}`);
+    if (falta && preco) custo += falta * preco;
+    return `<tr><td class="hunt">${x.kind === 'ball' ? icBola(x.id, 22) : icItem(x.id, 22)}<b>${esc(x.nome)}</b></td><td class="n">${inteiro(precisa)}</td><td class="n">${inteiro(x.qtd)}</td><td class="n">${falta ? `<b>${inteiro(falta)}</b>` : 'dá'}</td></tr>`;
+  });
+  return `${tabela(['Item', { t: `Gasto em ${inteiro(horasAusencia)} h`, n: true }, { t: 'Na bolsa', n: true }, { t: 'Falta comprar', n: true }], html, '')}
+  <p class="caca-nota fica">No gasto por hora medido nesta abertura.${custo ? ` Comprar o que falta sai por ~${inteiro(custo)} de ouro na loja.` : ''} Comprar é com você (ou com o Reabastecer, se estiver ligado).</p>`;
+}
+document.addEventListener('input', (ev) => {
+  if (ev.target.id !== 'ausencia-horas' || !ultimoEstoque) return;
+  const h = Math.floor(Number(ev.target.value));
+  if (!(h >= 1 && h <= 72)) return;
+  horasAusencia = h;
+  trocarHTML($('ausencia-tabela'), tabelaDaAusencia(ultimoEstoque));
+  aplicarMedidas($('ausencia-tabela'));
+});
+
 function abaEstoque(d) {
+  ultimoEstoque = d;
+  const ausencia = `<h3 class="conta-sub">Planejar a ausência</h3>
+  <label class="ausencia">Vou deixar caçando por <input type="number" id="ausencia-horas" min="1" max="72" step="1" value="${horasAusencia}"> horas</label>
+  <div id="ausencia-tabela">${tabelaDaAusencia(d)}</div>`;
   const e = d.estoque;
   const gasto = (g) => (g != null ? inteiro(g) : '—');
   const dura = (q, g) => (g > 0 ? duracao(q / g) : '—');
@@ -1666,7 +1757,7 @@ function abaEstoque(d) {
   </div>
   ${tabela(['Poção', { t: 'Preço', n: true }, { t: 'Cura', n: true }, { t: `Cura de fato (${pct(cr.limiar)})`, n: true }, { t: 'Usos por hora', n: true }, { t: `Ouro por hora (${pct(cr.limiar)})`, n: true }, { t: `Ouro por hora (${pct(cr.limiarSugerido)})`, n: true }], linhasCura, '')}
   <p class="caca-nota">Vida máxima do pokémon: ${inteiro(cr.maxHp)}. O automático do jogo usa a poção quando a vida cai abaixo do limiar (Automações › Usar Poções); então cada poção cura no máximo o que falta até a vida cheia, e o resto se perde. A Golden cura metade da vida máxima. Poção pequena num pokémon de muita vida também precisa de muitos usos por segundo e pode não dar conta do dano: o pokémon desmaia mesmo com poção na bolsa. Conta aproximada, pela vida curada nesta abertura; quem escolhe a poção e o limiar é você (no jogo e na regra do reabastecer).</p>` : '';
-  return `${custos}${cura}<h3 class="conta-sub">Pokébolas</h3>${tabela(cab, bolas, 'O estado do jogo ainda não trouxe as bolas.')}
+  return `${ausencia}${custos}${cura}<h3 class="conta-sub">Pokébolas</h3>${tabela(cab, bolas, 'O estado do jogo ainda não trouxe as bolas.')}
   <h3 class="conta-sub">Poções</h3>${tabela(cab, itens(e.pocoes), 'Nenhuma poção encontrada na bolsa.')}
   ${e.revives.length ? `<h3 class="conta-sub">Revives</h3>${tabela(cab, itens(e.revives), '')}` : ''}
   <p class="caca-nota">Gasto por hora online desta abertura do hub. "Dura" é o estoque dividido pelo gasto: serve para saber se aguenta a noite.</p>`;
@@ -1864,7 +1955,7 @@ $('apoie-copiar-ref').addEventListener('click', async () => {
 });
 $('apoie-abrir-ref').addEventListener('click', () => window.hub.indicacao('abrir'));
 apoieDialogo.addEventListener('close', () => window.hub.sobreposicao(false));
-for (const [id, qual, texto] of [['apoie-copiar-codigo', 'codigo', 'Pix copia e cola copiado: cole no app do banco, em Pix > Copia e cola.'], ['apoie-copiar-chave', 'chave', 'Chave copiada: cole no app do banco, em Pix > Transferir > Chave aleatória.']]) {
+for (const [id, qual, texto] of [['apoie-copiar-codigo', 'codigo', 'Pix copia e cola copiado: cole no app do banco, em Pix > Copia e cola.'], ['apoie-copiar-chave', 'chave', 'Chave copiada: cole no app do banco, em Pix > Transferir > E-mail.']]) {
   $(id).addEventListener('click', async () => {
     const ok = await window.hub.copiarApoio(qual).catch(() => false);
     $('apoie-status').textContent = ok ? texto : 'Não deu para copiar; digite a chave mostrada acima.';
@@ -2849,11 +2940,31 @@ async function desenharPontos() {
     </dl>
     ${graficoDePontos(r.dias)}
     <h3 class="conta-sub">Por canal</h3>
-    <table class="tabela pontos-canais"><thead><tr><th>Canal</th><th>Plataforma</th><th class="n">Pontos</th><th class="n">Baús</th></tr></thead>
-    <tbody>${r.porCanal.map((c) => `<tr><td>${esc(c.nome)}</td><td>${c.plataforma === 'twitch' ? 'Twitch' : 'Kick'}</td><td class="n">${inteiro(c.pts)}</td><td class="n">${c.plataforma === 'twitch' ? inteiro(c.baus) : '—'}</td></tr>`).join('')}</tbody></table>
-    <p class="caca-nota">Conta o que o hub viu entrar nas lives que ele abriu, por dia (no relógio do seu PC). Resgates não descontam. Os baús são só da Twitch (a Kick não tem baú).</p>`);
+    <table class="tabela pontos-canais"><thead><tr><th>Canal</th><th>Plataforma</th><th class="n">Pontos</th><th class="n">Baús</th><th class="n">Saldo</th><th>Meta</th></tr></thead>
+    <tbody>${r.porCanal.map((c) => `<tr><td>${esc(c.nome)}</td><td>${c.plataforma === 'twitch' ? 'Twitch' : 'Kick'}</td><td class="n">${inteiro(c.pts)}</td><td class="n">${c.plataforma === 'twitch' ? inteiro(c.baus) : '—'}</td><td class="n">${c.saldo != null ? inteiro(c.saldo) : '—'}</td><td class="meta-celula">${celulaDaMeta(c)}</td></tr>`).join('')}</tbody></table>
+    <p class="caca-nota">Conta o que o hub viu entrar nas lives que ele abriu, por dia (no relógio do seu PC). Resgates não descontam. Os baús são só da Twitch (a Kick não tem baú).</p>
+    <p class="caca-nota">Meta: quanto você quer juntar no canal (por exemplo, o preço de um resgate). O saldo é a última leitura do hub; os dias são no ritmo médio do canal neste período.</p>`);
+  // A largura da barra vai pelo CSSOM (a política de segurança da janela não deixa style= no HTML).
+  for (const i of $('pontos-corpo').querySelectorAll('.meta-barra i[data-pct]')) i.style.width = `${i.dataset.pct}%`;
   aplicarMedidas($('pontos-corpo'));
 }
+// Meta de pontos do canal: quanto falta e em quantos dias, no ritmo médio do canal no período.
+function celulaDaMeta(c) {
+  const m = c.meta;
+  const input = `<input type="number" min="1" step="100" inputmode="numeric" data-canal="${esc(c.canal)}" value="${m?.meta ?? ''}" placeholder="definir" aria-label="Meta de pontos em ${esc(c.nome)}">`;
+  if (!m) return input;
+  if (m.saldo == null) return `${input}<small>sem saldo lido ainda</small>`;
+  const barra = `<span class="meta-barra" aria-hidden="true"><i data-pct="${Math.round((m.pct ?? 0) * 100)}"></i></span>`;
+  if (m.falta === 0) return `${input}${barra}<small>meta alcançada</small>`;
+  return `${input}${barra}<small>faltam ${inteiro(m.falta)}${m.dias != null ? ` · ~${m.dias < 1 ? 'menos de 1 dia' : `${inteiro(Math.ceil(m.dias))} ${Math.ceil(m.dias) === 1 ? 'dia' : 'dias'}`}` : ''}</small>`;
+}
+$('pontos-corpo').addEventListener('change', async (ev) => {
+  const i = ev.target.closest('input[data-canal]');
+  if (!i) return;
+  await window.hub.metaDoCanal(i.dataset.canal, i.value === '' ? null : Number(i.value));
+  await desenharPontos();
+  $('pontos-corpo').querySelector(`input[data-canal="${CSS.escape(i.dataset.canal)}"]`)?.focus();
+});
 async function abrirPontos() { await desenharPontos(); abrirDialogo($('pontos')); }
 $('pontos-dias').addEventListener('click', (e) => { const b = e.target.closest('[data-dias]'); if (!b) return; pontosDias = Number(b.dataset.dias); desenharPontos(); });
 $('pontos-plataforma').addEventListener('click', (e) => { const b = e.target.closest('[data-plataforma]'); if (!b) return; pontosPlataforma = b.dataset.plataforma; desenharPontos(); });

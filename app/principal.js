@@ -6,7 +6,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { atualizarToken, cifrar, decifrar, lerContas, removerConta, salvarConta, usarChaveiroDoSistema } from '../src/cofre.js';
-import { arch, cpus, freemem, release, totalmem, type as tipoDoSistema } from 'node:os';
+import { arch, cpus, freemem, networkInterfaces, release, totalmem, type as tipoDoSistema } from 'node:os';
+import { execFile } from 'node:child_process';
 import { NOVIDADES, novidadesAoAbrir } from '../src/novidades.js';
 import { montarRelatorio, nomeDoRelatorio } from '../src/relatorio-erro.js';
 import { diaLocal, pontosDeHoje, resumoDoPeriodo } from '../src/pontos-dia.js';
@@ -46,6 +47,8 @@ import { curvaConfere, equipeComXpShare, planejarNivel, planejarOuro } from '../
 import { LivroCaixa, moedaDoJogo } from '../src/livro-caixa.js';
 import { Galeria } from '../src/galeria.js';
 import { escreverSeguro } from '../src/arquivos.js';
+import { AbatesParados, definirMeta, normalizarMetas, progressoDaMeta, proximaHunt, resumoDoBonusXp } from '../src/painel-extras.js';
+import { COMANDO_WINDOWS, adaptadoresDoLinux, adaptadoresDoWindows, avaliarVpn, textoDoAvisoVpn } from '../src/vpn.js';
 import { extrasDoPokemon, precoParaReceber, simularAnuncio, sugestaoDeAnuncio, tendenciaDaEspecie, valorDosExtras } from '../src/precificador.js';
 import { avisoDaCompra, ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote } from '../src/compras.js';
 import { LINK_DISCORD, RegistroDiscord, TEXTO_SITUACAO, codigoValido, ehAvisoDoDiscord, normalizarCodigo } from '../src/resgate-discord.js';
@@ -97,6 +100,9 @@ function log(texto) {
 // A pasta do Electron (logins da Twitch/Kick, cache) é sempre a mesma, aberto pelo iniciar.bat ou instalado:
 // assim, quem troca o .bat pelo instalador não perde os logins das lives.
 // (Nos testes, com HUB_DADOS apontando para uma pasta temporária, ela fica lá dentro, isolada.)
+// Troca de nome (1.1.2: PokeIdle Hub → PokeHubIdle): por dentro, o hub instalado continua se chamando como antes,
+// para o chaveiro do sistema (Linux) e as pastas acharem tudo onde sempre esteve. Só o que aparece mudou.
+if (app.isPackaged) app.setName('PokeIdle Hub');
 app.setPath('userData', process.env.HUB_DADOS ? join(process.env.HUB_DADOS, 'electron') : join(app.getPath('appData'), 'pokeidle-hub'));
 if (!app.requestSingleInstanceLock()) app.quit();
 registrarEsquema(); // ícones do jogo (hubimg://), antes do app ficar pronto
@@ -226,7 +232,7 @@ async function conferirHuntMelhor(nick, s) {
 function criarJanela() {
   janela = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1120, minHeight: 720,
-    title: 'PokeIdle Hub', backgroundColor: '#16292C', autoHideMenuBar: true, show: false,
+    title: 'PokeHubIdle', backgroundColor: '#16292C', autoHideMenuBar: true, show: false,
     webPreferences: { preload: join(AQUI, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
   janela.once('ready-to-show', () => {
@@ -295,6 +301,8 @@ function iniciarNucleo() {
   hub.on('status', ({ nick, status, motivo }) => {
     anotarStatus(historico, { nick, de: statusAnterior.get(nick), para: status, motivo });
     statusAnterior.set(nick, status);
+    // Conta caiu ou não conectou: pode ser VPN (o jogo bloqueia). Confere na hora (no máximo 1 vez por minuto).
+    if (['erro', 'reconectando', 'bloqueada'].includes(status)) conferirVpn('conexão da conta caiu').catch(() => {});
   });
   hub.on('passe', ({ nick, resgate }) => {
     passeAuto.confirmar(nick);
@@ -1328,6 +1336,72 @@ function projecaoReab(nick, s = hub.sessoes.get(nick), horas = (s?.msOnline() ??
   return p ? { ...p, dia: diaDe(Date.now()) } : null;
 }
 
+// Ritmo da conta no cartão: próximo nível do treinador e do pokémon e quando libera a próxima hunt.
+function ritmoDaConta(nick, s) {
+  try {
+    const conta = s.conta;
+    if (!conta?.level) return null;
+    const pk = (conta.pokemons ?? []).find((p) => p.id === conta.activeId);
+    const prox = proximaHunt(caca.porConta.get(nick)?.hunts ?? [], conta.level);
+    const um = planejarConta(nick, { alvoTreinador: Number(conta.level) + 1, alvoPokemon: pk ? Number(pk.level) + 1 : undefined });
+    if (!um?.ok) return null;
+    const hunt = prox ? planejarConta(nick, { alvoTreinador: prox.nivel })?.treinador : null;
+    return {
+      treinador: um.treinador?.horas ?? null,
+      pokemon: um.pokemon?.horas ?? null,
+      nomePokemon: um.nomePokemon ?? null,
+      nivelPokemon: pk ? Number(pk.level) + 1 : null,
+      proximaHunt: prox ? { nome: prox.nome, nivel: prox.nivel, horas: hunt?.horas ?? null } : null,
+    };
+  } catch { return null; }
+}
+
+// Conta online e na hunt, mas sem abates (dados parados): minutos por conta, atualizado a cada 30 s.
+const abatesParados = new AbatesParados();
+const semAbates = new Map();
+function conferirAbatesParados() {
+  const agora = Date.now();
+  for (const s of hub?.sessoes.values() ?? []) {
+    const cacando = s.status === 'online' && !!s.conta?.huntSlug && visor?.nick !== s.nick;
+    semAbates.set(s.nick, abatesParados.ver(s.nick, { cacando, abates: s.metricas?.abates, agora }));
+  }
+}
+
+// Hunt melhor agora (sem esperar subir de nível): a cada 5 min, confere UMA conta online (cada uma a cada
+// 30 min). Se a melhor hunt liberada rende 10%+ de XP/h a mais que a de agora, mostra no cartão e avisa
+// (uma vez por hunt a cada 6 h). A troca é sempre você quem faz, em Onde caçar.
+const huntMelhorAgora = new Map();
+const huntMelhorConferida = new Map();
+const huntMelhorAvisada = new Map();
+async function rodadaHuntMelhorAgora() {
+  if (modoDemo || !hub || !caca) return;
+  const agora = Date.now();
+  const s = [...hub.sessoes.values()]
+    .filter((x) => x.status === 'online' && x.conta?.huntSlug && agora - (huntMelhorConferida.get(x.nick) ?? 0) >= 30 * 60_000)
+    .sort((a, b) => (huntMelhorConferida.get(a.nick) ?? 0) - (huntMelhorConferida.get(b.nick) ?? 0))[0];
+  if (!s) return;
+  huntMelhorConferida.set(s.nick, agora);
+  const r = await caca.consultar({
+    nick: s.nick, conta: s.conta, ordem: 'xp',
+    medidor: (slug, pk) => s.ritmoMedido(slug, pk) ?? null, metricas: s.metricas ?? null,
+    aoPasso: () => new Promise((ok) => setImmediate(ok)),
+  });
+  const melhor = r?.linhas?.[0];
+  const atual = r?.atual;
+  if (r?.erro || !melhor || !atual || melhor.slug === atual.slug || !(atual.xpH > 0) || melhor.xpH / atual.xpH - 1 < 0.10) { huntMelhorAgora.delete(s.nick); return; }
+  const ganho = Math.round((melhor.xpH / atual.xpH - 1) * 100);
+  huntMelhorAgora.set(s.nick, { slug: melhor.slug, nome: melhor.nome, nivel: melhor.nivel, ganho, atual: atual.nome, em: agora });
+  const chave = `${s.nick}|${melhor.slug}`;
+  if (agora - (huntMelhorAvisada.get(chave) ?? 0) >= 6 * 3_600_000) {
+    huntMelhorAvisada.set(chave, agora);
+    mostrarAviso({ tipo: 'melhorHunt', titulo: `${s.nick}: tem hunt melhor agora`, texto: `${melhor.nome} (nível ${melhor.nivel}) rende +${ganho}% de XP/h que ${atual.nome}. A troca é você quem faz, em Onde caçar.`, alvo: 'caca' });
+  }
+}
+
+// Metas de pontos por canal (Lives › Pontos por dia).
+const ARQUIVO_METAS = join(PASTA_DADOS, 'metas-canais.json');
+let metasCanais = normalizarMetas(lerJsonDe(ARQUIVO_METAS, {}));
+
 function extrasDaConta(nick) {
   const s = hub.sessoes.get(nick);
   if (!s) return null;
@@ -1346,6 +1420,10 @@ function extrasDaConta(nick) {
       reviveNoJogo: !!s.conta?.automation?.autoRevive, reabRevive: inv.revives.some((p) => auto('item', p.id)) || reab.config.regras.some((r) => r.ligado && /revive/i.test(r.nome ?? '') && reabLigadoPara(nick)),
     },
     online: resumoOnline(tempoOnline, nick, s.msOnline()),
+    bonusXp: (() => { try { return resumoDoBonusXp(bonusDaConta(s, cat)); } catch { return null; } })(),
+    ritmoConta: ritmoDaConta(nick, s),
+    huntMelhor: huntMelhorAgora.get(nick) ?? null,
+    semAbatesMin: semAbates.get(nick) ?? 0,
     relogios: relogiosDaConta(s.conta, { ovos: caca.jogo?.mod?.chocadeira?.OVO_POR_ID, torre: s.torre }).filter((r) => (r.ate || r.pronto || r.livre) && r.grupo !== 'Lives' && r.nome !== 'VIP').sort((a, b) => (b.pronto - a.pronto) || (!!b.livre - !!a.livre) || ((a.ate ?? Infinity) - (b.ate ?? Infinity))).slice(0, 4),
   };
 }
@@ -1461,6 +1539,52 @@ function mostrarJanela(alvo = null) {
 }
 
 // Mostra um aviso do Windows, respeitando o que você marcou. `forcar`: o botão Testar aviso.
+// ---------- lembrete de VPN (src/vpn.js): só avisa, nunca mexe na VPN ----------
+let estadoVpn = { vpn: false, motivos: [], nomes: [], em: 0 };
+let vpnConferidaEm = 0;
+let vpnAvisadaEm = 0;
+let vpnAvisadaNomes = '';
+const executar = (cmd, args) => new Promise((ok) => {
+  execFile(cmd, args, { windowsHide: true, timeout: 15_000, maxBuffer: 1_000_000 }, (erro, saida) => ok(erro ? null : String(saida)));
+});
+async function lerRedeParaVpn() {
+  let adaptadores = [];
+  if (process.platform === 'win32') {
+    const saida = await executar('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', COMANDO_WINDOWS]);
+    adaptadores = saida ? adaptadoresDoWindows(saida) : [];
+  } else if (process.platform === 'linux') {
+    let rotas = '';
+    try { rotas = readFileSync('/proc/net/route', 'utf8'); } catch { rotas = ''; }
+    adaptadores = adaptadoresDoLinux(networkInterfaces(), rotas);
+  }
+  let proxy = 'DIRECT';
+  try { proxy = await session.defaultSession.resolveProxy('https://pokeidle.io/'); } catch { proxy = 'DIRECT'; }
+  return { adaptadores, proxy };
+}
+async function conferirVpn(motivo = 'rodada', { forcar = false } = {}) {
+  const agora = Date.now();
+  if (!forcar && agora - vpnConferidaEm < 60_000) return estadoVpn;
+  vpnConferidaEm = agora;
+  if (process.env.HUB_DEMO && !process.env.HUB_DEMO_VPN) return estadoVpn;
+  const rede = process.env.HUB_DEMO_VPN ? { adaptadores: [{ nome: 'NordLynx', descricao: 'NordLynx Tunnel', ligado: true, rotaPadrao: true, metrica: 0 }], proxy: 'DIRECT' } : await lerRedeParaVpn();
+  const r = avaliarVpn(rede);
+  const antes = estadoVpn.vpn;
+  estadoVpn = { ...r, em: agora };
+  if (r.vpn) {
+    const nomes = r.nomes.join('|');
+    // Avisa quando aparece, quando muda, e de novo a cada hora enquanto continuar ligada.
+    if (!antes || nomes !== vpnAvisadaNomes || agora - vpnAvisadaEm > 60 * 60_000) {
+      vpnAvisadaEm = agora;
+      vpnAvisadaNomes = nomes;
+      log(`VPN: ${r.motivos.join('; ')} (${motivo})`);
+      if (!modoDemo) mostrarAviso({ tipo: 'vpn', ...textoDoAvisoVpn(r), alvo: 'hub' }); // na demonstração, só o alerta do rodapé
+    }
+  } else if (antes) {
+    log('VPN: não vejo mais VPN nem proxy');
+  }
+  return estadoVpn;
+}
+
 function mostrarAviso(aviso, { forcar = false } = {}) {
   if (!forcar) {
     if (!prefs.avisos.ligado || prefs.avisos.tipos[aviso.tipo] === false) return null;
@@ -1513,6 +1637,7 @@ async function rodadaAvisos() {
     contas: painel.contas.map((c) => ({
       nick: c.nick, status: c.status, motivo: c.motivo, principal: c.nick === contaPrincipal(),
       vinculos: { twitch: !!c.lives?.twitch?.vinculado, kick: !!c.lives?.kick?.vinculado },
+      semAbatesMin: semAbates.get(c.nick) ?? 0,
     })),
     lives: livesComResgate(),
     livesLogado: { twitch: await lives?.logado('twitch'), kick: await lives?.logado('kick') },
@@ -1546,7 +1671,7 @@ function atualizarBandeja(painel = hub?.estadoParaPainel()) {
   const ls = lives?.estado() ?? [];
   const comLive = ls.filter((l) => l.canal).length;
   const linhas = [...contas, `Lives: ${comLive} de ${ls.length} assistindo`];
-  bandeja.atualizar({ dica: `PokeIdle Hub\n${linhas.join('\n')}`, linhas, avisosLigados: prefs.avisos.ligado });
+  bandeja.atualizar({ dica: `PokeHubIdle\n${linhas.join('\n')}`, linhas, avisosLigados: prefs.avisos.ligado });
 }
 
 // Abrir com o Windows: o próprio Electron do hub, com a pasta do hub, começando minimizado.
@@ -1679,7 +1804,7 @@ async function atualizarJanela() {
   janela.webContents.send('atualizar', {
     ...painel,
     memoriaMB: memoriaMB(),
-    monitor: monitorAmostras.at(-1) ? { cpuPc: monitorAmostras.at(-1).cpuPc, mb: monitorAmostras.at(-1).mbHub } : null,
+    monitor: monitorAmostras.at(-1) ? { cpuPc: monitorAmostras.at(-1).cpuPc, mb: monitorAmostras.at(-1).mbHub, partes: { twitch: monitorAmostras.at(-1).partes?.twitch ?? null, kick: monitorAmostras.at(-1).partes?.kick ?? null } } : null,
     atividadeNova: naoVistos(atividade),
     atividadePorConta: modoDemo ? (await import('./demo.js')).atividadePorContaDemo(atividade) : naoVistosPorConta(atividade),
     flutuanteAberto: !!(flutuante && !flutuante.isDestroyed()),
@@ -1689,6 +1814,8 @@ async function atualizarJanela() {
     livesLigadas: lives?.ligadas ?? false,
     pegarBau: lives?.pegarBau ?? false,
     mostrarVideo: lives?.mostrarVideo ?? true,
+    vpn: estadoVpn.vpn ? { motivos: estadoVpn.motivos, nomes: estadoVpn.nomes } : null,
+    ultimoResgate: modoDemo ? { plataforma: 'twitch', canal: 'faturetosl', pts: 1500, em: Date.now() - 3 * 3_600_000 } : lives?.ultimoResgate ?? null,
     atualizacao: modoDemo && process.env.HUB_DEMO_ATUALIZACAO ? { versao: '0.4.0', modo: 'instalado', repo: 'exemplo/pokeidle-hub', situacao: 'pronta', versaoNova: '0.4.1', pronta: true } : atualizacao?.resumo() ?? null,
     modoLeve: modoDemo ? !!process.env.HUB_DEMO_LEVE : lives?.modoLeve ?? false,
     livesLogado: { twitch: await lives?.logado('twitch'), kick: await lives?.logado('kick') },
@@ -1753,7 +1880,7 @@ function abrirFlutuante() {
   flutuante = new BrowserWindow({
     ...tam, x: prefs.flutuante.x ?? undefined, y: prefs.flutuante.y ?? undefined,
     frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, show: false,
-    title: 'Relatório do PokeIdle Hub', backgroundColor: '#16292C',
+    title: 'Relatório do PokeHubIdle', backgroundColor: '#16292C',
     webPreferences: { preload: join(AQUI, 'preload-flutuante.cjs'), sandbox: true, contextIsolation: true },
   });
   flutuante.setAlwaysOnTop(true, 'floating');
@@ -1994,9 +2121,23 @@ function registrarAcoes() {
   ipcMain.handle('pontos:resumo', (_e, { dias = 30, plataforma = 'todas' } = {}) => {
     const d = [7, 30, 90].includes(Number(dias)) ? Number(dias) : 30;
     const pl = ['todas', 'twitch', 'kick'].includes(plataforma) ? plataforma : 'todas';
-    if (modoDemo) return import('./demo.js').then((m) => m.pontosDemo(d, pl));
-    return resumoDoPeriodo(lives?.porDia ?? {}, { dias: d, plataforma: pl });
+    const comMetas = (r) => ({
+      ...r,
+      porCanal: (r.porCanal ?? []).map((c) => {
+        const saldo = modoDemo ? c.saldo ?? null : lives?.historico?.[c.canal]?.at(-1)?.[1] ?? null;
+        const porDia = r.diasComPontos ? c.pts / r.diasComPontos : 0;
+        return { ...c, saldo, meta: progressoDaMeta({ meta: metasCanais[c.canal], saldo, porDia }) };
+      }),
+    });
+    if (modoDemo) return import('./demo.js').then((m) => comMetas(m.pontosDemo(d, pl)));
+    return comMetas(resumoDoPeriodo(lives?.porDia ?? {}, { dias: d, plataforma: pl }));
   });
+  ipcMain.handle('pontos:meta', (_e, canal, valor) => {
+    metasCanais = definirMeta(metasCanais, canal, valor);
+    try { escreverSeguro(ARQUIVO_METAS, JSON.stringify(metasCanais)); } catch { /* sem disco */ }
+    return metasCanais[String(canal).toLowerCase()] ?? null;
+  });
+  ipcMain.handle('vpn:conferir', () => conferirVpn('você pediu', { forcar: true }).then((r) => ({ vpn: r.vpn, motivos: r.motivos })));
   // Objetivos: lista, marcar e editar.
   const nicksDoHub = () => (modoDemo ? ['Treinador', 'Segunda'] : [...(hub?.sessoes.keys() ?? [])]);
   const quadroObjetivos = () => ({ quadro: quadroDeObjetivos(objetivos, nicksDoHub()), viradas: VIRADAS, sugestoes: SUGESTOES, contas: nicksDoHub() });
@@ -2432,6 +2573,11 @@ app.whenReady().then(() => {
     } catch (e) { log(`Bandeja: ${e.message}`); }
   }
   setInterval(() => rodadaAvisos().catch((e) => log(`Avisos: ${e.message}`)), 30_000);
+  setInterval(() => { try { conferirAbatesParados(); } catch (e) { log(`Abates parados: ${e.message}`); } }, 30_000);
+  setInterval(() => rodadaHuntMelhorAgora().catch((e) => log(`Hunt melhor agora: ${e.message}`)), 5 * 60_000);
+  // Lembrete de VPN: ao abrir (depois de 15 s) e a cada 5 min.
+  setTimeout(() => conferirVpn('hub aberto').catch(() => {}), 15_000);
+  setInterval(() => conferirVpn('rodada').catch(() => {}), 5 * 60_000);
   setInterval(() => rodadaLeiturasDoJogo().catch((e) => log(`Leituras do jogo: ${e.message}`)), 60_000);
   // Ao voltar a janela, desenha na hora (sem esperar o próximo segundo).
   for (const ev of ['restore', 'show', 'focus']) janela.on(ev, () => atualizarJanela().catch(() => {}));

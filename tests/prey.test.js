@@ -81,16 +81,38 @@ const hunts = [
 const consts = { tabelaTipos, ampliacaoHunt: 1.5, multHpSelvagem: 5, multDanoSelvagem: 1.8 };
 const pokemon = { speciesId: 1, level: 50, stats: { hp: 120, atk: 70, def: 60, spAtk: 90, spDef: 60, speed: 70 }, ivs: { speed: 16 } };
 
-test('Prey de dano e defesa: só na hunt da espécie da cartela; Spawn só marca a hunt', async () => {
+test('Prey de dano e defesa: só na hunt da espécie da cartela', async () => {
   const base = await ranquear({ pokemon, especies, hunts, consts, mod, nivelTreinador: 100 });
   const com = await ranquear({ pokemon, especies, hunts, consts, mod, nivelTreinador: 100, prey: [{ pk: 3, bonus: 'dano', valor: 50 }, { pk: 3, bonus: 'defesa', valor: 50 }, { pk: 2, bonus: 'spawn', valor: 3 }] });
   const linha = (r, slug) => r.linhas.find((l) => l.slug === slug);
   assert.ok(linha(com, 'folha').lutaS < linha(base, 'folha').lutaS, 'dano a mais: luta mais curta');
   assert.ok(linha(com, 'folha').riscoPct <= linha(base, 'folha').riscoPct, 'defesa: não fica mais arriscado');
-  assert.equal(linha(com, 'chama').lutaS, linha(base, 'chama').lutaS, 'Spawn não muda a luta');
-  assert.equal(linha(com, 'chama').abatesH, linha(base, 'chama').abatesH, 'nem os abates/h estimados');
+  assert.ok(Math.abs(linha(com, 'chama').lutaS - linha(base, 'chama').lutaS) < 0.05, 'Spawn quase não muda a luta (só a recarga que sobra na caminhada)');
+  assert.ok(linha(com, 'chama').abatesH > linha(base, 'chama').abatesH, 'Spawn: mais selvagens por onda, mais abates/h');
   assert.deepEqual(linha(com, 'chama').prey.map((e) => [e.nome, e.bonus, e.valor]), [['Chama', 'spawn', 3]]);
   assert.deepEqual(linha(base, 'chama').prey, []);
   const lixo = await ranquear({ pokemon, especies, hunts, consts, mod, nivelTreinador: 100, prey: null });
   assert.equal(linha(lixo, 'folha').lutaS, linha(base, 'folha').lutaS, 'prey nulo = sem Prey');
+});
+
+// Hunt mista: a espécie da cartela de Spawn pesa mais na onda (o XP por abate puxa para ela).
+const huntsMistas = [
+  { slug: 'mista', nome: 'Mista', nivel: 30, especies: [{ pokeId: 2, pontos: 4 }, { pokeId: 3, pontos: 4 }] },
+  { slug: 'outra', nome: 'Outra', nivel: 30, especies: [{ pokeId: 2, pontos: 8 }] },
+];
+const modPorEspecie = { ...mod, recompensa: { xpPorDerrota: (hh, n, esp) => (esp.pokeId === 3 ? 1000 : 100), ouroPorDerrotaHunt: () => 10 } };
+
+test('Prey de Spawn: a espécie da cartela pesa mais na mistura e a hunt sobe no ranking', async () => {
+  const base = await ranquear({ pokemon, especies, hunts: huntsMistas, consts, mod: modPorEspecie, nivelTreinador: 100 });
+  const com = await ranquear({ pokemon, especies, hunts: huntsMistas, consts, mod: modPorEspecie, nivelTreinador: 100, prey: [{ pk: 3, bonus: 'spawn', valor: 4 }] });
+  const linha = (r, slug) => r.linhas.find((l) => l.slug === slug);
+  assert.equal(Math.round(linha(base, 'mista').xpAbate), 550, 'sem Prey: metade de cada');
+  assert.equal(Math.round(linha(com, 'mista').xpAbate), 700, 'com +4 da Folha: 8 de 12 na onda');
+  assert.ok(linha(com, 'mista').xpH > linha(base, 'mista').xpH, 'XP/h da hunt sobe (mesmo com a Folha mais demorada de matar)');
+  assert.equal(linha(com, 'outra').xpH, linha(base, 'outra').xpH, 'hunt sem a espécie: igual');
+  // Ritmo medido: já foi medido com a cartela valendo, não ganha a parada repartida de novo.
+  const medido = { mista: 3 };
+  const cm = await ranquear({ pokemon, especies, hunts: huntsMistas, consts, mod: modPorEspecie, nivelTreinador: 100, ritmoMedido: medido, prey: [{ pk: 3, bonus: 'spawn', valor: 4 }] });
+  assert.equal(linha(cm, 'mista').sMapa, 3, 'medido: a caminhada fica a medida');
+  assert.ok(linha(com, 'mista').sMapa < linha(base, 'mista').sMapa, 'sem medição: a parada entre ondas se divide por mais selvagens');
 });

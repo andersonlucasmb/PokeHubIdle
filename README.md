@@ -1,4 +1,6 @@
-# PokeIdle Hub
+# PokeHubIdle
+
+*Antes chamado PokeIdle Hub. O nome mudou na 1.1.2 para não confundir o projeto com a marca do jogo; dados, logins e configurações continuam onde estavam.*
 
 Feito por **Anderson Lucas Moreira** (PernasTortas no PokeIdle) · contato: [andersonlucasmb@gmail.com](mailto:andersonlucasmb@gmail.com)
 
@@ -10,13 +12,15 @@ App do seu PC que mantém a conta do PokeIdle caçando **sem abrir o jogo no nav
 
 - **Telinha da conta**: um visor que mostra a caça ao vivo (o que está enfrentando, abates, capturas, shiny), o ritmo por hora e os bônus ativos.
 - **Ver o jogo**: troca a telinha pela tela oficial do jogo quando você quiser olhar; ao voltar, a conexão leve retoma sozinha.
-- **Lives** (desligadas por padrão): até 2 da Twitch e 2 da Kick, mudas, na menor qualidade e, por padrão, sem imagem (o player toca escondido; o botão Ver vídeo mostra), com saldo de pontos, pontos por hora e os pacotes de horas dos bônus. Canais onde você é sub vêm primeiro.
+- **Lives** (desligadas por padrão): até 2 da Twitch e 2 da Kick, mudas, na menor qualidade e, por padrão, sem imagem (o player toca escondido; o botão Ver vídeo mostra), com saldo de pontos, pontos por hora e os pacotes de horas dos bônus. Canais onde você é sub vêm primeiro. Pontos por dia (7, 30 e 90 dias, por canal) com meta de pontos por canal, e o último resgate ao lado do título.
 - **Torre Eterna e Guerra de Guilds (só leitura)**: relógio da entrada do dia da Torre e aviso quando a guild fica fora do corte das 64.
 - **Aviso dos Termos novos**: avisa quando uma conta ainda não aceitou a versão nova dos Termos do jogo (o aceite é sempre você, no jogo).
 - **Idiomas**: português, inglês e espanhol (Preferências › Aparência).
 - **Guardião**: nada sai para o jogo fora da lista de comandos da tela oficial, e no máximo 10 por minuto por conta.
-- **Onde caçar**: as hunts liberadas em ordem de XP/h, ouro/h, shiny/h ou drops raros da Outland (com o nível da Outland da conta), com o risco de cada uma.
-- **Conta**: XP, capturas com a chance de captura e de shiny, estoque de poções e bolas (quanto tempo dura), bolsa, tempo online e relógios.
+- **Onde caçar**: as hunts liberadas em ordem de XP/h, ouro/h, shiny/h ou drops raros da Outland (com o nível da Outland da conta), com o risco de cada uma. Conta o Tipo do dia e o Prey (dano, defesa, captura e Spawn). A cada 30 min o hub também confere se há hunt melhor que a de agora (10%+ de XP/h) e mostra no cartão da conta; a troca é sempre você quem faz.
+- **Cartão da conta**: o bônus de XP somado com cada parte (VIP, guild, evento…), quando chegam o próximo nível do treinador e do pokémon e a próxima hunt, e o aviso de conta online sem abates há 10 min.
+- **Lembrete de VPN**: o hub confere os adaptadores de rede e o proxy do PC (nada sai do seu PC) e avisa se a internet estiver saindo por VPN ou proxy, que o jogo bloqueia. Ele só avisa: nunca liga nem desliga a VPN. VPN ligada no roteador o hub não enxerga.
+- **Conta**: XP, capturas com a chance de captura e de shiny, estoque de poções e bolas (quanto tempo dura, e **Planejar a ausência**: quanto falta comprar para X horas), bolsa, tempo online e relógios.
 - **Mercado**: radar de itens abaixo da média e pokémon à venda com a nota na evolução final e o ganho na revenda pela média, com filtro de Outland. A compra (um anúncio ou em quantidade) sai só do seu clique em Confirmar.
 - **Automações do jogo**: muda pelo hub as mesmas opções do painel de automações do jogo (bola, poção, revive), e mostra se a conta é VIP.
 - Automações opcionais do hub: voltar à hunt depois de desmaiar, chocar ovo, vender ao NPC pokémon do Depot (desligado por padrão) e reabastecer na loja de ouro.
@@ -55,15 +59,15 @@ Baixe na página de **versões** (Releases) do repositório:
 
 | Arquivo | Para quem |
 | --- | --- |
-| `PokeIdle-Hub-<versão>-instalador.exe` | Windows, o jeito mais simples. Instala no seu usuário (sem pedir administrador) e **se atualiza sozinho** |
-| `PokeIdle-Hub-<versão>-portatil.exe` | Windows, sem instalar (pendrive, pasta sua). Avisa quando sai versão nova; com um clique, baixa a nova para a mesma pasta, confere o SHA-256 e abre |
-| `PokeIdle-Hub-<versão>.AppImage` ou `pokeidle-hub_<versão>_amd64.deb` | Linux. Precisa do chaveiro do sistema (GNOME Keyring ou KWallet) para guardar as contas cifradas |
+| `PokeHubIdle-<versão>-instalador.exe` | Windows, o jeito mais simples. Instala no seu usuário (sem pedir administrador) e **se atualiza sozinho** |
+| `PokeHubIdle-<versão>-portatil.exe` | Windows, sem instalar (pendrive, pasta sua). Avisa quando sai versão nova; com um clique, baixa a nova para a mesma pasta, confere o SHA-256 e abre |
+| `PokeHubIdle-<versão>.AppImage` ou `pokeidle-hub_<versão>_amd64.deb` | Linux. Precisa do chaveiro do sistema (GNOME Keyring ou KWallet) para guardar as contas cifradas |
 
 **O Windows pode mostrar "O Windows protegeu o computador"**: o instalador ainda não tem assinatura digital paga. Clique em **Mais informações › Executar assim mesmo**. O código está todo aqui no repositório para quem quiser conferir.
 
 **Atualização automática** (só a versão instalada): o hub confere as versões a cada 6 horas, baixa a nova em segundo plano, confere o arquivo pelo resumo SHA-512 publicado junto e mostra o botão **Atualizar para…** no topo. Ela também instala sozinha quando você fecha o hub.
 
-**Onde ficam os dados** (contas cifradas, preferências, históricos): na versão instalada, em `%APPDATA%\PokeIdle Hub\dados` (Linux: `~/.config/PokeIdle Hub/dados`); na portátil, numa pasta `PokeIdle Hub - dados` ao lado do .exe; pelo `iniciar.bat`, na pasta `dados` do projeto. Os logins da Twitch e da Kick são os mesmos em todos os jeitos de abrir.
+**Onde ficam os dados** (contas cifradas, preferências, históricos): na versão instalada, em `%APPDATA%\PokeIdle Hub\dados` (Linux: `~/.config/PokeIdle Hub/dados`); na portátil, numa pasta `PokeIdle Hub - dados` ao lado do .exe (as pastas mantêm o nome antigo do projeto, PokeIdle Hub, para ninguém perder dados na troca de nome); pelo `iniciar.bat`, na pasta `dados` do projeto. Os logins da Twitch e da Kick são os mesmos em todos os jeitos de abrir.
 
 ### Pelo código (iniciar.bat)
 
@@ -180,15 +184,15 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 
 ## Apoie o projeto
 
-O PokeIdle Hub é gratuito. Se ele te ajuda, qualquer doação é bem-vinda e ajuda a manter as atualizações. Doar não libera nada a mais: todas as funções são para todo mundo.
+O PokeHubIdle é gratuito. Se ele te ajuda, qualquer doação é bem-vinda e ajuda a manter as atualizações. Doar não libera nada a mais: todas as funções são para todo mundo.
 
 A doação é para o software, nunca por algo do jogo: o autor não troca doação por pokémon, item, ouro, diamante ou serviço no jogo (os Termos do jogo proíbem negociar por fora do Mercado).
 
-- **Pix (chave aleatória):** `4d973305-ce10-43e7-b1a6-ca7a3d178afc`
+- **Pix (e-mail):** `andersonlucasmb@gmail.com`
 - **Recebe:** Anderson Lucas Moreira
 - No hub, o botão **♥ Apoie** no topo mostra o QR Code e copia o Pix copia e cola.
 
-<img src="app/janela/apoie-pix.png" width="180" alt="QR Code do Pix para apoiar o PokeIdle Hub">
+<img src="app/janela/apoie-pix.png" width="180" alt="QR Code do Pix para apoiar o PokeHubIdle">
 
 ## Autor
 

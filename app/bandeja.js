@@ -14,7 +14,7 @@ export class Bandeja {
     this.icone = iconeDoHub(pasta);
     this.tray = new Tray(this.icone);
     this.acoes = { aoAbrir, aoSair, aoConfigurar, aoAlternarAvisos };
-    this.tray.setToolTip('PokeIdle Hub');
+    this.tray.setToolTip('PokeHubIdle');
     this.tray.on('click', () => aoAbrir());
     this.tray.on('double-click', () => aoAbrir());
     this.assinatura = '';
@@ -22,7 +22,7 @@ export class Bandeja {
   }
 
   // Refaz o menu só quando o texto muda (o Windows pisca o menu aberto se ele for trocado à toa).
-  atualizar({ dica = 'PokeIdle Hub', linhas = [], avisosLigados = true }) {
+  atualizar({ dica = 'PokeHubIdle', linhas = [], avisosLigados = true }) {
     if (this.tray.isDestroyed()) return; // o hub está fechando: uma rodada atrasada não mexe mais na bandeja
     const assinatura = JSON.stringify([dica, linhas, avisosLigados]);
     if (assinatura === this.assinatura) return;

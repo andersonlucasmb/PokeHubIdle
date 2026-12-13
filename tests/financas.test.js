@@ -122,7 +122,13 @@ test('Atualização do portátil: só o arquivo certo, do próprio repositório,
   const sha = 'a'.repeat(64);
   const rel = (assets, tag = 'v1.0.8') => ({ tag_name: tag, assets });
   const bom = { name: nomeDoPortatil('1.0.8'), size: 90, digest: `sha256:${sha}`, browser_download_url: 'https://github.com/dono/hub/releases/download/v1.0.8/PokeIdle-Hub-1.0.8-portatil.exe' };
-  assert.equal(nomeDoPortatil('v1.0.8'), 'PokeIdle-Hub-1.0.8-portatil.exe');
+  assert.equal(nomeDoPortatil('v1.0.8'), 'PokeHubIdle-1.0.8-portatil.exe');
+  // Troca de nome: o arquivo com o nome antigo e o repositório com o nome novo também valem.
+  const antigo = { ...bom, name: 'PokeIdle-Hub-1.0.8-portatil.exe' };
+  assert.equal(assetDoPortatil({ tag_name: 'v1.0.8', assets: [antigo] }, 'dono/hub').ok, true);
+  const repoNovo = { ...bom, browser_download_url: 'https://github.com/andersonlucasmb/PokeHubIdle/releases/download/v1.0.8/PokeHubIdle-1.0.8-portatil.exe' };
+  assert.equal(assetDoPortatil({ tag_name: 'v1.0.8', assets: [repoNovo] }, 'andersonlucasmb/pokeidle-hub').ok, true);
+  assert.equal(assetDoPortatil({ tag_name: 'v1.0.8', assets: [repoNovo] }, 'outro/hub').ok, false);
   assert.deepEqual(assetDoPortatil(rel([bom]), 'dono/hub'), { ok: true, versao: '1.0.8', nome: bom.name, url: bom.browser_download_url, tamanho: 90, sha256: sha });
   assert.match(assetDoPortatil(rel([bom]), 'outro/hub').motivo, /fora do repositório/);
   assert.match(assetDoPortatil(rel([{ ...bom, digest: null }]), 'dono/hub').motivo, /SHA-256/);

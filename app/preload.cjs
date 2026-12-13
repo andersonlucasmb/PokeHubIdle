@@ -58,6 +58,8 @@ contextBridge.exposeInMainWorld('hub', {
   verContaNaAtividade: (nick) => ipcRenderer.invoke('atividade:verConta', nick),
   limparAtividade: () => ipcRenderer.invoke('atividade:limpar'),
   pontosDasLives: (dias, plataforma) => ipcRenderer.invoke('pontos:resumo', { dias, plataforma }),
+  metaDoCanal: (canal, valor) => ipcRenderer.invoke('pontos:meta', canal, valor),
+  conferirVpn: () => ipcRenderer.invoke('vpn:conferir'),
   objetivos: () => ipcRenderer.invoke('objetivos:ler'),
   marcarObjetivo: (id, nick, sim) => ipcRenderer.invoke('objetivos:marcar', id, nick, !!sim),
   salvarObjetivos: (itens) => ipcRenderer.invoke('objetivos:salvar', itens),

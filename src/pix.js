@@ -2,7 +2,7 @@
 // O QR da janela é a imagem deste mesmo texto; o botão "Copiar Pix copia e cola" copia o texto.
 
 export const APOIO = Object.freeze({
-  chave: '4d973305-ce10-43e7-b1a6-ca7a3d178afc', // chave aleatória do Pix
+  chave: 'andersonlucasmb@gmail.com', // chave Pix (e-mail)
   nome: 'ANDERSON LUCAS MOREIRA',
   cidade: 'TIANGUA',
 });
