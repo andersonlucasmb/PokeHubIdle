@@ -319,6 +319,10 @@
           <label class="caca-campo">Ouro até <input type="number" id="plano-ouro" min="0" step="1000000" placeholder="ex.: 100000000"></label>
           <span class="plano-resultado" id="plano-r-ouro" aria-live="polite"></span>
         </div>
+        <div class="plano-linha">
+          <label class="caca-campo">E com um boost de XP de +<input type="number" id="plano-boost" min="0" max="1000" step="5" placeholder="50">%</label>
+          <span class="plano-resultado" id="plano-r-boost" aria-live="polite"></span>
+        </div>
         <p class="caca-nota" id="plano-nota"></p>
         <div class="plano-equipe" id="plano-equipe" hidden>
           <h4 class="plano-equipe-titulo">Equipe pelo XP Share</h4>
@@ -490,7 +494,7 @@
       </section>
       <section class="reab">
         <h3 class="conta-sub">Compras</h3>
-        <label class="chave prefs-linha"><input type="checkbox" id="prefs-compras-gemas"> Permitir comprar em Gemas no Mercado da Comunidade</label>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-compras-gemas"> Permitir comprar em Gemas no Mercado (RMT)</label>
         <p class="caca-nota">Desligado por padrão, porque Gemas valem dinheiro. As compras pelo hub saem sempre do seu clique em Comprar, uma por vez, com o mesmo pedido da tela do jogo; o hub nunca compra sozinho no Mercado. Com esta opção desligada, só dá para comprar em ouro.</p>
       </section>
       <section class="reab">
@@ -501,7 +505,7 @@
         <p class="caca-nota">Desligado por padrão. Em todas as contas a partir do nível 10, com o mesmo botão "Resgatar" da janela do Passe, de 1 a 10 min depois que o dia vira (meia-noite de Brasília) ou que você compra o Premium. Nunca compra o Passe Premium (custa diamantes). Os Termos do jogo permitem automação com as mesmas regras de quem joga na mão. Não funciona com a tela do jogo daquela conta aberta no hub.</p>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-venda-npc"> Vender ao NPC os pokémon parados no Depot (Market → Vender)</label>
         <label class="chave prefs-linha">Só os com nota abaixo de <input type="text" inputmode="decimal" maxlength="4" id="prefs-venda-nota" class="vt-nota" value="3,5"></label>
-        <p class="caca-nota">Desligada por padrão. Em todas as contas, um pokémon por vez, com o mesmo botão "Vender" do card do Market (nunca o "Vender todo o Depot"). Nunca vende: a equipe, o ativo, o inicial, a Coleção, quem segura item, nem os especiais que o jogo pede confirmação (shiny, lendário, Mega, nível acima de 100, P5, TM elemental ou em área, refino). Com nota abaixo de 3,5 o pokémon nem pode ir ao Mercado da Comunidade. Venda ao NPC não se desfaz.</p>
+        <p class="caca-nota">Desligada por padrão. Em todas as contas, um pokémon por vez, com o mesmo botão "Vender" do card do Market (nunca o "Vender todo o Depot"). Nunca vende: a equipe, o ativo, o inicial, a Coleção, quem segura item, nem os especiais que o jogo pede confirmação (shiny, lendário, Mega, nível acima de 100, P5, TM elemental ou em área, refino). Com nota abaixo de 3,5 o pokémon nem pode ir ao Mercado. Venda ao NPC não se desfaz.</p>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-volta-hunt"> Depois de desmaiar: curar o time no Centro Pokémon (grátis) e voltar para a mesma hunt</label>
         <p class="caca-nota">Só depois de um nocaute (nunca quando você vai ao Centro por conta própria). Primeiro espera 20 s o "Voltar à hunt ao morrer" do próprio jogo; se ele não voltar (por exemplo, sem poção nem revive na bolsa), o hub cura na Joy e manda de volta. Para sozinho com 3 nocautes em 30 min ou 4 voltas na hora, porque cada desmaio custa XP do treinador, e avisa. Não funciona com a tela do jogo aberta no hub.</p>
       </section>

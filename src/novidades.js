@@ -5,6 +5,16 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.1.3',
+    itens: [
+      'Nomes novos do jogo: o Mercado da Comunidade aparece como Mercado (RMT), como no menu do jogo agora.',
+      'Planejar nível: quanto um boost de XP encurtaria a subida do treinador e do pokémon (a Loja não tem mais limite diário de boosts). Só conta: o hub não compra.',
+      'Relógios: a próxima Guerra de Guilds (inscrita, posição, corte e a última) e, na Torre Eterna, a posição no ranking da semana e o lembrete de que lá dentro nada cura.',
+      'Mercado: o filtro da vitrine de pokémon procura também pelo nome do vendedor.',
+      'Updates do jogo: quando a Torre, a Guerra ou a vitrine trazem campos que o hub ainda não usa, o registro mostra só os nomes deles, para a próxima versão aproveitar.',
+    ],
+  },
+  {
     versao: '1.1.2',
     itens: [
       'Novo nome: PokeHubIdle (antes PokeIdle Hub), para não confundir o projeto com a marca do jogo. Dados, logins e configurações continuam onde estavam.',

@@ -2423,7 +2423,7 @@ function desenharMercado(d) {
   ];
   $('mercado-corpo').querySelectorAll('table.caca-tabela').forEach((t, i) => {
     const pk = !!t.closest('.tab-potencial');
-    ligarTabela(t, `mercado:${pk ? 'potencial' : i}`, pk ? { rotulo: 'Filtrar pokémon', chips: chipsPotencial } : { rotulo: 'Filtrar itens' });
+    ligarTabela(t, `mercado:${pk ? 'potencial' : i}`, pk ? { rotulo: 'Filtrar pokémon ou vendedor', chips: chipsPotencial } : { rotulo: 'Filtrar itens' });
   });
 }
 
@@ -2616,6 +2616,20 @@ function textoDoPlano(r) {
     ? ` · já conta o fim de ${r.trechos.map((t) => t.nome).join(', ')} (sem isso: ~${duracao(r.horasRitmoAtual)})` : '';
   return `faltam ${inteiro(r.xpFalta)} XP · ~${duracao(r.horas)}, ${quandoChega(r.chegaEm)}${fins}`;
 }
+// O mesmo cálculo de src/planejador.js (horasComBoost): os bônus de XP do jogo somam ao multiplicador de agora.
+const horasComBoost = (h, mult, pct) => (h > 0 && pct > 0 ? (h * (mult > 0 ? mult : 1)) / ((mult > 0 ? mult : 1) + pct / 100) : null);
+// Quanto um boost de XP encurtaria a subida (a Loja não tem mais limite diário de boosts). Só conta: o hub não compra.
+function textoDoBoost(r) {
+  const pct = Number($('plano-boost').value);
+  if (!(pct > 0)) return 'diga o tamanho do boost para ver quanto encurta';
+  const um = (p, nome) => {
+    if (!p || p.horas == null || p.xpFalta === 0) return null;
+    const h = horasComBoost(p.horas, p.mult, pct);
+    return h == null ? null : `${nome} ~${duracao(h)} (em vez de ~${duracao(p.horas)})`;
+  };
+  const t = [um(r.treinador, 'treinador'), um(r.pokemon, 'pokémon')].filter(Boolean);
+  return t.length ? [...t, ...(r.fonte === 'abates' ? [] : ['aproximado: sem o ritmo por abates'])] : ['medindo o ritmo'];
+}
 async function calcularPlano() {
   if (!contaDialogo.open || contaAba !== 'conta' || !contaAtual) return;
   const alvos = { alvoTreinador: Number($('plano-treinador').value) || null, alvoPokemon: Number($('plano-pokemon').value) || null, alvoOuro: Number($('plano-ouro').value) || null };
@@ -2626,6 +2640,8 @@ async function calcularPlano() {
   $('plano-nome-pokemon').textContent = r.nomePokemon ?? 'Pokémon';
   desenharEquipeDoPlano(r.equipe);
   $('plano-r-ouro').textContent = textoDaMetaDeOuro(r.ouro);
+  const boost = textoDoBoost(r);
+  $('plano-r-boost').replaceChildren(...(Array.isArray(boost) ? boost : [boost]).flatMap((x, i) => (i ? [' · ', Object.assign(document.createElement('span'), { textContent: x })] : [Object.assign(document.createElement('span'), { textContent: x })])));
   $('plano-nota').textContent = r.fonte === 'abates'
     ? 'Ritmo: abates por hora medidos nesta abertura × XP do abate na hunt × bônus de agora. Quando um bônus acaba (evento, lives, boosts), a conta já desconta dali em diante. Curva de XP conferida com o próprio jogo.'
     : r.fonte === 'medido' ? 'Ritmo: XP por hora medido nesta abertura do hub.' : 'Sem ritmo medido ainda.';
@@ -2662,7 +2678,7 @@ function desenharPlano(painel) {
   }
   calcularPlano();
 }
-for (const id of ['plano-treinador', 'plano-pokemon', 'plano-ouro']) {
+for (const id of ['plano-treinador', 'plano-pokemon', 'plano-ouro', 'plano-boost']) {
   $(id).addEventListener('input', () => { clearTimeout(planoTimer); planoTimer = setTimeout(calcularPlano, 300); });
 }
 

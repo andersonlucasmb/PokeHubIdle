@@ -40,3 +40,10 @@ test('sem ritmo ou já no nível', () => {
   assert.equal(planejarNivel({ xpAtual: 0, nivelAlvo: 5, xpH: 0 }).horas, null);
   assert.equal(planejarNivel({ xpAtual: xpParaNivel(9), nivelAlvo: 5, xpH: 10 }).xpFalta, 0);
 });
+
+test('1.1.3: boost de XP soma ao multiplicador de agora', async () => {
+  const { horasComBoost } = await import('../src/planejador.js');
+  assert.equal(horasComBoost(10, 1, 100), 5);
+  assert.ok(Math.abs(horasComBoost(10, 2, 100) - 20 / 3) < 1e-9);
+  assert.equal(horasComBoost(10, 1, 0), null);
+});

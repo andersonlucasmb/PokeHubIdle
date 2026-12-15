@@ -187,3 +187,17 @@ test('pasta de dados: .bat ao lado, portátil ao lado do .exe, instalado na past
   assert.equal(pastaDeDados({ env: {}, raiz: '/opt/PokeIdle Hub/resources/app.asar', plataforma: 'linux', casa: '/home/a' }), join('/home/a', '.config', 'PokeIdle Hub', 'dados'));
   assert.equal(pastaDeDados({ env: { APPDATA: '/ad' }, raiz: 'C:\\Program Files\\PokeIdle Hub\\resources\\app.asar', plataforma: 'win32' }), join('/ad', 'PokeIdle Hub', 'dados'));
 });
+
+test('1.1.3: relógio da Guerra, posição da Torre no ranking e campos novos só pelo nome', async () => {
+  const { camposNovos, CAMPOS_CONHECIDOS, relogioDaGuerra, relogioDaTorre } = await import('../src/torre-guerra.js');
+  const agora = Date.UTC(2026, 11, 15, 12);
+  const r = relogioDaGuerra({ inscrita: true, posicao: 12, inscritas: 80, vagas: 64, proximaEm: agora + 3_600_000, ultima: { lutou: true, pos: 3, total: 64 } }, agora);
+  assert.equal(r.nome, 'Guerra de Guilds');
+  assert.equal(r.detalhe, 'inscrita · 12º de 80 (corte: 64) · última: 3º de 64');
+  assert.equal(relogioDaGuerra({ proximaEm: agora - 3_600_000 }, agora), null);
+  const t = relogioDaTorre({ ligada: true, usadaHoje: false, ativa: false, tokens: 2, recordeSemana: { andar: 40, posicao: 7 }, em: agora }, agora);
+  assert.match(t.detalhe, /andar 40 \(7º no ranking\)/);
+  assert.match(t.detalhe, /nada cura/);
+  assert.deepEqual(camposNovos({ vagas: 64, time: [1, 2], premios: {}, 'x-y': 1 }, CAMPOS_CONHECIDOS.pvp), ['premios', 'time']);
+  assert.deepEqual(camposNovos(null), []);
+});
