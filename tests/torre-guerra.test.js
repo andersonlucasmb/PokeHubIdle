@@ -201,3 +201,51 @@ test('1.1.3: relógio da Guerra, posição da Torre no ranking e campos novos s�
   assert.deepEqual(camposNovos({ vagas: 64, time: [1, 2], premios: {}, 'x-y': 1 }, CAMPOS_CONHECIDOS.pvp), ['premios', 'time']);
   assert.deepEqual(camposNovos(null), []);
 });
+
+test('1.1.4: prêmio da semana e próximo título da Torre (do módulo do jogo) e o time da guerra', async () => {
+  const { limparTorre, relogioDaSemanaTorre, proximoMarcoDaTorre, resumoDaGuerra, relogioDoTimeDaGuerra, avisoDaGuerra, camposNovos, CAMPOS_CONHECIDOS } = await import('../src/torre-guerra.js');
+  const agora = Date.UTC(2026, 11, 15, 12);
+  // módulo de mentira com o mesmo formato do shared/torre.mjs (os números do jogo não ficam no repositório)
+  const mod = {
+    premioDaSemanaTorre: (p) => (p === 1 ? { diamantes: 9, selo: true } : p <= 10 ? { diamantes: 3, selo: false } : null),
+    PREMIADOS_SEMANA_TORRE: 10,
+    MARCOS_TORRE: { 20: { titulo: 'a' }, 60: { titulo: 'b' } },
+    ANDARES_DE_MARCO: [20, 60],
+    NOMES_TITULO_TORRE: { a: 'Título A', b: 'Título B' },
+    fimDaSemanaTorre: () => agora + 5_000,
+  };
+  const t = limparTorre({ info: { ligada: true, tokens: 1, recordeSemana: { andar: 30, posicao: 4 }, semana: 51, fimDaSemana: Math.floor((agora + 86_400_000) / 1000), marcos: [20], rotacao: 2 } }, agora);
+  assert.equal(t.fimDaSemana, agora + 86_400_000);
+  assert.deepEqual(t.marcos, [20]);
+  const s = relogioDaSemanaTorre(t, agora, mod);
+  assert.equal(s.ate, agora + 86_400_000);
+  assert.equal(s.detalhe, 'prêmio na posição de agora: 3 diamantes');
+  assert.equal(relogioDaSemanaTorre({ ...t, recordeSemana: { andar: 30, posicao: 1 } }, agora, mod).detalhe, 'prêmio na posição de agora: 9 diamantes e o selo');
+  assert.equal(relogioDaSemanaTorre({ ...t, recordeSemana: { andar: 3, posicao: 50 } }, agora, mod).detalhe, 'prêmio só até o 10º lugar');
+  assert.equal(relogioDaSemanaTorre({ ...t, fimDaSemana: null }, agora, mod).ate, agora + 5_000);
+  assert.equal(relogioDaSemanaTorre({ ...t, fimDaSemana: null }, agora, null), null);
+  assert.equal(relogioDaSemanaTorre({ ...t, ligada: false }, agora, mod), null);
+  assert.equal(proximoMarcoDaTorre(t, mod).detalhe, 'andar 60: Título B');
+  assert.equal(proximoMarcoDaTorre({ ...t, marcos: [20, 60] }, mod), null);
+  assert.equal(proximoMarcoDaTorre(t, null), null);
+  assert.deepEqual(limparTorre({ info: { ligada: true, marcos: { 60: 1, 20: 1, 999: 1 } } }, agora).marcos, [20, 60]);
+  assert.equal(limparTorre({ info: { ligada: true, marcos: 'x' } }, agora).marcos, null);
+  // guerra: maxTime vira o tamanho do time
+  const g = resumoDaGuerra({ vagas: 2, maxTime: 15, registradas: [{ id: 1, forca: 9 }, { id: 2, forca: 8 }, { id: 3, forca: 1 }] }, 3, agora);
+  assert.equal(g.time, 15);
+  assert.equal(relogioDoTimeDaGuerra(g).detalhe, 'até 15 no time');
+  assert.match(avisoDaGuerra(g), /Escale os 15 mais fortes/);
+  assert.equal(resumoDaGuerra({ vagas: 2 }, 3, agora).time, null);
+  assert.deepEqual(camposNovos({ maxTime: 15, gpMaximo: 1, caiCom: 1 }, CAMPOS_CONHECIDOS.pvp), ['caiCom', 'gpMaximo']);
+  assert.deepEqual(camposNovos({ marcos: [], rotacao: 1, semana: 1, fimDaSemana: 1 }, CAMPOS_CONHECIDOS.torre), ['rotacao']);
+});
+
+test('1.1.4: os relógios da conta trazem a semana da Torre e o time da guerra', () => {
+  const agora = Date.UTC(2026, 11, 15, 12);
+  const mod = { premioDaSemanaTorre: () => ({ diamantes: 3 }), MARCOS_TORRE: { 20: { titulo: 'a' } }, NOMES_TITULO_TORRE: { a: 'A' } };
+  const lista = relogiosDaConta({}, { modTorre: mod, torre: { ligada: true, tokens: 0, fimDaSemana: agora + 1000, recordeSemana: { andar: 5, posicao: 9 }, marcos: [] }, guerra: { time: 15 } }, agora);
+  const nomes = lista.map((r) => r.nome);
+  assert.ok(nomes.includes('Torre: fecha o ranking da semana'));
+  assert.ok(nomes.includes('Torre: próximo título'));
+  assert.ok(nomes.includes('Guerra: time da guild'));
+});

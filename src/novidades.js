@@ -5,6 +5,13 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.1.4',
+    itens: [
+      'Torre Eterna: quando fecha o ranking da semana e o prêmio da sua posição de agora, e o próximo título (andar e nome), lidos do próprio jogo.',
+      'Guerra de Guilds: o tamanho do time da guild (o time de 15), no relógio e no aviso de quem ficou abaixo do corte. Quem escala o time continua sendo você, no jogo.',
+    ],
+  },
+  {
     versao: '1.1.3',
     itens: [
       'Nomes novos do jogo: o Mercado da Comunidade aparece como Mercado (RMT), como no menu do jogo agora.',

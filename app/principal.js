@@ -1424,7 +1424,7 @@ function extrasDaConta(nick) {
     ritmoConta: ritmoDaConta(nick, s),
     huntMelhor: huntMelhorAgora.get(nick) ?? null,
     semAbatesMin: semAbates.get(nick) ?? 0,
-    relogios: relogiosDaConta(s.conta, { ovos: caca.jogo?.mod?.chocadeira?.OVO_POR_ID, torre: s.torre, guerra: s.conta?.guild?.id != null ? s.guerra : null }).filter((r) => (r.ate || r.pronto || r.livre) && r.grupo !== 'Lives' && r.nome !== 'VIP').sort((a, b) => (b.pronto - a.pronto) || (!!b.livre - !!a.livre) || ((a.ate ?? Infinity) - (b.ate ?? Infinity))).slice(0, 4),
+    relogios: relogiosDaConta(s.conta, { ovos: caca.jogo?.mod?.chocadeira?.OVO_POR_ID, modTorre: caca.jogo?.mod?.torre, torre: s.torre, guerra: s.conta?.guild?.id != null ? s.guerra : null }).filter((r) => (r.ate || r.pronto || r.livre) && r.grupo !== 'Lives' && r.nome !== 'VIP').sort((a, b) => (b.pronto - a.pronto) || (!!b.livre - !!a.livre) || ((a.ate ?? Infinity) - (b.ate ?? Infinity))).slice(0, 4),
   };
 }
 
@@ -1788,7 +1788,7 @@ function detalhesDaConta(nick) {
     estoque: inventario(conta, cat, s.metricas, horas),
     custos: custosDaSessao({ metricas: s.metricas, catalogos: cat, horas }),
     online: resumoOnline(tempoOnline, nick, s.msOnline()),
-    relogios: relogiosDaConta(conta, { ovos: caca.jogo?.mod?.chocadeira?.OVO_POR_ID, torre: s.torre, guerra: conta?.guild?.id != null ? s.guerra : null }),
+    relogios: relogiosDaConta(conta, { ovos: caca.jogo?.mod?.chocadeira?.OVO_POR_ID, modTorre: caca.jogo?.mod?.torre, torre: s.torre, guerra: conta?.guild?.id != null ? s.guerra : null }),
     painel: painelDaConta({ conta, ritmo: s.resumo().ritmo, catalogos: cat, hunt: base, modInicial: caca?.jogo?.mod?.inicial }),
     principal: nick === contaPrincipal(),
     visorAberto: visor?.nick === nick,
