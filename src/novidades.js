@@ -5,6 +5,19 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.2.0',
+    itens: [
+      'Verificação de humano: quando o jogo pede, o hub para de mandar comandos pela conta, marca a aba com ? e avisa. Você confirma no jogo (Ver o jogo); o hub nunca responde por você.',
+      'Limite de 4 contas: os avisos explicam quando o PC e o celular juntos passam do limite da rede, ou quando a mesma conta está aberta nos dois. Antes de cada conta nova, o hub pergunta do Grupo de Vínculo; na primeira abertura, mostra as regras do jogo.',
+      'Depot e Coleção: "Depot N / 5.000" no cartão, aviso em 95% e nada de comprar pokémon no Mercado com a Coleção cheia. Discord: no primeiro resgate, o hub pergunta em qual conta prender aquele Discord e depois só resgata nela.',
+      'Drops raros: a lista vem do jogo (hunt, boss e Torre) e você escolhe quais avisam. Treinadores online na barra de baixo, com pessoas diferentes e o recorde.',
+      'Preferências novas: menu com um resumo de cada seção e busca. Aplicar em todas as contas nas Automações do jogo e Todas na conexão leve com um botão.',
+      'Cartão da conta: o pokémon em campo (quem desmaiou fica com um X), nível, sessão, custos e Depot, e você escolhe o que aparece.',
+      'Lives: prioridade dos canais por conta (sub primeiro), lives em outras contas (cada uma com o próprio login, até 16 no PC, nunca o mesmo canal em duas contas a não ser que você libere) e recarga da live com o vídeo parado 90 s, com espera crescente.',
+      'Relatório flutuante: as contas separadas por área de farm (Outland/Torre, Boss e Hunt), e dá para esconder as colunas de drop que você não usa.',
+    ],
+  },
+  {
     versao: '1.1.4',
     itens: [
       'Torre Eterna: quando fecha o ranking da semana e o prêmio da sua posição de agora, e o próximo título (andar e nome), lidos do próprio jogo.',

@@ -8,14 +8,21 @@ import { BrowserWindow, View, WebContentsView, app, session, shell } from 'elect
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { escreverSeguro } from '../src/arquivos.js';
 import { join } from 'node:path';
-import { distribuirLives } from './lives-regras.js';
+import { distribuirEntreContas, distribuirLives } from './lives-regras.js';
 import { amostrasRecentes, lerSaldo, ritmoDaLive } from './pontos.js';
-import { precisaRecuperar, recuperacoesRecentes } from '../src/saude-lives.js';
+import { precisaRecuperar, recuperacoesRecentes, anotarTempoDoVideo, videoParado } from '../src/saude-lives.js';
 import { diaLocal, limparPorDia, porDiaDoHistorico, somarGanho } from '../src/pontos-dia.js';
 import { MOSTRAR_VIDEO_PADRAO, scriptQualidadeKick } from '../src/lives-leves.js';
 import { resgateNoSaldo } from '../src/painel-extras.js';
 
 const PARTICAO = { twitch: 'persist:twitch', kick: 'persist:kick' };
+// Lives nas outras contas (1.2): cada conta do jogo tem o próprio login da Twitch e da Kick, numa partição separada.
+// A principal continua com as partições de antes (nada muda para quem já usava).
+const slugDaConta = (nick) => String(nick ?? '').toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 40);
+export const particaoDe = (plataforma, dono = null) => (dono ? `persist:${plataforma}-${slugDaConta(dono)}` : PARTICAO[plataforma]);
+// Memória média de uma live (player + chat), para a estimativa antes de ligar outra conta (medida no hub em 26/11).
+export const MB_POR_LIVE = { twitch: 260, kick: 230 };
+const listaDeCanais = (v) => (Array.isArray(v) ? v.filter((c) => typeof c === 'string' && /^[\w.-]{1,40}$/.test(c)).slice(0, 50) : []);
 // Quadros de anúncio embutidos (só nas páginas escondidas do hub). O vídeo e os pontos não passam por eles.
 export const QUADROS_DE_ANUNCIO = /^https?:\/\/([a-z0-9-]+\.)*amazon-adsystem\.com\//i;
 // Quadros de pagamento (Stripe) que o chat da Kick embute: ~290 MB em dois processos (medido em 26/11).
@@ -264,9 +271,26 @@ export class Lives {
     this.ultimoResgate = salvas.ultimoResgate && typeof salvas.ultimoResgate === 'object' ? salvas.ultimoResgate : null;
     // Canais onde você é sub (marcados por você na telinha): no automático, eles vêm primeiro.
     this.subs = { twitch: listaDeSubs(salvas.subs?.twitch), kick: listaDeSubs(salvas.subs?.kick) };
+    // Ordem dos canais que você escolheu para o automático da principal (depois dos subs).
+    this.prioridade = { twitch: listaDeCanais(salvas.prioridade?.twitch), kick: listaDeCanais(salvas.prioridade?.kick) };
+    // Lives nas outras contas: desligado em cada conta até você ligar. Um canal não vai para duas contas suas
+    // ao mesmo tempo, a não ser que você libere.
+    this.permitirMesmoCanal = salvas.permitirMesmoCanal === true;
+    this.contasExtras = {};
+    for (const [nick, c] of Object.entries(salvas.contasExtras ?? {})) {
+      if (typeof nick !== 'string' || !/^[\w.-]{1,40}$/.test(nick) || !c || typeof c !== 'object') continue;
+      this.contasExtras[nick] = {
+        ligada: c.ligada === true,
+        escolhas: LUGARES.map((p, i) => escolhaInicial(p, c.escolhas?.[i])),
+        subs: { twitch: listaDeSubs(c.subs?.twitch), kick: listaDeSubs(c.subs?.kick) },
+        prioridade: { twitch: listaDeCanais(c.prioridade?.twitch), kick: listaDeCanais(c.prioridade?.kick) },
+      };
+    }
+    this.nicksDoHub = null; // as contas do hub (a principal fica de fora): só elas podem ter lives extras
+    this.particoesFiltradas = new Set();
     this.sortearEspera = sortearEsperaKick;
     this.lugares = LUGARES.map((plataforma, i) => ({
-      plataforma,
+      plataforma, dono: null,
       escolha: escolhaInicial(plataforma, salvas.lugares?.[i]),
       canal: null, qualidadeAplicada: null, player: null, leitor: null, substituto: false,
       saldo: null, saldoExato: false, amostras: [], bausSessao: 0, farmadoSessao: 0, logado: null, problema: null,
@@ -285,14 +309,97 @@ export class Lives {
     // Players e chats que o hub abre (não a janela Assistir): os quadros de anúncio da Amazon que a Twitch
     // embute rodavam num processo próprio de ~110 MB (medido em 25/11) e não servem para nada aqui.
     this.paginasDoHub = new Set();
-    for (const p of Object.values(PARTICAO)) {
-      session.fromPartition(p).webRequest.onBeforeRequest((d, responder) => {
-        const doHub = this.paginasDoHub.has(d.webContentsId) || this.leitores.has(d.webContentsId);
-        const leitor = this.leitores.has(d.webContentsId);
-        const anuncio = doHub && d.resourceType === 'subFrame' && (QUADROS_DE_ANUNCIO.test(d.url) || (leitor && QUADROS_DE_PAGAMENTO.test(d.url)));
-        responder({ cancel: anuncio || (leitor && ['image', 'media', 'font'].includes(d.resourceType)) });
-      });
+    for (const p of Object.values(PARTICAO)) this.filtrarParticao(p);
+    this.montarExtras();
+  }
+
+  // Cada partição (a da principal e a de cada conta extra) corta anúncio e pagamento nas páginas do hub.
+  filtrarParticao(p) {
+    if (this.particoesFiltradas.has(p)) return;
+    this.particoesFiltradas.add(p);
+    session.fromPartition(p).webRequest.onBeforeRequest((d, responder) => {
+      const doHub = this.paginasDoHub.has(d.webContentsId) || this.leitores.has(d.webContentsId);
+      const leitor = this.leitores.has(d.webContentsId);
+      const anuncio = doHub && d.resourceType === 'subFrame' && (QUADROS_DE_ANUNCIO.test(d.url) || (leitor && QUADROS_DE_PAGAMENTO.test(d.url)));
+      responder({ cancel: anuncio || (leitor && ['image', 'media', 'font'].includes(d.resourceType)) });
+    });
+  }
+
+  particao(plataforma, dono = null) {
+    const p = particaoDe(plataforma, dono);
+    this.filtrarParticao(p);
+    return p;
+  }
+
+  novoLugar(plataforma, dono, escolha) {
+    return {
+      plataforma, dono, escolha,
+      canal: null, qualidadeAplicada: null, player: null, leitor: null, substituto: false,
+      saldo: null, saldoExato: false, amostras: [], bausSessao: 0, farmadoSessao: 0, logado: null, problema: null,
+      ultimaLeitura: 0, candidatos: [], desde: 0, ultimoBau: 0, ultimoWatch: 0, bauPronto: false,
+      canalId: null, eventos: false, assistindo: null, ultimoGanho: null, espera: null, timerEspera: null, moldura: null,
+      verVideo: false, qualidadeKick: null,
+    };
+  }
+
+  // As contas do hub (a principal fica de fora). Conta que saiu do hub perde as lives extras (o login fica guardado).
+  definirContas(nicks = []) {
+    this.nicksDoHub = new Set(nicks);
+    this.montarExtras();
+  }
+
+  // Monta (ou desmonta) os 4 lugares de cada conta extra ligada, depois dos 4 da principal.
+  montarExtras() {
+    const querem = Object.entries(this.contasExtras).filter(([nick, c]) => c.ligada && (!this.nicksDoHub || this.nicksDoHub.has(nick))).map(([nick]) => nick);
+    const atuais = [...new Set(this.lugares.filter((l) => l.dono).map((l) => l.dono))];
+    for (const nick of atuais) {
+      if (querem.includes(nick)) continue;
+      for (const l of this.lugares.filter((x) => x.dono === nick)) { if (l.assistindo) { const j = l.assistindo; l.assistindo = null; j.close(); } this.limparEspera(l); this.trocar(l, null); try { if (l.moldura) this.janela.contentView.removeChildView(l.moldura); } catch { /* já removida */ } }
+      this.lugares = this.lugares.filter((x) => x.dono !== nick);
+      this.log(`Lives de ${nick}: desligadas`);
     }
+    for (const nick of querem) {
+      if (atuais.includes(nick)) continue;
+      const c = this.contasExtras[nick];
+      LUGARES.forEach((plataforma, i) => this.lugares.push(this.novoLugar(plataforma, nick, c.escolhas[i])));
+      this.particao('twitch', nick);
+      this.particao('kick', nick);
+      this.log(`Lives de ${nick}: ligadas (login próprio da Twitch e da Kick)`);
+    }
+  }
+
+  extra(dono) { return dono ? this.contasExtras[dono] ?? null : null; }
+
+  /** Liga ou desliga as lives numa conta que não é a principal. */
+  ligarConta(nick, sim) {
+    if (typeof nick !== 'string' || !/^[\w.-]{1,40}$/.test(nick)) return false;
+    const c = (this.contasExtras[nick] ??= { ligada: false, escolhas: LUGARES.map((p) => escolhaInicial(p, null)), subs: { twitch: [], kick: [] }, prioridade: { twitch: [], kick: [] } });
+    c.ligada = !!sim;
+    this.salvarEscolhas();
+    this.montarExtras();
+    this.aplicar();
+    return true;
+  }
+
+  /** Ordem dos canais no automático de uma conta (dono null = a principal). */
+  definirPrioridade(dono, plataforma, lista) {
+    if (!['twitch', 'kick'].includes(plataforma)) return false;
+    const alvo = dono ? this.extra(dono)?.prioridade : this.prioridade;
+    if (!alvo) return false;
+    alvo[plataforma] = listaDeCanais(lista);
+    this.salvarEscolhas();
+    this.aplicar();
+    return true;
+  }
+
+  set mesmoCanal(v) { this.permitirMesmoCanal = !!v; this.salvarEscolhas(); this.aplicar(); }
+
+  /** Memória estimada das lives (MB): as abertas e o que entraria ligando mais uma conta (4 lugares). */
+  memoriaEstimada() {
+    const porLugar = (l) => MB_POR_LIVE[l.plataforma] ?? 250;
+    const abertas = this.lugares.filter((l) => l.canal).reduce((t, l) => t + porLugar(l), 0);
+    const porConta = LUGARES.reduce((t, p) => t + (MB_POR_LIVE[p] ?? 250), 0);
+    return { abertasMB: abertas, porContaMB: porConta };
   }
 
   get ligadas() { return this._ligadas; }
@@ -340,24 +447,30 @@ export class Lives {
   }
 
   // A imagem deste lugar aparece? (com as lives sem imagem, só com "Ver vídeo")
-  videoVisivel(l) { return this._mostrarVideo || !!l.verVideo; }
+  videoVisivel(l) { return !l.dono && (this._mostrarVideo || !!l.verVideo); }
 
   // Este lugar está no modo de visita (abre, lê e fecha)?
   visitado(l) { return this._modoLeve && l.plataforma === 'kick'; }
 
   salvarEscolhas() {
     try {
-      escreverSeguro(this.arquivoEscolhas, JSON.stringify({ ligadas: this._ligadas, pegarBau: this._pegarBau, modoLeve: this._modoLeve, mostrarVideo: this._mostrarVideo, ultimoResgate: this.ultimoResgate, subs: this.subs, lugares: this.lugares.map((l) => l.escolha) }, null, 1));
+      for (const l of this.lugares) { const c = this.extra(l.dono); if (c) c.escolhas[this.lugares.filter((x) => x.dono === l.dono).indexOf(l)] = l.escolha; }
+      escreverSeguro(this.arquivoEscolhas, JSON.stringify({
+        ligadas: this._ligadas, pegarBau: this._pegarBau, modoLeve: this._modoLeve, mostrarVideo: this._mostrarVideo, ultimoResgate: this.ultimoResgate,
+        subs: this.subs, prioridade: this.prioridade, permitirMesmoCanal: this.permitirMesmoCanal, contasExtras: this.contasExtras,
+        lugares: this.lugares.filter((l) => !l.dono).map((l) => l.escolha),
+      }, null, 1));
     } catch { /* sem disco */ }
   }
 
   // "Sou sub neste canal": marcado por você na telinha. Muda a ordem do automático na hora.
-  marcarSub(plataforma, canal, sim) {
-    if (!this.subs[plataforma] || typeof canal !== 'string' || !/^[\w.-]{1,40}$/.test(canal)) return false;
-    const lista = this.subs[plataforma].filter((c) => c !== canal);
+  marcarSub(plataforma, canal, sim, dono = null) {
+    const subs = dono ? this.extra(dono)?.subs : this.subs;
+    if (!subs?.[plataforma] || typeof canal !== 'string' || !/^[\w.-]{1,40}$/.test(canal)) return false;
+    const lista = subs[plataforma].filter((c) => c !== canal);
     if (sim) lista.push(canal);
-    this.subs[plataforma] = lista.slice(-50);
-    this.log(`${plataforma === 'twitch' ? 'Twitch' : 'Kick'} ${canal}: ${sim ? 'marcado como sub' : 'não é mais sub'}`);
+    subs[plataforma] = lista.slice(-50);
+    this.log(`${plataforma === 'twitch' ? 'Twitch' : 'Kick'} ${canal}${dono ? ` (${dono})` : ''}: ${sim ? 'marcado como sub' : 'não é mais sub'}`);
     this.salvarEscolhas();
     this.aplicar();
     return true;
@@ -368,17 +481,18 @@ export class Lives {
   }
 
   // Consultado pela tela a cada segundo: a resposta vale por 30 s (o login não muda sozinho a cada instante).
-  async logado(plataforma, { fresco = false } = {}) {
+  async logado(plataforma, { fresco = false, dono = null } = {}) {
     this.cacheLogado ??= {};
-    const c = this.cacheLogado[plataforma];
+    const k = `${plataforma}|${dono ?? ''}`;
+    const c = this.cacheLogado[k];
     if (!fresco && c && Date.now() - c.em < 30_000) return c.ok;
-    const ok = await this.lerLogado(plataforma);
-    this.cacheLogado[plataforma] = { ok, em: Date.now() };
+    const ok = await this.lerLogado(plataforma, dono);
+    this.cacheLogado[k] = { ok, em: Date.now() };
     return ok;
   }
 
-  async lerLogado(plataforma) {
-    const cookies = await session.fromPartition(PARTICAO[plataforma]).cookies.get({});
+  async lerLogado(plataforma, dono = null) {
+    const cookies = await session.fromPartition(this.particao(plataforma, dono)).cookies.get({});
     if (plataforma === 'twitch') return cookies.some((c) => c.name === 'auth-token' && c.domain.includes('twitch.tv'));
     // A Kick cria um cookie de sessão até para quem não entrou; o de login de verdade é o session_token.
     return cookies.some((c) => c.name === 'session_token' && c.domain.includes('kick.com') && c.value.length > 10);
@@ -394,18 +508,18 @@ export class Lives {
     return saida;
   }
 
-  entrar(plataforma) {
+  entrar(plataforma, dono = null) {
     const janela = new BrowserWindow({
       parent: this.janela, width: 1000, height: 760, autoHideMenuBar: true, backgroundColor: '#16292C',
-      title: plataforma === 'twitch' ? 'Entrar na Twitch' : 'Entrar na Kick',
-      webPreferences: { partition: PARTICAO[plataforma], sandbox: true, contextIsolation: true },
+      title: `${plataforma === 'twitch' ? 'Entrar na Twitch' : 'Entrar na Kick'}${dono ? ` (lives de ${dono})` : ''}`,
+      webPreferences: { partition: this.particao(plataforma, dono), sandbox: true, contextIsolation: true },
     });
     janela.loadURL(plataforma === 'twitch' ? 'https://www.twitch.tv/login' : 'https://kick.com/');
     janela.on('closed', async () => {
-      const ok = await this.logado(plataforma, { fresco: true });
-      this.log(`${plataforma === 'twitch' ? 'Twitch' : 'Kick'}: ${ok ? 'login confirmado' : 'janela fechada SEM login'}`);
+      const ok = await this.logado(plataforma, { fresco: true, dono });
+      this.log(`${plataforma === 'twitch' ? 'Twitch' : 'Kick'}${dono ? ` (${dono})` : ''}: ${ok ? 'login confirmado' : 'janela fechada SEM login'}`);
       for (const l of this.lugares) {
-        if (l.plataforma !== plataforma) continue;
+        if (l.plataforma !== plataforma || (l.dono ?? null) !== dono) continue;
         if (l.player) l.player.webContents.reload();
         if (l.leitor) this.abrirLeitor(l);
       }
@@ -420,7 +534,7 @@ export class Lives {
     const janela = new BrowserWindow({
       parent: this.janela, width: 440, height: 760, autoHideMenuBar: true, backgroundColor: '#16292C',
       title: `Resgatar pontos: ${l.plataforma === 'twitch' ? 'Twitch' : 'Kick'} ${l.canal}`,
-      webPreferences: { partition: PARTICAO[l.plataforma], sandbox: true, contextIsolation: true, backgroundThrottling: false },
+      webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, backgroundThrottling: false },
     });
     travarNavegacao(janela.webContents, { externo: true });
     janela.loadURL(urlChat(l.plataforma, l.canal)).catch(() => {});
@@ -440,7 +554,7 @@ export class Lives {
     const janela = new BrowserWindow({
       width: 1280, height: 800, autoHideMenuBar: true, backgroundColor: '#0F1E20',
       title: `${l.plataforma === 'twitch' ? 'Twitch' : 'Kick'}: ${l.canal}`,
-      webPreferences: { partition: PARTICAO[l.plataforma], sandbox: true, contextIsolation: true },
+      webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true },
     });
     travarNavegacao(janela.webContents, { externo: true });
     janela.loadURL(urlCanal(l.plataforma, l.canal)).catch(() => {});
@@ -494,7 +608,7 @@ export class Lives {
 
   // Quem vai em cada lugar: ver distribuirLives (lives-regras.js).
   aplicar() {
-    const plano = this._ligadas ? distribuirLives(this.lugares, this.aoVivo, { subs: this.subs }) : this.lugares.map(() => ({ destino: null, substituto: false }));
+    const plano = this._ligadas ? this.planoDasLives() : this.lugares.map(() => ({ destino: null, substituto: false }));
     const agora = Date.now();
     this.lugares.forEach((l, i) => {
       let { destino: d, substituto } = plano[i];
@@ -511,6 +625,22 @@ export class Lives {
       if (d !== l.canal || (d && qualidadeMudou)) this.trocar(l, d);
     });
     this.aplicarLimites();
+  }
+
+  // Sem contas extras: as regras de sempre, com a prioridade da principal. Com elas: distribuirEntreContas (o canal
+  // onde só uma conta é sub fica com ela; um canal não vai para duas contas, a não ser que você libere).
+  planoDasLives() {
+    const donos = [null, ...new Set(this.lugares.filter((l) => l.dono).map((l) => l.dono))];
+    if (donos.length === 1) return distribuirLives(this.lugares, this.aoVivo, { subs: this.subs, prioridade: this.prioridade });
+    const grupos = donos.map((dono) => ({
+      dono: dono ?? '',
+      lugares: this.lugares.filter((l) => (l.dono ?? null) === dono),
+      subs: dono ? this.extra(dono)?.subs ?? {} : this.subs,
+      prioridade: dono ? this.extra(dono)?.prioridade ?? {} : this.prioridade,
+    }));
+    const r = distribuirEntreContas(grupos, this.aoVivo, { permitirMesmoCanal: this.permitirMesmoCanal });
+    const fila = Object.fromEntries(grupos.map((g) => [g.dono, [...(r[g.dono] ?? [])]]));
+    return this.lugares.map((l) => fila[l.dono ?? ''].shift() ?? { destino: null, substituto: false });
   }
 
   // Kick no automático: a live nova só abre depois da espera sorteada. Enquanto espera, o lugar fica vazio
@@ -566,7 +696,7 @@ export class Lives {
         recuperacoes: [],
       });
     }
-    if (mudouCanal && canal) l.amostras = this.amostrasRecentes(l.plataforma, canal);
+    if (mudouCanal && canal) l.amostras = amostrasRecentes(this.historico[this.chaveDoCanal(l, canal)], { agora: Date.now(), maxBuraco: INTERVALO_MAX_FARMADO_MS });
     l.canal = canal;
     l.qualidadeAplicada = l.escolha.qualidade;
     clearTimeout(l.timerQualidadeKick);
@@ -576,7 +706,7 @@ export class Lives {
     if (l.assistindo) return; // assistindo na janela: a telinha volta quando a janela fechar
     const player = new WebContentsView({
       webPreferences: {
-        partition: PARTICAO[l.plataforma], sandbox: true, contextIsolation: true, backgroundThrottling: false,
+        partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, backgroundThrottling: false,
         autoplayPolicy: 'no-user-gesture-required', // deixa o vídeo começar com som (que o hub silencia por fora)
       },
     });
@@ -681,6 +811,7 @@ export class Lives {
 
   // A cada rodada: live no ar sem ganhar ponto há tempo demais → recarrega (ver src/saude-lives.js).
   conferirSaude(agora = Date.now()) {
+    this.conferirVideos(agora);
     for (const l of this.lugares) {
       const r = precisaRecuperar({
         plataforma: l.plataforma, canal: l.canal, assistindo: !!l.assistindo, logado: l.logado,
@@ -690,18 +821,36 @@ export class Lives {
     }
   }
 
+  // Vídeo parado: lê o tempo do vídeo de cada player (só o número, nada da página) e recarrega o que ficou
+  // 90 s parado, com espera crescente se travar de novo (src/saude-lives.js).
+  conferirVideos(agora = Date.now()) {
+    for (const l of this.lugares) {
+      const player = l.player;
+      const wc = player?.webContents;
+      if (!l.canal || l.assistindo || !wc || wc.isDestroyed()) { l.marcaVideo = null; continue; }
+      if (l.marcaVideoDe !== player) { l.marcaVideoDe = player; l.marcaVideo = null; l.playerAbertoEm = agora; }
+      wc.executeJavaScript("(() => { const v = document.querySelector('video'); return v ? v.currentTime : null; })()", true)
+        .then((t) => { if (l.player === player) l.marcaVideo = anotarTempoDoVideo(l.marcaVideo, t, Date.now()); })
+        .catch(() => {});
+      const r = videoParado({ canal: l.canal, assistindo: !!l.assistindo, abertoEm: l.playerAbertoEm, marca: l.marcaVideo, recargas: l.recargasVideo ?? [], agora });
+      if (!r) continue;
+      l.recargasVideo = [...(l.recargasVideo ?? []).filter((t) => agora - t <= 30 * 60_000), agora];
+      this.recuperar(l, `o vídeo ficou ${r.segundos} s parado`);
+    }
+  }
+
   abrirLeitor(l) {
     this.fecharLeitor(l);
     if (!l.canal) return;
     const view = new WebContentsView({
-      webPreferences: { partition: PARTICAO[l.plataforma], sandbox: true, contextIsolation: true, backgroundThrottling: false },
+      webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, backgroundThrottling: false },
     });
     view.webContents.setAudioMuted(true);
     travarNavegacao(view.webContents);
     // Fica fora da área visível da janela, mas "desenhado", para a página montar o saldo e o baú.
     this.janela.contentView.addChildView(view);
     view.setBounds({ x: -2000, y: 0, width: 400, height: 700 });
-    const escuta = escutarPagina(view.webContents, (aviso) => this.aoAviso(aviso), l.plataforma === 'twitch' ? l.canal : '');
+    const escuta = escutarPagina(view.webContents, (aviso) => this.aoAviso(aviso, l.dono ?? null), l.plataforma === 'twitch' ? l.canal : '');
     const idDaPagina = view.webContents.id;
     this.leitores.add(idDaPagina);
     view.webContents.once('destroyed', () => this.leitores.delete(idDaPagina));
@@ -731,13 +880,14 @@ export class Lives {
   }
 
   // Avisos da Twitch: chegam para todas as páginas abertas da mesma conta, então cada um conta uma vez só.
-  aoAviso({ type, data }) {
+  aoAviso({ type, data }, dono = null) {
     // O id do canal vem da resposta inicial da página; pega já, para não perder um aviso que chegue antes da 1ª leitura.
     for (const x of this.lugares) if (x.leitor?.escuta.achado.canalId) x.canalId = x.leitor.escuta.achado.canalId;
     const canalId = String(data?.balance?.channel_id ?? data?.point_gain?.channel_id ?? data?.claim?.channel_id ?? data?.channel_id ?? '');
-    const l = this.lugares.find((x) => x.plataforma === 'twitch' && x.canalId && x.canalId === canalId);
+    // Cada conta tem o próprio login: o aviso vale só para os lugares da conta cuja página ouviu.
+    const l = this.lugares.find((x) => x.plataforma === 'twitch' && (x.dono ?? null) === dono && x.canalId && x.canalId === canalId);
     if (!l) return;
-    const id = `${type}|${canalId}|${data?.timestamp ?? ''}|${data?.point_gain?.total_points ?? ''}|${data?.claim?.id ?? ''}|${data?.balance?.balance ?? ''}`;
+    const id = `${dono ?? ''}|${type}|${canalId}|${data?.timestamp ?? ''}|${data?.point_gain?.total_points ?? ''}|${data?.claim?.id ?? ''}|${data?.balance?.balance ?? ''}`;
     if (this.avisosVistos.has(id)) return;
     this.avisosVistos.add(id);
     if (this.avisosVistos.size > 2000) this.avisosVistos = new Set([...this.avisosVistos].slice(-500));
@@ -779,7 +929,7 @@ export class Lives {
 
   // Soma no dia de hoje (grava no máximo uma vez por minuto; o resto vai junto na próxima).
   anotarGanhoDoDia(l, pts, bau, agora = Date.now()) {
-    somarGanho(this.porDia, { dia: diaLocal(agora), canal: `${l.plataforma}:${l.canal}`, pts, bau });
+    somarGanho(this.porDia, { dia: diaLocal(agora), canal: this.chaveDoCanal(l), pts, bau });
     if (agora - this.porDiaGravadoEm >= 60_000) this.gravarPorDia(agora);
   }
 
@@ -815,21 +965,24 @@ export class Lives {
     return lugares.length;
   }
 
+  // Chave do canal: a principal usa a de sempre; uma conta extra tem o próprio saldo (outro login), então vai com @conta.
+  chaveDoCanal(l, canal = l.canal) { return `${l.plataforma}:${canal}${l.dono ? `@${l.dono}` : ''}`; }
+
   registroDoCanal(l) {
-    return (this.canais[`${l.plataforma}:${l.canal}`] ??= { farmado: 0, baus: 0, ultimo: null });
+    return (this.canais[this.chaveDoCanal(l)] ??= { farmado: 0, baus: 0, ultimo: null });
   }
 
   anotarSaldo(l, reg, agora) {
     this.salvarCanais();
     l.amostras.push({ em: agora, saldo: l.saldo });
     l.amostras = l.amostras.filter((a) => agora - a.em <= 3 * 3_600_000);
-    const k = `${l.plataforma}:${l.canal}`;
+    const k = this.chaveDoCanal(l);
     // Só com as duas leituras exatas (a Kick às vezes mostra "123 mil", e o arredondamento não é resgate).
     const exatas = !!l.saldoExato && l.leituraAnteriorExata === `${k}`;
     l.leituraAnteriorExata = l.saldoExato ? k : null;
     const resgate = exatas ? resgateNoSaldo(this.historico[k]?.at(-1), [agora, l.saldo]) : null;
     if (resgate) {
-      this.ultimoResgate = { plataforma: l.plataforma, canal: l.canal, pts: resgate.pts, em: agora };
+      this.ultimoResgate = { plataforma: l.plataforma, canal: l.canal, pts: resgate.pts, em: agora, ...(l.dono ? { dono: l.dono } : {}) };
       this.log(`${l.plataforma === 'twitch' ? 'Twitch' : 'Kick'} ${l.canal}: resgate de ${resgate.pts.toLocaleString('pt-BR')} pontos`);
       this.salvarEscolhas();
     }
@@ -1007,15 +1160,18 @@ export class Lives {
   estado() {
     const agora = Date.now();
     return this.lugares.map((l) => {
-      const reg = l.canal ? this.canais[`${l.plataforma}:${l.canal}`] : null;
+      const reg = l.canal ? this.canais[this.chaveDoCanal(l)] : null;
       const ritmo = ritmoDaLive(l.amostras);
+      const subs = l.dono ? this.extra(l.dono)?.subs ?? { twitch: [], kick: [] } : this.subs;
       return {
+        indice: this.lugares.indexOf(l),
         plataforma: l.plataforma,
+        dono: l.dono ?? null,
         canal: l.canal,
         escolha: l.escolha,
         substituto: l.substituto,
         espera: l.espera ? { canal: l.espera.canal, emS: Math.max(0, Math.ceil((l.espera.ate - agora) / 1000)) } : null,
-        sub: !!l.canal && this.subs[l.plataforma].includes(l.canal),
+        sub: !!l.canal && subs[l.plataforma].includes(l.canal),
         saldo: l.saldo,
         saldoExato: l.saldoExato,
         pontosH: ritmo?.pontosH ?? null,

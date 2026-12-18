@@ -36,6 +36,10 @@ function estadoDemoUma(agora) {
       nick: 'Treinador', status: 'online', rotulo: 'online', motivo: '',
       mapa: 'viridian-forest', ouro: 182340, gemas: 0, pokemonsNaConta: 37,
       nivel: 1234, nivelPct: 0.62, ativo: { nome: 'Nincada', nivel: 150, pct: 0.31, looktypes: [], shiny: false, inicial: false },
+      msOnline: 2.4 * 3_600_000,
+      equipe: [{ nome: 'Nincada', nivel: 150, looktypes: [], desmaiado: false, ativo: true }, { nome: 'Spearow', nivel: 88, looktypes: [], desmaiado: true, ativo: false }, { nome: 'Oddish', nivel: 92, looktypes: [], desmaiado: false, ativo: false }],
+      teto: { depot: 4810, colecao: 1220, maxDepot: 5000, maxColecao: 5000, nivelDepot: 'perto', nivelColecao: null },
+      captcha: process.env.HUB_DEMO_CAPTCHA ? { desde: agora - 60_000 } : null,
       diamantes: 41, moedasInicio: { ouro: 182340 - 74_500, gemas: 0, diamantes: 41 },
       lives: {
         twitch: { vinculado: true, conta: 'treinador_tw', aoVivo: [], bonusAte: { xp: agora + 38 * 60_000, captura: 0, shiny: 0 }, pct: 15 },

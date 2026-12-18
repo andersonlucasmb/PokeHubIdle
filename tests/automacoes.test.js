@@ -69,3 +69,18 @@ test('Apoie: Pix copia e cola no padrão do BR Code (CRC certo, nome e cidade se
   assert.equal(c.slice(-4), crc16(c.slice(0, -4)));
   assert.ok(codigoPix({ chave: APOIO.chave, nome: 'Ânderson', cidade: 'Tianguá' }).includes('5908ANDERSON6007TIANGUA'));
 });
+
+test('1.2: aplicar em todas as contas copia sem bola automática onde não há VIP', async () => {
+  const { pedidoParaCopiar, conferirMudanca } = await import('../src/automacoes.js');
+  const origem = { autoBallSemParar: true, autoBall: true, autoPotion: true, autoRevive: false, autoVoltarHunt: true, hpLimiar: 0.42, ballIds: [1, 2, 99], potionIds: [5], reviveIds: [], pvpAutoFila: true };
+  const validos = { bolas: new Set([1, 2]), pocoes: new Set([5]), revives: new Set() };
+  const semVip = pedidoParaCopiar(origem, { vipDestino: false, validos });
+  assert.equal(semVip.autoBallSemParar, false);
+  assert.equal(semVip.pvpAutoFila, undefined);
+  assert.deepEqual(semVip.ballIds, [1, 2]);
+  assert.equal(semVip.hpLimiar, 0.4);
+  assert.ok(conferirMudanca(semVip, { vip: false, validos }).ok);
+  const comVip = pedidoParaCopiar(origem, { vipDestino: true, validos });
+  assert.equal(comVip.autoBallSemParar, true);
+  assert.ok(conferirMudanca(comVip, { vip: true, validos }).ok);
+});

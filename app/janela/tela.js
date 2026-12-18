@@ -359,6 +359,8 @@ window.hub.aoAtualizar((d) => {
   desenharLives();
   desenharRegistro();
   desenharFeed();
+  desenharLivesDasContas();
+  conferirRegras();
 });
 
 function desenharAtualizacao() {
@@ -424,6 +426,13 @@ function desenharTopo() {
   const pt = dados.monitor?.partes;
   const livesMb = pt && (pt.twitch?.mb || pt.kick?.mb) ? ` (Twitch ${num(pt.twitch?.mb ?? 0)} · Kick ${num(pt.kick?.mb ?? 0)})` : '';
   $('memoria').textContent = `${dados.monitor?.cpuPc != null ? `CPU ${Math.round(dados.monitor.cpuPc)}% · ` : ''}${num(dados.memoriaMB)} MB${livesMb} · ${(dados.contas ?? []).filter((c) => c.status === 'online').length}/${(dados.contas ?? []).length} online`;
+  // "Todas na conexão leve": aparece quando há conta pausada ou a tela do jogo aberta.
+  const precisaLeve = !!dados.visor || (dados.contas ?? []).some((c) => ['pausada', 'parada'].includes(c.status));
+  $('todas-leves').hidden = !precisaLeve;
+  // Treinadores online (o mesmo número do canto da tela do jogo).
+  const on = dados.online?.online;
+  $('rodape-online').hidden = on == null;
+  if (on != null) $('rodape-online').textContent = `${num(on)} treinadores online`;
   const novos = dados.atividadeNova ?? 0;
   $('lat-atividade-selo').hidden = !novos;
   $('lat-atividade-selo').textContent = novos > 9 ? '9+' : String(novos);
@@ -436,7 +445,7 @@ function desenharTopo() {
     const p = varias && c.principal;
     const novos = c.nick === contaAtual ? 0 : (dados.atividadePorConta?.[c.nick] ?? 0);
     const selo = novos ? `<span class="aba-selo" data-atividade-nick="${esc(c.nick)}" title="${novos === 1 ? '1 aviso novo desta conta' : `${novos} avisos novos desta conta`}: clique para ver" aria-label="${novos === 1 ? '1 aviso novo' : `${novos} avisos novos`}">${novos > 9 ? '9+' : novos}</span>` : '';
-    return `<button class="conta-aba${p ? ' aba-principal' : ''}" data-nick="${esc(c.nick)}" aria-current="${c.nick === contaAtual}"${p ? ' title="Conta principal: em destaque e com os bônus das lives"' : ''}><span class="ponto ${classeDe(c.status)}"></span>${p ? '<span class="estrela" aria-label="principal">★</span>' : ''}<span translate="no">${esc(c.nick)}</span>${c.termosPendentes ? '<span class="aba-alerta" title="Falta aceitar os Termos novos no jogo" aria-label="falta aceitar os Termos">!</span>' : ''}${selo}</button>`;
+    return `<button class="conta-aba${p ? ' aba-principal' : ''}" data-nick="${esc(c.nick)}" aria-current="${c.nick === contaAtual}"${p ? ' title="Conta principal: em destaque e com os bônus das lives"' : ''}><span class="ponto ${classeDe(c.status)}"></span>${p ? '<span class="estrela" aria-label="principal">★</span>' : ''}<span translate="no">${esc(c.nick)}</span>${c.termosPendentes ? '<span class="aba-alerta" title="Falta aceitar os Termos novos no jogo" aria-label="falta aceitar os Termos">!</span>' : ''}${c.captcha ? '<span class="aba-alerta aba-captcha" title="O jogo pediu a verificação de humano: abra o jogo desta conta e confirme. Até lá o hub não manda nada por ela." aria-label="verificação de humano pendente">?</span>' : ''}${selo}</button>`;
   }).join(''));
   // A conta aberta na tela já está sendo vista: os avisos novos dela contam como vistos.
   if (contaAtual && (dados.atividadePorConta?.[contaAtual] ?? 0) > 0 && document.visibilityState === 'visible') window.hub.verContaNaAtividade(contaAtual);
@@ -1050,9 +1059,13 @@ $('contas').addEventListener('click', (ev) => {
   desenharFeed();
 });
 
-$('adicionar').addEventListener('click', async () => {
-  const r = await window.hub.adicionarConta();
-  if (r?.ok) contaAtual = r.nick;
+// Adicionar conta (1.2): antes de abrir o login, confirma o Grupo de Vínculo e o total de 4 contas.
+$('adicionar').addEventListener('click', () => {
+  $('vinculo-sim').checked = false;
+  $('vinculo-ok').disabled = true;
+  const n = dados?.contas?.length ?? 0;
+  $('vinculo-total').textContent = `Somando o PC e o celular. No hub agora: ${n} de 4.`;
+  abrirDialogo($('vinculo'));
 });
 
 $('parar').addEventListener('click', () => (dados?.parado ? window.hub.liberar() : window.hub.pararTudo()));
@@ -2009,6 +2022,10 @@ function desenharAutomacoes() {
       <h3 class="conta-sub">Voltar à hunt</h3>
       <label class="chave"><input type="checkbox" id="auto-voltar"${d.voltarHunt ? ' checked' : ''}> O próprio jogo volta para a hunt depois de curar no Centro</label>
     </section>
+    <section class="auto-bloco auto-todas">
+      <button type="button" class="botao-pequeno" id="auto-todas"${autoConfirmarTodas ? ' data-confirmar="true"' : ''}>${autoConfirmarTodas ? 'Confirmar: copiar para as outras contas' : 'Aplicar em todas as contas'}</button>
+      <span class="caca-nota fica">${autoConfirmarTodas ? 'Copia estas automações para as outras contas online. Sem VIP, a bola automática vai desligada.' : 'Copia estas escolhas para as outras contas online (cada uma pelo mesmo comando).'}</span>
+    </section>
     <p class="caca-nota">São as mesmas opções do painel Automações da tela do jogo, mudadas pelo mesmo comando (passa pelo Guardião). A ordem das bolas marcadas é a ordem em que você marcou. O hub não compra nada aqui; para repor, use o Reabastecer.</p>`;
 }
 async function lerAutomacoes() {
@@ -2041,9 +2058,23 @@ function abrirAutomacoes() {
 $('abrir-auto').addEventListener('click', abrirAutomacoes);
 $('auto-fechar').addEventListener('click', () => autoDialogo.close());
 autoDialogo.addEventListener('close', () => window.hub.sobreposicao(false));
-autoDialogo.addEventListener('click', (e) => {
+let autoConfirmarTodas = false;
+autoDialogo.addEventListener('click', async (e) => {
   const d = autoDados;
   if (!d?.ok) return;
+  if (e.target.closest('#auto-todas')) {
+    // Dois passos: o primeiro clique explica, o segundo copia.
+    if (!autoConfirmarTodas) { autoConfirmarTodas = true; desenharAutomacoes(); return; }
+    autoConfirmarTodas = false;
+    $('auto-status').textContent = 'Copiando para as outras contas…';
+    const r = await window.hub.aplicarAutomacoesEmTodas(contaAtual).catch((er) => ({ ok: false, motivo: er.message }));
+    $('auto-status').textContent = r?.ok
+      ? (r.resultado.length ? r.resultado.map((x) => `${x.nick}: ${x.ok ? (x.semBola ? 'feito (sem VIP: bola automática desligada)' : 'feito') : `não mudou (${x.motivo})`}`).join(' · ') : 'Não há outras contas no hub.')
+      : `Não copiou: ${r?.motivo ?? 'erro'}`;
+    desenharAutomacoes();
+    return;
+  }
+  if (autoConfirmarTodas && !e.target.closest('#auto-todas')) { autoConfirmarTodas = false; }
   const modo = e.target.closest('[data-auto-modo]');
   if (modo && !modo.disabled) {
     const v = modo.dataset.autoModo;
@@ -2739,6 +2770,8 @@ function desenharPrefs() {
   const fps = p.leveza?.fps ?? 0;
   document.querySelectorAll('#prefs-fps [data-fps]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.fps) === fps)));
   $('prefs-recarga').value = String(p.leveza?.recarregarLivesH ?? 0);
+  desenharPrefsNovas(p);
+  desenharNavPrefs();
 }
 async function salvarPrefsTela() {
   const tipos = {};
@@ -2758,6 +2791,7 @@ async function salvarPrefsTela() {
     tema: document.documentElement.dataset.tema || 'pokeidle',
     idioma: $('prefs-idioma').value,
     bandeja: { fecharParaBandeja: $('prefs-bandeja').checked, abrirComWindows: $('prefs-windows').checked },
+    ...lerPrefsNovas(),
   });
   $('prefs-status').textContent = 'Salvo.';
   if (prefsAtuais?.icones?.reserva === false && reservasUsadas.size) esquecerReservas();
@@ -2777,8 +2811,16 @@ async function abrirPrefs() {
   desenharPrefs();
   if (!prefsDialogo.open) { window.hub.sobreposicao(true); prefsDialogo.showModal(); }
 }
-prefsDialogo.addEventListener('change', (e) => {
+prefsDialogo.addEventListener('change', async (e) => {
   if (e.target.id === 'prefs-idioma') window.I18N?.mudar(e.target.value);
+  // Lives: o "mesmo canal" é guardado junto das lives (não nas preferências).
+  if (e.target.id === 'prefs-lives-mesmo') {
+    const sim = await window.hub.mesmoCanalNasLives(e.target.checked);
+    if (dados) dados.livesMesmoCanal = sim;
+    $('prefs-status').textContent = 'Salvo.';
+    desenharNavPrefs();
+    return;
+  }
   if (e.target.matches('input[type="checkbox"], #prefs-venda-nota, #prefs-idioma, #prefs-venda-moeda, #prefs-recarga')) salvarPrefsTela();
 });
 $('prefs-fps').addEventListener('click', (e) => {
@@ -2892,7 +2934,7 @@ function aplicarMedidas(raiz) {
 function abrirDialogo(d) {
   if (!d.open) { window.hub.sobreposicao(true); d.showModal(); }
 }
-for (const id of ['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe', 'novidades', 'problema']) {
+for (const id of ['atividade', 'pontos', 'objetivos', 'voto', 'monitor', 'passe', 'novidades', 'problema', 'online']) {
   const d = $(id);
   d.addEventListener('close', () => { window.hub.sobreposicao(!!document.querySelector('dialog[open]')); });
   $(`${id}-fechar`).addEventListener('click', () => d.close());
@@ -3247,19 +3289,30 @@ function cartaoDaConta(c) {
   const vip = c.vip?.ativo ? '<span class="mini-vip">VIP</span>' : '';
   const dura = (x) => (x?.horasRestantes != null ? `~${duracao(x.horasRestantes)}` : '');
   const classeEstoque = (x, auto) => (auto || x?.horasRestantes == null ? '' : x.horasRestantes < 0.5 ? ' critico' : x.horasRestantes < 2 ? ' baixo' : '');
-  return `<article class="mini-aparelho${c.nick === contaAtual ? ' atual' : ''}${c.principal && dados.contas.length > 1 ? ' mini-principal' : ''}" data-nick="${esc(c.nick)}" tabindex="0" role="button" aria-label="${esc(`Abrir ${c.nick}`)}">
+  // Campos escolhidos em Preferências > Cartão da conta (todos ligados até você desligar algum).
+  const campo = { emCampo: true, nivel: true, sessao: true, custos: true, depot: true, ...(dados.cartaoCampos ?? {}) };
+  const equipe = (c.equipe ?? []).length ? `<div class="mini-equipe" aria-label="Pokémon em campo">${c.equipe.map((p) => `<span class="mini-pk${p.desmaiado ? ' desmaiado' : ''}${p.ativo ? ' ativo' : ''}" title="${esc(`${p.nome ?? 'pokémon'}${p.nivel != null ? ` nv ${p.nivel}` : ''}${p.desmaiado ? ' · desmaiado' : ''}`)}">${icPk([...(p.looktypes ?? []), ltDoNome(p.nome)], 28)}${p.desmaiado ? '<i aria-hidden="true">✕</i>' : ''}</span>`).join('')}</div>` : '';
+  const teto = c.teto;
+  const depot = campo.depot && teto ? `<div class="mini-depot${teto.nivelDepot ? ` ${teto.nivelDepot}` : ''}" title="Depot e Coleção: o jogo guarda no máximo ${inteiro(teto.maxDepot)} em cada">Depot <b>${inteiro(teto.depot)}</b> / ${inteiro(teto.maxDepot)}${teto.nivelColecao === 'cheio' ? ' · <b>Coleção cheia</b>' : ` · Coleção ${inteiro(teto.colecao)}`}</div>` : '';
+  const sessao = campo.sessao && c.msOnline ? `<span class="mini-sessao" title="Tempo online nesta abertura do hub">⏱ ${esc(duracao(c.msOnline / 3_600_000))}</span>` : '';
+  const custos = campo.custos && c.extras?.custos?.custoH != null ? `<span class="mini-custo" title="Gasto e lucro por hora nesta sessão (poções, bolas e revives)">custo ${compacto(c.extras.custos.custoH)}/h · lucro ${compacto(c.extras.custos.lucroH ?? 0)}/h</span>` : '';
+  const captcha = c.captcha ? '<p class="mini-captcha" role="alert">Verificação de humano: abra o jogo e confirme</p>' : '';
+  return `<article class="mini-aparelho${c.captcha ? ' com-captcha' : ''}${c.nick === contaAtual ? ' atual' : ''}${c.principal && dados.contas.length > 1 ? ' mini-principal' : ''}" data-nick="${esc(c.nick)}" tabindex="0" role="button" aria-label="${esc(`Abrir ${c.nick}`)}">
     <header class="mini-cabeca"><span class="luz ${classeDe(c.status)}" aria-hidden="true"></span><b class="mini-nick" translate="no">${esc(c.nick)}</b>${c.principal && dados.contas.length > 1 ? '<span class="mini-estrela" title="Conta principal">★</span>' : ''}${vip}${novos ? `<span class="mini-avisos" title="${novos} avisos novos">${novos > 9 ? '9+' : novos}</span>` : ''}<span class="mini-situacao">${esc(c.rotulo ?? c.status ?? '')}</span></header>
+    ${captcha}
     <div class="mini-visor">
-      <div class="mini-visor-topo"><span>${esc(c.mapa ? c.mapa.replace(/[-_]/g, ' ') : 'sem hunt')}</span><span>${c.nivel != null ? `treinador nv ${inteiro(c.nivel)}` : ''}</span></div>
-      <div class="mini-alvo">${pk ? icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], dados.contas.length <= 2 ? 80 : 56) : ''}<div class="mini-alvo-texto"><b>${esc(pk?.nome ?? '—')}</b><small>${pk?.nivel != null ? `nv ${inteiro(pk.nivel)}` : ''}</small></div></div>
-      <div class="mini-barras">${c.nivel != null ? barraMini(c.nivelPct, 'treinador') : ''}${pk?.nivel != null ? barraMini(pk.pct, 'pokemon') : ''}</div>
+      <div class="mini-visor-topo"><span>${esc(c.mapa ? c.mapa.replace(/[-_]/g, ' ') : 'sem hunt')}</span><span>${campo.nivel && c.nivel != null ? `treinador nv ${inteiro(c.nivel)}` : ''}</span></div>
+      ${campo.emCampo ? `<div class="mini-alvo">${pk ? icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], dados.contas.length <= 2 ? 80 : 56) : ''}<div class="mini-alvo-texto"><b>${esc(pk?.nome ?? '—')}</b><small>${campo.nivel && pk?.nivel != null ? `nv ${inteiro(pk.nivel)}` : ''}</small></div></div>${equipe}` : ''}
+      ${campo.nivel ? `<div class="mini-barras">${c.nivel != null ? barraMini(c.nivelPct, 'treinador') : ''}${pk?.nivel != null ? barraMini(pk.pct, 'pokemon') : ''}</div>` : ''}
     </div>
-    <dl class="mini-ritmo">
+    ${sessao || custos ? `<div class="mini-sessao-linha">${sessao}${custos}</div>` : ''}
+    ${depot}
+    ${campo.sessao ? `<dl class="mini-ritmo">
       <div><dt>XP/h</dt><dd>${r.xpTreinadorH ? compacto(r.xpTreinadorH) : '—'}</dd></div>
       <div><dt>Ouro/h</dt><dd>${r.ouroH ? compacto(r.ouroH) : '—'}</dd></div>
       <div><dt>Abates/h</dt><dd>${r.abatesH ? inteiro(r.abatesH) : '—'}</dd></div>
       <div title="${esc(`Capturas nesta sessão${r.capturasH != null ? ` · ${inteiro(r.capturasH)} por hora` : ''}${c.metricas?.shinies ? ` · ${inteiro(c.metricas.shinies)} shiny` : ''}`)}"><dt>Capturas</dt><dd>${c.metricas?.capturas != null ? inteiro(c.metricas.capturas) : '—'}${c.metricas?.shinies ? ' <span class="marca-shiny">✦</span>' : ''}</dd></div>
-    </dl>
+    </dl>` : ''}
     <div class="mini-rodape">
       <span class="mini-estoque${classeEstoque(est?.pocoes, est?.autoPocao)}" title="Poções">${est?.pocaoPrincipal ? icItem(est.pocaoPrincipal.id, 16) : ''}${est?.temEstoque ? inteiro(est?.pocoes?.qtd ?? 0) : '—'} <small>${dura(est?.pocoes)}</small></span>
       <span class="mini-estoque${classeEstoque(est?.bolas, est?.autoBola)}" title="${esc(est?.bolaPrincipal?.nome ?? 'Pokébolas')}">${est?.bolaPrincipal ? icBola(est.bolaPrincipal.id, 16) : ''}${est?.temEstoque ? inteiro(est?.bolas?.qtd ?? 0) : '—'} <small>${dura(est?.bolas)}</small></span>
@@ -3701,6 +3754,7 @@ async function desenharDiscord() {
     <ol class="discord-passos">
       <li>No Discord do PokeIdle, canal <b>#reedem-codes</b>, aperte <b>Resgatar Recompensa de TAG</b> (ou <b>de Referral</b>, para os convites) e copie o código.</li>
       <li>Cole aqui e aperte Resgatar: o hub manda o mesmo /resgatar do chat do jogo, nesta conta.</li>
+      <li>${d.presa ? 'Esta conta já está presa a um Discord: só os códigos dele valem aqui.' : '<b>Atenção:</b> o primeiro código prende esta conta ao Discord dele para sempre. O hub pede a sua confirmação antes.'}</li>
     </ol>
     <div class="discord-linha">
       <button type="button" class="botao" id="discord-abrir">Abrir o Discord do PokeIdle</button>
@@ -3719,8 +3773,13 @@ $('discord-area').addEventListener('click', async (e) => {
   const codigo = String(campo.value ?? '').trim();
   if (!codigo) { $('discord-status').textContent = 'Cole o código do #reedem-codes.'; return; }
   e.target.disabled = true;
+  const confirmado = e.target.dataset.confirmar === contaAtual;
   $('discord-status').textContent = 'Enviando o código ao jogo…';
-  const r = await window.hub.resgatarCodigo(contaAtual, codigo);
+  const r = await window.hub.resgatarCodigo(contaAtual, codigo, { confirmado });
+  // Primeiro código da conta: ela fica presa ao Discord dele para sempre. O segundo clique confirma.
+  if (r?.precisaConfirmar) { e.target.disabled = false; e.target.dataset.confirmar = contaAtual; e.target.textContent = 'Confirmar e resgatar'; $('discord-status').textContent = r.motivo; return; }
+  delete e.target.dataset.confirmar;
+  e.target.textContent = 'Resgatar';
   if (r?.ok === false && r.motivo) { e.target.disabled = false; $('discord-status').textContent = `Não enviou: ${r.motivo}`; return; }
   campo.value = '';
   await desenharDiscord();
@@ -4072,3 +4131,282 @@ $('galeria-dias').addEventListener('change', carregarGaleria);
 $('galeria-busca').addEventListener('input', () => { clearTimeout(galeriaBuscaTimer); galeriaBuscaTimer = setTimeout(carregarGaleria, 250); });
 $('galeria-fechar').addEventListener('click', () => galeriaDialogo.close());
 galeriaDialogo.addEventListener('close', () => window.hub.sobreposicao(!!document.querySelector('dialog[open]')));
+
+// ---------- treinadores online (1.2) ----------
+// O número vem do /saude do jogo (público). Os detalhes são a janela "Treinadores online" do jogo, pedidos por
+// uma conta online pelo mesmo comando da tela (só leitura).
+function desenharOnline(d) {
+  const quando = (t) => (t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  const on = dados?.online?.online;
+  const linhas = [];
+  if (on != null) linhas.push(`<div><dt>Online agora</dt><dd>${num(on)}</dd></div>`);
+  if (d?.unicos != null) linhas.push(`<div><dt>Pessoas diferentes</dt><dd>${num(d.unicos)}</dd></div>`);
+  if (d?.porContas?.some((v) => v)) linhas.push(`<div><dt>Com 1, 2, 3 e 4 contas</dt><dd>${d.porContas.map(num).join(' · ')}</dd></div>`);
+  if (d?.paises != null) linhas.push(`<div><dt>Países</dt><dd>${num(d.paises)}</dd></div>`);
+  if (d?.recorde?.treinadores) linhas.push(`<div><dt>Recorde de treinadores</dt><dd>${num(d.recorde.treinadores.n)} <small>${esc(quando(d.recorde.treinadores.em))}</small></dd></div>`);
+  if (d?.recorde?.unicos) linhas.push(`<div><dt>Recorde de pessoas</dt><dd>${num(d.recorde.unicos.n)} <small>${esc(quando(d.recorde.unicos.em))}</small></dd></div>`);
+  $('online-corpo').innerHTML = `<dl class="online-lista">${linhas.join('')}</dl>${d ? '' : '<p class="caca-nota">Pedindo os detalhes ao jogo…</p>'}
+    <p class="caca-nota">Os números são os da janela "Treinadores online" do jogo. Para os detalhes, uma conta sua online faz o mesmo pedido da tela do jogo, no máximo uma vez por minuto.</p>`;
+}
+$('rodape-online').addEventListener('click', async () => {
+  desenharOnline(dados?.onlineUnicos ?? null);
+  abrirDialogo($('online'));
+  const r = await window.hub.onlineDetalhes().catch(() => null);
+  if (r?.dados) desenharOnline(r.dados);
+  else if (r && r.ok === false) $('online-corpo').insertAdjacentHTML('beforeend', `<p class="caca-nota fica">Sem detalhes agora: ${esc(r.motivo ?? 'nenhuma conta online')}.</p>`);
+});
+window.hub.aoOnlineDetalhes?.((d) => { if ($('online').open) desenharOnline(d); });
+
+$('todas-leves').addEventListener('click', async () => {
+  const b = $('todas-leves');
+  b.disabled = true;
+  if (visaoGeral) desenharVisaoGeral();
+  const r = await window.hub.todasNaConexaoLeve().catch(() => null);
+  b.disabled = false;
+  const partes = [];
+  if (r?.retomadas?.length) partes.push(`Na conexão leve: ${r.retomadas.join(', ')}`);
+  if (r?.puladas?.length) partes.push(`Ficaram de fora: ${r.puladas.map((p) => `${p.nick} (${p.motivo})`).join(', ')}`);
+  $('rodape-ultimo').textContent = partes.join('. ') || 'Todas as contas já estavam na conexão leve.';
+});
+
+// ---------- Preferências 1.2: seções com resumo, busca e as seções novas ----------
+// Cada seção vira um item no menu da esquerda, com uma linha que resume como ela está agora.
+const NOMES_TEMA = { atual: 'Clássico', pokeidle: 'PokeIdle', 'pokeidle-escuro': 'PokeIdle escuro', campeonato: 'Campeonato', mistica: 'Mística', pokebola: 'Pokébola' };
+function resumoDaSecao(id, p) {
+  const ligado = (x) => (x ? 'ligado' : 'desligado');
+  const contar = (o) => Object.values(o ?? {}).filter(Boolean).length;
+  switch (id) {
+    case 'aparencia': return `${NOMES_TEMA[p.tema] ?? 'PokeIdle'} · ${({ pt: 'Português', en: 'English', es: 'Español' })[p.idioma ?? window.I18N?.idioma] ?? 'Português'}`;
+    case 'avisos': return p.avisos.ligado ? `${contar(p.avisos.tipos)} de ${Object.keys(p.avisos.tipos ?? {}).length} tipos` : 'Avisos desligados';
+    case 'drops': { const t = (p.catalogoDrops ?? []).length; const off = (p.catalogoDrops ?? []).filter((d) => p.dropsDesligados?.[d.id] === false).length; return `${t - off} de ${t} avisam`; }
+    case 'discord': return p.discordSalvo ? `Webhook salvo · ${ligado(p.avisos.discord?.ligado)}` : 'Sem webhook';
+    case 'telegram': return p.telegramSalvo ? `Bot salvo · ${ligado(p.avisos.telegram?.ligado)}` : 'Sem bot';
+    case 'cartao': return `${contar(p.cartao?.campos)} de ${(p.camposCartao ?? []).length} campos`;
+    case 'relatorio': return `${p.flutuante?.porArea !== false ? 'Por área' : 'Lista simples'} · ${contar(p.flutuante?.colunas)} colunas`;
+    case 'lives': { const n = (dados?.livesContas ?? []).filter((c) => c.ligada).length; return `${n ? `${n + 1} contas com lives` : 'Só na principal'} · mesmo canal: ${dados?.livesMesmoCanal ? 'sim' : 'não'}`; }
+    case 'caca': return [p.chocadeira?.ligado !== false && 'chocadeira', p.voltaHunt?.ligado !== false && 'volta à hunt', p.passe?.ligado && 'Passe', p.vendaNpc?.ligado && 'venda ao NPC'].filter(Boolean).join(', ') || 'Tudo desligado';
+    case 'compras': return p.compras?.gemas ? 'Ouro e Gemas' : 'Só ouro';
+    case 'leveza': return `${p.leveza?.fps ? `${p.leveza.fps} quadros` : 'Sem limite'} · recarga ${p.leveza?.recarregarLivesH ? `a cada ${p.leveza.recarregarLivesH} h` : 'desligada'}`;
+    case 'bandeja': return [p.bandeja?.fecharParaBandeja ? 'fica na bandeja' : 'fecha de vez', (p.abrirComWindowsReal ?? p.bandeja?.abrirComWindows) && 'abre com o Windows'].filter(Boolean).join(' · ');
+    case 'regras': return p.regras?.aceitas ? 'Confirmadas' : 'Falta confirmar';
+    default: return '';
+  }
+}
+function desenharNavPrefs() {
+  const p = prefsAtuais;
+  if (!p) return;
+  const secoes = [...document.querySelectorAll('#prefs-conteudo .prefs-secao')];
+  const atual = $('prefs-nav').querySelector('[aria-current="true"]')?.dataset.ir;
+  $('prefs-nav').innerHTML = secoes.map((sec) => `<button type="button" data-ir="${sec.dataset.secao}"${sec.hidden ? ' hidden' : ''} aria-current="${sec.dataset.secao === (atual ?? secoes[0]?.dataset.secao)}"><b>${esc(sec.querySelector('h3')?.textContent ?? '')}</b><small>${esc(resumoDaSecao(sec.dataset.secao, p))}</small></button>`).join('');
+}
+$('prefs-nav').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ir]');
+  if (!b) return;
+  $('prefs-nav').querySelectorAll('[data-ir]').forEach((x) => x.setAttribute('aria-current', String(x === b)));
+  $(`ps-${b.dataset.ir}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+});
+// Rolando o conteúdo: o menu marca a seção que está no topo.
+$('prefs-conteudo').addEventListener('scroll', () => {
+  const caixa = $('prefs-conteudo').getBoundingClientRect();
+  const sec = [...document.querySelectorAll('#prefs-conteudo .prefs-secao:not([hidden])')].find((x) => x.getBoundingClientRect().bottom > caixa.top + 40);
+  if (sec) $('prefs-nav').querySelectorAll('[data-ir]').forEach((x) => x.setAttribute('aria-current', String(x.dataset.ir === sec.dataset.secao)));
+}, { passive: true });
+// Busca: mostra só as seções com a palavra (no título, nas opções ou nas notas), sem diferenciar acento.
+$('prefs-busca').addEventListener('input', () => {
+  const q = semAcento($('prefs-busca').value.trim());
+  let achou = 0;
+  for (const sec of document.querySelectorAll('#prefs-conteudo .prefs-secao')) {
+    const bate = !q || semAcento(sec.textContent).includes(q);
+    sec.hidden = !bate;
+    if (bate) achou++;
+  }
+  $('prefs-nada').hidden = achou > 0;
+  desenharNavPrefs();
+});
+prefsDialogo.addEventListener('close', () => {
+  if (!$('prefs-busca').value) return;
+  $('prefs-busca').value = '';
+  for (const sec of document.querySelectorAll('#prefs-conteudo .prefs-secao')) sec.hidden = false;
+  $('prefs-nada').hidden = true;
+});
+
+function caixas(lista, marcado, atributo) {
+  return lista.map(([k, nome]) => `<label class="chave prefs-linha"><input type="checkbox" ${atributo}="${esc(k)}"${marcado(k) ? ' checked' : ''}> ${esc(nome)}</label>`).join('');
+}
+function desenharPrefsNovas(p) {
+  // Drops raros, por grupo (Nas hunts / Boss e Torre).
+  const grupos = p.gruposDrop ?? { hunt: 'Nas hunts', boss: 'Boss e Torre' };
+  $('prefs-drops').innerHTML = Object.entries(grupos).map(([g, nome]) => {
+    const itens = (p.catalogoDrops ?? []).filter((d) => d.grupo === g);
+    return itens.length ? `<fieldset class="prefs-grupo"><legend>${esc(nome)}</legend>${caixas(itens.map((d) => [String(d.id), d.nome]), (id) => p.dropsDesligados?.[id] !== false, 'data-drop')}</fieldset>` : '';
+  }).join('');
+  $('prefs-campos').innerHTML = caixas(p.camposCartao ?? [], (k) => p.cartao?.campos?.[k] !== false, 'data-campo');
+  $('prefs-fl-area').checked = p.flutuante?.porArea !== false;
+  $('prefs-fl-colunas').innerHTML = caixas(p.colunasFlutuante ?? [], (k) => p.flutuante?.colunas?.[k] !== false, 'data-coluna');
+  $('prefs-lives-mesmo').checked = !!dados?.livesMesmoCanal;
+  desenharPrioridade();
+  const regras = (p.regrasLista ?? []).map((r) => `<li><b>${esc(r.titulo)}</b><span>${esc(r.texto)}</span></li>`).join('');
+  $('prefs-regras').innerHTML = regras;
+  $('regras-lista').innerHTML = regras;
+  $('prefs-regras-status').textContent = p.regras?.aceitas ? `Você confirmou as regras dos Termos de ${p.regras.aceitas.split('-').reverse().join('/')}.` : 'Você ainda não confirmou as regras.';
+}
+function lerPrefsNovas() {
+  const desligados = {};
+  document.querySelectorAll('#prefs-drops input[data-drop]').forEach((i) => { if (!i.checked) desligados[i.dataset.drop] = false; });
+  const campos = {};
+  document.querySelectorAll('#prefs-campos input[data-campo]').forEach((i) => { campos[i.dataset.campo] = i.checked; });
+  const colunas = {};
+  document.querySelectorAll('#prefs-fl-colunas input[data-coluna]').forEach((i) => { colunas[i.dataset.coluna] = i.checked; });
+  return { dropsDesligados: desligados, cartao: { campos }, flutuante: { colunas, porArea: $('prefs-fl-area').checked } };
+}
+for (const [id, sim] of [['prefs-drops-todos', true], ['prefs-drops-nenhum', false]]) {
+  $(id).addEventListener('click', () => { document.querySelectorAll('#prefs-drops input[data-drop]').forEach((i) => { i.checked = sim; }); salvarPrefsTela(); });
+}
+
+// Prioridade dos canais: por conta e por plataforma. Os da lista vêm primeiro, na ordem; ↑ e ↓ trocam a posição.
+let prioridadeConta = '';
+let prioridadePlataforma = 'twitch';
+function desenharPrioridade() {
+  const contas = [{ nick: '', nome: `${dados?.contas?.find((c) => c.principal)?.nick ?? 'Principal'} (principal)`, lista: dados?.livesPrioridade, subs: dados?.livesSubs },
+    ...(dados?.livesContas ?? []).filter((c) => c.ligada).map((c) => ({ nick: c.nick, nome: c.nick, lista: c.prioridade, subs: c.subs }))];
+  if (!contas.some((c) => c.nick === prioridadeConta)) prioridadeConta = '';
+  const c = contas.find((x) => x.nick === prioridadeConta) ?? contas[0];
+  const escolhidos = c.lista?.[prioridadePlataforma] ?? [];
+  const oficiais = (dados?.oficiais?.[prioridadePlataforma] ?? []).map((o) => o.canal ?? o).filter((x) => typeof x === 'string');
+  const todos = [...new Set([...escolhidos, ...oficiais])];
+  const subs = new Set(c.subs?.[prioridadePlataforma] ?? []);
+  $('prefs-prioridade').innerHTML = `<div class="prio-topo">
+      <label>Conta <select id="prio-conta">${contas.map((x) => `<option value="${esc(x.nick)}"${x.nick === c.nick ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
+      <div class="caca-ordem" role="group" aria-label="Plataforma"><button type="button" data-prio-plat="twitch" aria-pressed="${prioridadePlataforma === 'twitch'}">Twitch</button><button type="button" data-prio-plat="kick" aria-pressed="${prioridadePlataforma === 'kick'}">Kick</button></div>
+    </div>
+    <ol class="prio-lista">${todos.map((canal, i) => {
+      const na = escolhidos.includes(canal);
+      return `<li data-canal="${esc(canal)}" class="${na ? 'na-lista' : ''}"><span class="prio-pos">${na ? escolhidos.indexOf(canal) + 1 : '–'}</span><span class="prio-canal" translate="no">${esc(canal)}${subs.has(canal) ? ' <small class="prio-sub">sub</small>' : ''}</span>
+        ${na ? `<button type="button" class="botao-pequeno" data-prio="subir" aria-label="Subir ${esc(canal)}"${escolhidos.indexOf(canal) === 0 ? ' disabled' : ''}>↑</button><button type="button" class="botao-pequeno" data-prio="descer" aria-label="Descer ${esc(canal)}"${escolhidos.indexOf(canal) === escolhidos.length - 1 ? ' disabled' : ''}>↓</button><button type="button" class="botao-pequeno" data-prio="tirar">Tirar</button>` : '<button type="button" class="botao-pequeno" data-prio="pôr">Pôr na lista</button>'}</li>`;
+    }).join('') || '<li class="espera">O jogo ainda não mandou a lista de lives oficiais desta plataforma.</li>'}</ol>`;
+}
+$('prefs-prioridade').addEventListener('change', (e) => { if (e.target.id === 'prio-conta') { prioridadeConta = e.target.value; desenharPrioridade(); } });
+$('prefs-prioridade').addEventListener('click', async (e) => {
+  const plat = e.target.closest('[data-prio-plat]');
+  if (plat) { prioridadePlataforma = plat.dataset.prioPlat; desenharPrioridade(); return; }
+  const b = e.target.closest('[data-prio]');
+  if (!b) return;
+  const canal = b.closest('[data-canal]').dataset.canal;
+  const atual = prioridadeConta ? (dados?.livesContas?.find((c) => c.nick === prioridadeConta)?.prioridade?.[prioridadePlataforma] ?? []) : (dados?.livesPrioridade?.[prioridadePlataforma] ?? []);
+  let lista = [...atual];
+  const i = lista.indexOf(canal);
+  if (b.dataset.prio === 'pôr') lista.push(canal);
+  else if (b.dataset.prio === 'tirar') lista = lista.filter((x) => x !== canal);
+  else if (b.dataset.prio === 'subir' && i > 0) [lista[i - 1], lista[i]] = [lista[i], lista[i - 1]];
+  else if (b.dataset.prio === 'descer' && i >= 0 && i < lista.length - 1) [lista[i + 1], lista[i]] = [lista[i], lista[i + 1]];
+  await window.hub.prioridadeDasLives(prioridadeConta || null, prioridadePlataforma, lista);
+  // Atualiza a cópia local para redesenhar na hora (a próxima atualização da janela confirma).
+  if (prioridadeConta) { const c = dados.livesContas.find((x) => x.nick === prioridadeConta); if (c) c.prioridade = { ...c.prioridade, [prioridadePlataforma]: lista }; }
+  else dados.livesPrioridade = { ...dados.livesPrioridade, [prioridadePlataforma]: lista };
+  $('prefs-status').textContent = 'Salvo.';
+  desenharPrioridade();
+});
+
+// ---------- regras do jogo: na primeira abertura e ao adicionar conta (1.2) ----------
+function abrirRegras() {
+  $('regras-li').checked = false;
+  $('regras-ok').disabled = true;
+  window.hub.lerPrefs().then((p) => { $('regras-lista').innerHTML = (p.regrasLista ?? []).map((r) => `<li><b>${esc(r.titulo)}</b><span>${esc(r.texto)}</span></li>`).join(''); }).catch(() => {});
+  abrirDialogo($('regras'));
+}
+$('regras-li').addEventListener('change', (e) => { $('regras-ok').disabled = !e.target.checked; });
+$('regras-ok').addEventListener('click', async () => {
+  await window.hub.aceitarRegras();
+  $('regras').close();
+  if (prefsDialogo.open) { prefsAtuais = await window.hub.lerPrefs(); desenharPrefs(); }
+});
+// Sem confirmar, o Esc não fecha a tela das regras na primeira vez.
+$('regras').addEventListener('cancel', (e) => { if (!dados?.regrasAceitas) e.preventDefault(); });
+$('regras').addEventListener('close', () => window.hub.sobreposicao(!!document.querySelector('dialog[open]')));
+$('prefs-regras-ver').addEventListener('click', abrirRegras);
+let regrasMostradas = false;
+function conferirRegras() {
+  if (regrasMostradas || !dados || dados.regrasAceitas !== false) return;
+  regrasMostradas = true;
+  abrirRegras();
+}
+$('vinculo-sim').addEventListener('change', (e) => { $('vinculo-ok').disabled = !e.target.checked; });
+$('vinculo-cancelar').addEventListener('click', () => $('vinculo').close());
+$('vinculo').addEventListener('close', () => window.hub.sobreposicao(!!document.querySelector('dialog[open]')));
+$('vinculo-ok').addEventListener('click', async () => {
+  $('vinculo').close();
+  const r = await window.hub.adicionarConta();
+  if (r?.ok) contaAtual = r.nick;
+});
+
+// ---------- lives nas outras contas (1.2) ----------
+// Desligado em cada conta até você ligar. Cada conta tem o próprio login da Twitch e da Kick.
+function desenharLivesDasContas() {
+  const contas = dados?.livesContas ?? [];
+  const caixa = $('lives-outras');
+  caixa.hidden = !contas.length;
+  if (!contas.length) return;
+  const ligadas = contas.filter((c) => c.ligada).length;
+  $('lives-outras-resumo').textContent = `${ligadas} de ${contas.length} ${contas.length === 1 ? 'conta' : 'contas'}`;
+  const linhaLugar = (l) => `<li><span class="lo-plat lo-${l.plataforma}">${l.plataforma === 'twitch' ? 'Twitch' : 'Kick'}</span>
+    <span class="lo-canal" translate="no">${l.canal ? esc(l.canal) : l.espera ? `abre em ${l.espera.emS} s` : '—'}${l.sub ? ' <small class="prio-sub">sub</small>' : ''}</span>
+    <span class="lo-num">${l.saldo != null ? `${num(l.saldo)}${l.saldoExato ? '' : '~'}` : '—'}</span>
+    <span class="lo-num">${l.pontosH != null ? `${num(l.pontosH)}/h` : ''}</span>
+    ${l.canal ? `<button type="button" class="botao-pequeno" data-lo-sub="${l.indice}" aria-pressed="${!!l.sub}" title="Marque se esta conta é sub neste canal">★</button><button type="button" class="botao-pequeno" data-lo-resgatar="${l.indice}">Resgatar</button>` : ''}</li>`;
+  const html = contas.map((c) => `<section class="lo-conta" data-nick="${esc(c.nick)}">
+    <header><b translate="no">${esc(c.nick)}</b>
+      <button type="button" class="modo-leve" data-lo-ligar="${esc(c.nick)}" aria-pressed="${c.ligada}"><span class="modo-leve-chave" aria-hidden="true"></span><span>${c.ligada ? 'Lives ligadas' : 'Lives desligadas'}</span></button>
+    </header>
+    ${c.ligada ? `<div class="lo-logins">
+      <button type="button" class="selo selo-twitch" data-lo-entrar="twitch" data-ok="${!!c.logado?.twitch}">${c.logado?.twitch ? 'Twitch conectada' : 'Entrar na Twitch'}</button>
+      <button type="button" class="selo selo-kick" data-lo-entrar="kick" data-ok="${!!c.logado?.kick}">${c.logado?.kick ? 'Kick conectada' : 'Entrar na Kick'}</button>
+    </div>
+    <ul class="lo-lugares">${c.lugares.map(linhaLugar).join('')}</ul>` : ''}
+  </section>`).join('');
+  trocarHTML($('lives-outras-lista'), html);
+}
+let contaParaLigar = null;
+$('lives-outras-lista').addEventListener('click', async (e) => {
+  const nick = e.target.closest('[data-nick]')?.dataset.nick;
+  const ligar = e.target.closest('[data-lo-ligar]');
+  if (ligar) {
+    const c = dados.livesContas.find((x) => x.nick === nick);
+    if (c?.ligada) { await window.hub.ligarLivesDaConta(nick, false); return; }
+    // Antes de ligar: a memória estimada (as lives abertas agora e o que esta conta soma).
+    contaParaLigar = nick;
+    const m = dados.livesMemoria;
+    $('acl-nick').textContent = nick;
+    $('acl-memoria').textContent = m ? `as lives abertas usam uns ${num(m.abertasMB)} MB; esta conta soma uns ${num(m.porContaMB)} MB (4 lives), perto de ${num(m.abertasMB + m.porContaMB)} MB no total.` : 'cada live usa uns 250 MB.';
+    abrirDialogo($('aviso-conta-lives'));
+    return;
+  }
+  const entrar = e.target.closest('[data-lo-entrar]');
+  if (entrar) {
+    if (entrar.dataset.loEntrar === 'kick' && entrar.dataset.ok !== 'true') {
+      contaParaLigar = nick;
+      $('ak-nick').textContent = nick;
+      $('ak-nick2').textContent = nick;
+      abrirDialogo($('aviso-kick'));
+      return;
+    }
+    window.hub.entrarLive(entrar.dataset.loEntrar, nick);
+    return;
+  }
+  const sub = e.target.closest('[data-lo-sub]');
+  if (sub) {
+    const l = (dados.lives ?? []).find((x) => x.indice === Number(sub.dataset.loSub));
+    if (l?.canal) await window.hub.marcarSub(l.plataforma, l.canal, !l.sub, nick);
+    return;
+  }
+  const res = e.target.closest('[data-lo-resgatar]');
+  if (res) window.hub.resgatar(Number(res.dataset.loResgatar));
+});
+$('acl-cancelar').addEventListener('click', () => $('aviso-conta-lives').close());
+$('acl-ligar').addEventListener('click', async () => {
+  $('aviso-conta-lives').close();
+  const r = await window.hub.ligarLivesDaConta(contaParaLigar, true);
+  if (!r?.ok) $('rodape-ultimo').textContent = `Lives de ${contaParaLigar}: ${r?.motivo ?? 'não ligou'}`;
+});
+$('ak-cancelar').addEventListener('click', () => $('aviso-kick').close());
+$('ak-entrar').addEventListener('click', () => { $('aviso-kick').close(); window.hub.entrarLive('kick', contaParaLigar); });
+for (const id of ['aviso-conta-lives', 'aviso-kick']) $(id).addEventListener('close', () => window.hub.sobreposicao(!!document.querySelector('dialog[open]')));

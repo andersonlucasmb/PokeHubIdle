@@ -66,3 +66,29 @@ test('sub: live fixa nunca é trocada por sub', () => {
   assert.deepEqual(r.map((x) => x.destino), ['a']);
 });
 
+
+test('1.2: prioridade por canal e lives em mais de uma conta (sub primeiro, sem repetir canal)', async () => {
+  const { distribuirLives: dl, distribuirEntreContas } = await import('../app/lives-regras.js');
+  const ao = (...c) => c.map((canal) => ({ canal }));
+  const lug = (n) => Array.from({ length: n }, () => ({ plataforma: 'twitch', escolha: { canal: 'auto' }, canal: null }));
+  // prioridade escolhida: c antes de a
+  assert.deepEqual(dl(lug(2), { twitch: ao('a', 'b', 'c') }, { prioridade: { twitch: ['c'] } }).map((r) => r.destino), ['c', 'a']);
+  // sub vem antes da prioridade
+  assert.deepEqual(dl(lug(1), { twitch: ao('a', 'b', 'c') }, { subs: { twitch: ['b'] }, prioridade: { twitch: ['c'] } }).map((r) => r.destino), ['b']);
+  const grupos = [
+    { dono: 'Ana', lugares: lug(2), subs: {}, prioridade: {} },
+    { dono: 'Bia', lugares: lug(2), subs: { twitch: ['a'] }, prioridade: {} },
+  ];
+  const r = distribuirEntreContas(grupos, { twitch: ao('a', 'b', 'c', 'd') });
+  // "a" fica para a Bia (sub lá); Ana não repete canal com a Bia
+  assert.deepEqual(r.Ana.map((x) => x.destino), ['b', 'c']);
+  assert.deepEqual(r.Bia.map((x) => x.destino), ['a', 'd']);
+  const todos = [...r.Ana, ...r.Bia].map((x) => x.destino);
+  assert.equal(new Set(todos).size, todos.length, 'nenhum canal em duas contas');
+  // com a opção, o mesmo canal pode ir para as duas
+  const r2 = distribuirEntreContas([{ dono: 'Ana', lugares: lug(1) }, { dono: 'Bia', lugares: lug(1) }], { twitch: ao('a') }, { permitirMesmoCanal: true });
+  assert.deepEqual([r2.Ana[0].destino, r2.Bia[0].destino], ['a', 'a']);
+  // live fixa da Bia já usada pela Ana: a Bia pega outra
+  const r3 = distribuirEntreContas([{ dono: 'Ana', lugares: [{ plataforma: 'twitch', escolha: { canal: 'a' }, canal: null }] }, { dono: 'Bia', lugares: [{ plataforma: 'twitch', escolha: { canal: 'a' }, canal: null }] }], { twitch: ao('a', 'b') });
+  assert.deepEqual([r3.Ana[0].destino, r3.Bia[0].destino], ['a', 'b']);
+});

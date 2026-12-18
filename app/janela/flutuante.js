@@ -14,13 +14,20 @@ function desenhar(d) {
   $('fl-modo').textContent = modo === 'faixa' ? '▢' : '▭';
   $('fl-modo').title = modo === 'faixa' ? 'Abrir como janela' : 'Encolher para uma faixa';
   $('fl-online').textContent = `${d.online} de ${d.contas.length} contas online`;
-  $('fl-contas').innerHTML = d.contas.map((c) => `<li><button type="button" class="fl-conta" data-alvo="${esc(c.nick)}">
+  // Colunas escolhidas em Preferências > Relatório (todas até você esconder alguma).
+  const col = { shiny: true, raros: true, capturas: true, xp: true, ...(d.colunas ?? {}) };
+  const linha = (c) => `<li><button type="button" class="fl-conta" data-alvo="${esc(c.nick)}">
     <span class="fl-ponto ${c.status === 'online' ? 'on' : c.status === 'pausada' ? 'espera' : 'off'}" aria-hidden="true"></span>
     <b>${esc(c.nick)}${c.principal ? ' ★' : ''}</b>
-    <span class="fl-num" title="Shiny vistos / capturados nesta abertura">✦ ${num(c.shinyVistos)}/${num(c.shinyCapturados)}</span>
-    <span class="fl-num" title="Drops raros nesta abertura (fragmentos)">◆ ${num(c.raros)}</span>
-    <small>${c.xpH != null ? `${curto(c.xpH)} XP/h` : esc(c.rotulo ?? c.status)}</small>
-  </button></li>`).join('') || '<li class="fl-vazio">Nenhuma conta no hub.</li>';
+    ${col.shiny ? `<span class="fl-num" title="Shiny vistos / capturados nesta abertura">✦ ${num(c.shinyVistos)}/${num(c.shinyCapturados)}</span>` : ''}
+    ${col.raros ? `<span class="fl-num" title="Drops raros nesta abertura (fragmentos)">◆ ${num(c.raros)}</span>` : ''}
+    ${col.capturas ? `<span class="fl-num" title="Capturas nesta abertura">● ${num(c.capturas)}</span>` : ''}
+    ${col.xp ? `<small>${c.xpH != null ? `${curto(c.xpH)} XP/h` : esc(c.rotulo ?? c.status)}</small>` : ''}
+  </button></li>`;
+  // Agrupado pela área de farm (Outland/Torre, Boss, Hunt) quando ligado; senão, a lista de sempre.
+  $('fl-contas').innerHTML = (d.grupos
+    ? d.grupos.map((g) => `<li class="fl-grupo"><span class="fl-area" data-area="${esc(g.area)}">${esc(g.nome)} <small>${g.contas.length}</small></span><ul>${g.contas.map(linha).join('')}</ul></li>`).join('')
+    : d.contas.map(linha).join('')) || '<li class="fl-vazio">Nenhuma conta no hub.</li>';
   $('fl-twitch').textContent = num(d.pontos?.twitch);
   $('fl-kick').textContent = num(d.pontos?.kick);
   $('fl-ram').textContent = `${num(d.mb)} MB`;

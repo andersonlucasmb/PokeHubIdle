@@ -131,11 +131,23 @@ test('Preferências novas: Discord, venda, leveza e relatório com valores segur
   assert.equal(p.avisos.discord.tipos.shiny, false);
   assert.equal(p.avisos.discord.tipos.venda, true, 'padrão');
   assert.deepEqual(p.leveza, { fps: 30, recarregarLivesH: 4 });
-  assert.deepEqual(p.flutuante, { aberto: true, modo: 'faixa', x: 10, y: null });
+  assert.deepEqual(p.flutuante, { aberto: true, modo: 'faixa', x: 10, y: null, colunas: { shiny: true, raros: true, capturas: true, xp: true }, porArea: true });
   assert.equal(p.lateralAberta, false);
   const q = normalizarPrefs({ avisos: { vendaMoeda: 'x' }, leveza: { fps: 7, recarregarLivesH: 3 } });
   assert.equal(q.avisos.vendaMoeda, 'ambas');
   assert.deepEqual(q.leveza, { fps: 0, recarregarLivesH: 0 });
   assert.equal(q.avisos.discord.ligado, false);
   assert.equal(q.lateralAberta, null);
+});
+
+test('1.2: preferências de drops, cartão, regras e colunas do mini', async () => {
+  const { normalizarPrefs } = await import('../src/avisos.js');
+  const { REGRAS_VERSAO } = await import('../src/regras.js');
+  const p = normalizarPrefs({ dropsDesligados: { 70012: false, abc: false, 70011: true }, cartao: { campos: { custos: false } }, regras: { aceitas: 'velha' }, flutuante: { colunas: { xp: false }, porArea: false } });
+  assert.deepEqual(p.dropsDesligados, { 70012: false });
+  assert.deepEqual(p.cartao.campos, { emCampo: true, nivel: true, sessao: true, custos: false, depot: true });
+  assert.equal(p.regras.aceitas, null);
+  assert.equal(normalizarPrefs({ regras: { aceitas: REGRAS_VERSAO } }).regras.aceitas, REGRAS_VERSAO);
+  assert.equal(p.flutuante.colunas.xp, false);
+  assert.equal(p.flutuante.porArea, false);
 });

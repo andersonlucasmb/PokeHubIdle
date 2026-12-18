@@ -15,6 +15,7 @@
     </div>
     <nav class="contas" id="contas" aria-label="Contas"></nav>
     <button class="botao visao-botao" id="visao-botao" type="button" aria-pressed="false" title="Ver as contas lado a lado, cada uma num cartão (Ctrl 0)"><span class="visao-ic" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="so-largo">Visão geral</span></button>
+    <button class="botao todas-leves" id="todas-leves" type="button" title="Fecha a tela do jogo e põe todas as contas pausadas de volta na conexão leve (a que não abre a página do jogo). Conta aberta em outro lugar fica como está." hidden><span aria-hidden="true">⚡</span><span class="so-largo"> Todas na conexão leve</span></button>
     <button class="botao botao-claro" id="adicionar">Adicionar conta</button>
     <div class="topo-fim">
       <button class="botao botao-atualizar" id="atualizar" type="button" hidden></button>
@@ -227,6 +228,11 @@
         <figure class="tela" data-lugar="2" data-plataforma="kick"><div class="tela-controles"><span class="tela-plataforma">Kick</span><label><span class="sr">Live</span><select class="sel-canal" aria-label="Live do lugar 3"></select></label><label><span class="sr">Qualidade</span><select class="sel-qualidade" aria-label="Qualidade do lugar 3"></select></label></div><div class="tela-video"><span class="tela-video-texto"></span><button class="ver-video" type="button" hidden>Ver vídeo</button></div><figcaption><div class="tela-linha"><span class="tela-situacao"></span><button class="esconder-video" type="button" hidden>Esconder vídeo</button><span class="tela-acoes"><button class="sub" type="button" aria-pressed="false" title="Marque se você é inscrito (sub) neste canal: no Automático, os canais com sub vêm primeiro">★<span class="sub-rotulo"> Sub</span></button><button class="assistir" type="button" title="Abre a live numa janela normal, com som, chat e qualidade da própria plataforma">Assistir</button><button class="resgatar" type="button" title="Abre o chat desta live para você resgatar o bônus do PokeIdle com os pontos">Resgatar</button></span></div><dl class="tela-pontos"><div><dt>Pontos</dt><dd class="v-saldo">—</dd></div><div><dt>Farmados</dt><dd class="v-farmado">—</dd></div><div><dt>Baús</dt><dd class="v-baus">—</dd></div><div><dt class="r-proximos">Próximos</dt><dd class="v-proximos">—</dd></div></dl><div class="tela-bonus" aria-label="Bônus do PokeIdle que dá para resgatar"></div></figcaption></figure>
         <figure class="tela" data-lugar="3" data-plataforma="kick"><div class="tela-controles"><span class="tela-plataforma">Kick</span><label><span class="sr">Live</span><select class="sel-canal" aria-label="Live do lugar 4"></select></label><label><span class="sr">Qualidade</span><select class="sel-qualidade" aria-label="Qualidade do lugar 4"></select></label></div><div class="tela-video"><span class="tela-video-texto"></span><button class="ver-video" type="button" hidden>Ver vídeo</button></div><figcaption><div class="tela-linha"><span class="tela-situacao"></span><button class="esconder-video" type="button" hidden>Esconder vídeo</button><span class="tela-acoes"><button class="sub" type="button" aria-pressed="false" title="Marque se você é inscrito (sub) neste canal: no Automático, os canais com sub vêm primeiro">★<span class="sub-rotulo"> Sub</span></button><button class="assistir" type="button" title="Abre a live numa janela normal, com som, chat e qualidade da própria plataforma">Assistir</button><button class="resgatar" type="button" title="Abre o chat desta live para você resgatar o bônus do PokeIdle com os pontos">Resgatar</button></span></div><dl class="tela-pontos"><div><dt>Pontos</dt><dd class="v-saldo">—</dd></div><div><dt>Farmados</dt><dd class="v-farmado">—</dd></div><div><dt>Baús</dt><dd class="v-baus">—</dd></div><div><dt class="r-proximos">Próximos</dt><dd class="v-proximos">—</dd></div></dl><div class="tela-bonus" aria-label="Bônus do PokeIdle que dá para resgatar"></div></figcaption></figure>
       </div>
+      <details class="lives-outras so-com-lives" id="lives-outras">
+        <summary><b>Lives nas outras contas</b> <small id="lives-outras-resumo"></small></summary>
+        <p class="caca-nota fica">Cada conta usa a própria Twitch e a própria Kick (login separado, feito por você). Sem imagem, sem som e na menor qualidade. Um canal nunca fica em duas contas suas ao mesmo tempo, a não ser que você libere nas Preferências. No máximo 16 lives no PC.</p>
+        <div id="lives-outras-lista"></div>
+      </details>
     </section>
   </main>
 
@@ -234,7 +240,8 @@
     <button class="rodape-botao" id="abrir-registro" aria-haspopup="dialog">Registro do Guardião e do hub</button>
     <span class="rodape-ultimo" id="rodape-ultimo" aria-live="polite"></span>
     <button class="rodape-vpn" id="rodape-vpn" type="button" hidden>VPN ligada? Desligue para jogar</button>
-    <button class="rodape-botao rodape-fim" id="memoria" type="button" title="Monitor: CPU e memória por parte">—</button>
+    <button class="rodape-botao rodape-fim rodape-online" id="rodape-online" type="button" title="Treinadores online no jogo agora: clique para os detalhes" hidden>—</button>
+    <button class="rodape-botao" id="memoria" type="button" title="Monitor: CPU e memória por parte">—</button>
     <button class="rodape-botao" id="rodape-flutuante" type="button" aria-pressed="false">Relatório flutuante</button>
   </footer>
 
@@ -346,6 +353,31 @@
     </div>
   </dialog>
 
+  <dialog class="caca aviso-dialogo" id="aviso-conta-lives" aria-labelledby="aviso-conta-lives-titulo">
+    <div class="caca-cabeca"><h2 id="aviso-conta-lives-titulo">Ligar as lives de <span id="acl-nick"></span>?</h2></div>
+    <div class="caca-corpo">
+      <p>Esta conta ganha 4 lugares próprios (2 Twitch e 2 Kick), com o login dela na Twitch e na Kick. Você entra em cada plataforma por aqui, uma vez.</p>
+      <p><b>Memória:</b> <span id="acl-memoria"></span></p>
+      <p>O mesmo risco das lives da principal vale para cada conta da Twitch e da Kick que você usar aqui.</p>
+    </div>
+    <div class="aviso-botoes">
+      <button type="button" class="botao botao-claro" id="acl-cancelar">Deixar desligadas</button>
+      <button type="button" class="caca-fechar" id="acl-ligar">Ligar nesta conta</button>
+    </div>
+  </dialog>
+
+  <dialog class="caca aviso-dialogo" id="aviso-kick" aria-labelledby="aviso-kick-titulo">
+    <div class="caca-cabeca"><h2 id="aviso-kick-titulo">Entrar na Kick para <span id="ak-nick"></span></h2></div>
+    <div class="caca-corpo">
+      <p><b>Essa Kick fica presa a esta conta do jogo para sempre.</b> O PokeIdle só deixa vincular uma conta da Kick uma vez, e ela não pode ir para outra conta depois.</p>
+      <p>Use aqui a Kick que você vai vincular a <b id="ak-nick2"></b> no jogo.</p>
+    </div>
+    <div class="aviso-botoes">
+      <button type="button" class="botao botao-claro" id="ak-cancelar">Cancelar</button>
+      <button type="button" class="caca-fechar" id="ak-entrar">Entendi, entrar na Kick</button>
+    </div>
+  </dialog>
+
   <dialog class="caca aviso-dialogo" id="aviso-lives" aria-labelledby="aviso-lives-titulo">
     <div class="caca-cabeca"><h2 id="aviso-lives-titulo">Ligar as lives da Twitch e da Kick?</h2></div>
     <div class="caca-corpo">
@@ -420,15 +452,26 @@
     <div class="caca-corpo" id="auto-corpo"></div>
   </dialog>
 
+  <dialog class="caca online-dialogo" id="online" aria-labelledby="online-titulo">
+    <div class="caca-cabeca">
+      <h2 id="online-titulo">Treinadores online</h2>
+      <button type="button" class="caca-fechar" id="online-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="online-corpo"></div>
+  </dialog>
+
   <dialog class="caca prefs-dialogo" id="prefs" aria-labelledby="prefs-titulo">
     <div class="caca-cabeca">
       <h2 id="prefs-titulo">Preferências</h2>
+      <input type="search" class="prefs-busca" id="prefs-busca" placeholder="Procurar uma opção" aria-label="Procurar nas Preferências" autocomplete="off" spellcheck="false">
       <button type="button" class="caca-fechar" id="prefs-testar">Testar aviso</button>
       <button type="button" class="caca-fechar" id="prefs-fechar">Fechar</button>
     </div>
     <p class="caca-status" id="prefs-status" role="status" aria-live="polite"></p>
-    <div class="caca-corpo">
-      <section class="reab">
+    <div class="prefs-layout">
+      <nav class="prefs-nav" id="prefs-nav" aria-label="Seções das Preferências"></nav>
+      <div class="caca-corpo prefs-conteudo" id="prefs-conteudo">
+      <section class="reab prefs-secao" id="ps-aparencia" data-secao="aparencia">
         <h3 class="conta-sub">Aparência</h3>
         <label class="prefs-linha prefs-idioma">Idioma <span translate="no">· Language · Idioma</span>
           <select id="prefs-idioma" translate="no"><option value="pt">Português (Brasil)</option><option value="en">English</option><option value="es">Español</option></select>
@@ -445,7 +488,7 @@
         <p class="caca-nota">Os ícones do jogo vêm sempre primeiro. Só quando um não carrega (a folha de ícones do jogo não veio, ou o pokémon não tem desenho nela), o hub usa o sprite do projeto aberto PokeAPI, pelo número da Pokédex. Megas e formas especiais ficam com a pokébola. Cada sprite é baixado uma vez, só o que faltou, e fica guardado no seu PC. Nada é enviado ao jogo.</p>
         <p class="caca-nota">Todos com as cores do pokeidle.io: PokeIdle (o xadrez azul e a madeira das janelas do jogo) e a versão escura dele; Campeonato (o azul-noite, o dourado e o turquesa do Campeonato e do chat); Mística (os roxos da Arena Mística); Pokébola (carvão, vermelho e creme). Só muda as cores, e todo texto passa no teste de contraste.</p>
       </section>
-      <section class="reab">
+      <section class="reab prefs-secao" id="ps-avisos" data-secao="avisos">
         <h3 class="conta-sub">Avisos do Windows</h3>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-avisos"> Avisos ligados</label>
         <div class="prefs-tipos" id="prefs-tipos"></div>
@@ -455,7 +498,13 @@
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-na-tela"> Avisar também quando o hub estiver na tela (normalmente só avisa com ele minimizado ou na bandeja)</label>
         <p class="caca-nota">Cada aviso sai uma vez, quando a situação começa, e só volta a sair quando ela acabar e acontecer de novo. Quedas de conexão só avisam se durarem mais de 3 min. Tudo também fica no Registro.</p>
       </section>
-      <section class="reab">
+      <section class="reab prefs-secao" id="ps-drops" data-secao="drops">
+        <h3 class="conta-sub">Drops raros</h3>
+        <p class="caca-nota fica">A lista é a do jogo: os fragmentos das hunts e os drops de boss que o jogo marca com som próprio. Desmarque os que você não quer como aviso (o tipo "Drop raro" em Avisos precisa estar ligado).</p>
+        <div class="prefs-drops" id="prefs-drops"></div>
+        <div class="prefs-acoes"><button type="button" class="botao-pequeno" id="prefs-drops-todos">Marcar todos</button><button type="button" class="botao-pequeno" id="prefs-drops-nenhum">Desmarcar todos</button></div>
+      </section>
+      <section class="reab prefs-secao" id="ps-discord" data-secao="discord">
         <h3 class="conta-sub">Discord (avisos no celular)</h3>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-discord"> Mandar os avisos marcados na coluna Celular para um canal seu</label>
         <div class="prefs-discord">
@@ -467,7 +516,7 @@
         <p class="caca-nota fica" id="prefs-discord-status"></p>
         <p class="caca-nota">No Discord: Configurações do canal > Integrações > Webhooks > Novo webhook > Copiar URL do webhook. Use um canal só seu (pode ser num servidor seu). O endereço é como uma senha: fica cifrado no seu PC e não aparece de novo. Vai o título e o texto do aviso e, no shiny e no drop raro, o ícone do jogo; mensagem privada vai sem o conteúdo.</p>
       </section>
-      <section class="reab">
+      <section class="reab prefs-secao" id="ps-telegram" data-secao="telegram">
         <h3 class="conta-sub">Telegram (avisos no celular)</h3>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-telegram"> Mandar os avisos marcados na coluna Celular para o seu Telegram</label>
         <div class="prefs-discord">
@@ -480,24 +529,26 @@
         <p class="caca-nota fica" id="prefs-telegram-status"></p>
         <p class="caca-nota">No Telegram: fale com o @BotFather, mande /newbot, escolha um nome e copie o token que ele responder. Cole o token aqui e salve. Depois abra o seu bot, mande qualquer mensagem (um "oi") e aperte "Descobrir o chat". O token é como uma senha: fica cifrado no seu PC e não aparece de novo. Vão os mesmos avisos marcados para o celular, com o ícone do jogo no shiny e no drop raro.</p>
       </section>
-      <section class="reab">
-        <h3 class="conta-sub">Leveza</h3>
-        <div class="prefs-linha prefs-fps"><span>Quadros por segundo na tela do jogo</span>
-          <div class="caca-ordem" role="radiogroup" aria-label="Quadros por segundo" id="prefs-fps">
-            <button type="button" data-fps="15" aria-pressed="false">15</button><button type="button" data-fps="30" aria-pressed="false">30</button><button type="button" data-fps="60" aria-pressed="false">60</button><button type="button" data-fps="0" aria-pressed="false">Sem limite</button>
-          </div>
-        </div>
-        <label class="prefs-linha prefs-recarga">Recarregar as lives sozinho
-          <select id="prefs-recarga"><option value="0">desligado</option><option value="1">a cada 1 h</option><option value="2">a cada 2 h</option><option value="4">a cada 4 h</option><option value="8">a cada 8 h</option><option value="12">a cada 12 h</option><option value="24">a cada 24 h</option></select>
-        </label>
-        <p class="caca-nota">Menos quadros deixam o PC mais leve com a tela do jogo aberta; a caçada e os números não mudam. As contas jogam por conexão direta, sem página, então não precisam recarregar; as lives sim, porque o player da Twitch e o da Kick vão pesando com as horas. A recarga é uma live por vez, com 20 s entre elas, sem trocar de canal.</p>
+      <section class="reab prefs-secao" id="ps-cartao" data-secao="cartao">
+        <h3 class="conta-sub">Cartão da conta</h3>
+        <p class="caca-nota fica">O que aparece em cada cartão da Visão geral (conexão leve).</p>
+        <div class="prefs-campos" id="prefs-campos"></div>
       </section>
-      <section class="reab">
-        <h3 class="conta-sub">Compras</h3>
-        <label class="chave prefs-linha"><input type="checkbox" id="prefs-compras-gemas"> Permitir comprar em Gemas no Mercado (RMT)</label>
-        <p class="caca-nota">Desligado por padrão, porque Gemas valem dinheiro. As compras pelo hub saem sempre do seu clique em Comprar, uma por vez, com o mesmo pedido da tela do jogo; o hub nunca compra sozinho no Mercado. Com esta opção desligada, só dá para comprar em ouro.</p>
+      <section class="reab prefs-secao" id="ps-relatorio" data-secao="relatorio">
+        <h3 class="conta-sub">Relatório flutuante</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-fl-area"> Separar as contas pela área de farm (Outland/Torre, Boss e Hunt)</label>
+        <p class="caca-nota fica">Colunas que aparecem em cada conta:</p>
+        <div class="prefs-campos" id="prefs-fl-colunas"></div>
+        <p class="caca-nota">Boss: a conta derrubou um boss nos últimos 10 minutos. Outland/Torre: a hunt atual é da Outland. O resto fica em Hunt.</p>
       </section>
-      <section class="reab">
+      <section class="reab prefs-secao" id="ps-lives" data-secao="lives">
+        <h3 class="conta-sub">Lives</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-lives-mesmo"> Deixar duas contas minhas assistirem o mesmo canal ao mesmo tempo</label>
+        <p class="caca-nota fica">Desligado por padrão: com lives em mais de uma conta, cada canal fica com uma conta só. O canal onde só uma conta é sub fica com ela.</p>
+        <div class="prefs-prioridade" id="prefs-prioridade"></div>
+        <p class="caca-nota">Prioridade: a ordem em que o automático escolhe os canais de cada conta. Os canais onde a conta é sub vêm sempre primeiro; depois, esta ordem; depois, a ordem do jogo. As lives das outras contas ligam na coluna Lives, em "Lives nas outras contas".</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-caca" data-secao="caca">
         <h3 class="conta-sub">Caça</h3>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-chocadeira"> Ovo na bolsa: colocar para chocar quando houver chocadeira livre</label>
         <p class="caca-nota">Em todas as contas, o melhor ovo primeiro (Shiny, P4, P3, P2), com o mesmo botão "Chocar aqui" da tela do jogo. O jogo choca sozinho quando o tempo acaba. Nunca compra chocadeira nem acende a lâmpada (custam diamantes). Não funciona com a tela do jogo aberta no hub.</p>
@@ -509,12 +560,65 @@
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-volta-hunt"> Depois de desmaiar: curar o time no Centro Pokémon (grátis) e voltar para a mesma hunt</label>
         <p class="caca-nota">Só depois de um nocaute (nunca quando você vai ao Centro por conta própria). Primeiro espera 20 s o "Voltar à hunt ao morrer" do próprio jogo; se ele não voltar (por exemplo, sem poção nem revive na bolsa), o hub cura na Joy e manda de volta. Para sozinho com 3 nocautes em 30 min ou 4 voltas na hora, porque cada desmaio custa XP do treinador, e avisa. Não funciona com a tela do jogo aberta no hub.</p>
       </section>
-      <section class="reab">
+      <section class="reab prefs-secao" id="ps-compras" data-secao="compras">
+        <h3 class="conta-sub">Compras</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-compras-gemas"> Permitir comprar em Gemas no Mercado (RMT)</label>
+        <p class="caca-nota">Desligado por padrão, porque Gemas valem dinheiro. As compras pelo hub saem sempre do seu clique em Comprar, uma por vez, com o mesmo pedido da tela do jogo; o hub nunca compra sozinho no Mercado. Com esta opção desligada, só dá para comprar em ouro.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-leveza" data-secao="leveza">
+        <h3 class="conta-sub">Leveza</h3>
+        <div class="prefs-linha prefs-fps"><span>Quadros por segundo na tela do jogo</span>
+          <div class="caca-ordem" role="radiogroup" aria-label="Quadros por segundo" id="prefs-fps">
+            <button type="button" data-fps="15" aria-pressed="false">15</button><button type="button" data-fps="30" aria-pressed="false">30</button><button type="button" data-fps="60" aria-pressed="false">60</button><button type="button" data-fps="0" aria-pressed="false">Sem limite</button>
+          </div>
+        </div>
+        <label class="prefs-linha prefs-recarga">Recarregar as lives sozinho
+          <select id="prefs-recarga"><option value="0">desligado</option><option value="1">a cada 1 h</option><option value="2">a cada 2 h</option><option value="4">a cada 4 h</option><option value="8">a cada 8 h</option><option value="12">a cada 12 h</option><option value="24">a cada 24 h</option></select>
+        </label>
+        <p class="caca-nota">Menos quadros deixam o PC mais leve com a tela do jogo aberta; a caçada e os números não mudam. As contas jogam por conexão direta, sem página, então não precisam recarregar; as lives sim, porque o player da Twitch e o da Kick vão pesando com as horas. A recarga é uma live por vez, com 20 s entre elas, sem trocar de canal.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-bandeja" data-secao="bandeja">
         <h3 class="conta-sub">Bandeja e Windows</h3>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-bandeja"> Fechar a janela deixa o hub rodando no ícone perto do relógio (as lives e a conta continuam)</label>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-windows"> Abrir o hub sozinho quando o Windows ligar (começa minimizado)</label>
         <p class="caca-nota">Para fechar o hub de vez: botão direito no ícone perto do relógio e Sair do hub.</p>
       </section>
+      <section class="reab prefs-secao" id="ps-regras" data-secao="regras">
+        <h3 class="conta-sub">Regras do jogo</h3>
+        <ul class="prefs-regras" id="prefs-regras"></ul>
+        <p class="caca-nota fica" id="prefs-regras-status"></p>
+        <button type="button" class="botao-pequeno" id="prefs-regras-ver">Ver a tela das regras</button>
+      </section>
+      <p class="prefs-nada" id="prefs-nada" hidden>Nenhuma opção com esse nome. Tente outra palavra.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="caca regras-dialogo" id="regras" aria-labelledby="regras-titulo">
+    <div class="caca-cabeca">
+      <h2 id="regras-titulo">Antes de começar: as regras do jogo</h2>
+    </div>
+    <div class="caca-corpo">
+      <p class="caca-nota fica">O PokeHubIdle usa as suas contas do PokeIdle do jeito que os Termos do jogo permitem. Leia o resumo (vale sempre o que está nos Termos):</p>
+      <ul class="prefs-regras" id="regras-lista"></ul>
+      <label class="chave prefs-linha"><input type="checkbox" id="regras-li"> Li e entendi</label>
+      <div class="prefs-acoes"><button type="button" class="botao" id="regras-ok" disabled>Continuar</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="caca regras-dialogo" id="vinculo" aria-labelledby="vinculo-titulo">
+    <div class="caca-cabeca">
+      <h2 id="vinculo-titulo">Adicionar conta</h2>
+      <button type="button" class="caca-fechar" id="vinculo-cancelar">Cancelar</button>
+    </div>
+    <div class="caca-corpo">
+      <p class="caca-nota fica">Antes de entrar com outra conta, confira:</p>
+      <ul class="prefs-regras">
+        <li><b>Grupo de Vínculo</b><span>As suas contas estão declaradas no Grupo de Vínculo do jogo (com o código do e-mail)?</span></li>
+        <li><b>Até 4 contas no total</b><span id="vinculo-total">Somando o PC e o celular.</span></li>
+      </ul>
+      <label class="chave prefs-linha"><input type="checkbox" id="vinculo-sim"> Sim, as minhas contas estão no Grupo de Vínculo</label>
+      <div class="prefs-acoes"><button type="button" class="botao" id="vinculo-ok" disabled>Entrar com a conta</button></div>
     </div>
   </dialog>
 

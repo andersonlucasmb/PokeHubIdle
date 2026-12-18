@@ -104,6 +104,7 @@ export class RegistroDiscord {
     this.agora = agora;
     this.lista = Array.isArray(salvo?.lista) ? salvo.lista.filter((x) => x && typeof x === 'object').slice(0, MAX_REGISTROS) : [];
     this.situacao = salvo?.situacao && typeof salvo.situacao === 'object' ? { ...salvo.situacao } : {};
+    this.presas = salvo?.presas && typeof salvo.presas === 'object' ? { ...salvo.presas } : {};
   }
 
   anotarResgate(nick, codigo) {
@@ -156,6 +157,26 @@ export class RegistroDiscord {
     }
   }
 
+  /**
+   * Convide & Ganhe (novidade de 17/12/2026): o primeiro código que uma conta resgata prende a conta àquele Discord
+   * para sempre. Uma conta já está presa se algum código dela foi aceito ou se o jogo disse que ela tem Discord.
+   */
+  presa(nick) {
+    return this.lista.some((x) => x.nick === nick && x.estado === 'resgatado') || !!this.situacao[nick] || !!this.presas?.[nick];
+  }
+
+  /** Contas suas que já estão presas a um Discord (o código de um Discord só paga na conta presa a ele). */
+  contasPresas() {
+    const nicks = new Set([...this.lista.filter((x) => x.estado === 'resgatado').map((x) => x.nick), ...Object.keys(this.situacao), ...Object.keys(this.presas ?? {})]);
+    return [...nicks];
+  }
+
+  /** Você confirmou que esta conta fica presa ao Discord do código (antes do primeiro resgate). */
+  marcarPresa(nick) {
+    this.presas ??= {};
+    this.presas[nick] = this.agora();
+  }
+
   daConta(nick, n = 12) {
     return this.lista.filter((x) => x.nick === nick).slice(0, n);
   }
@@ -165,6 +186,6 @@ export class RegistroDiscord {
   }
 
   paraSalvar() {
-    return { lista: this.lista.slice(0, MAX_REGISTROS), situacao: this.situacao };
+    return { lista: this.lista.slice(0, MAX_REGISTROS), situacao: this.situacao, presas: this.presas ?? {} };
   }
 }

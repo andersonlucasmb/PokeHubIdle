@@ -46,3 +46,19 @@ test('3 recargas em 2 h viram aviso; some quando as recargas envelhecem', () => 
   assert.match(a[0].titulo, /parou de ganhar pontos/);
   assert.equal(v.verificar(condicoesDoHub({ lives: [live(3)] }), 2).filter((x) => x.tipo === 'lives').length, 0);
 });
+
+test('1.2: vídeo parado 90 s recarrega, com espera crescente', async () => {
+  const { anotarTempoDoVideo, videoParado, esperaDoVideoParado } = await import('../src/saude-lives.js');
+  let m = anotarTempoDoVideo(null, 10, 0);
+  m = anotarTempoDoVideo(m, 10.1, 30_000); // quase igual: não andou
+  assert.equal(m.mudouEm, 0);
+  assert.equal(videoParado({ canal: 'x', marca: m, agora: 80_000 }), null);
+  assert.ok(videoParado({ canal: 'x', marca: m, agora: 95_000 }));
+  assert.equal(videoParado({ canal: 'x', marca: m, assistindo: true, agora: 95_000 }), null);
+  // uma recarga recente: espera 3 min
+  assert.equal(videoParado({ canal: 'x', marca: m, recargas: [60_000], agora: 120_000 }), null);
+  assert.ok(videoParado({ canal: 'x', marca: m, recargas: [60_000], agora: 181_000 }));
+  assert.equal(esperaDoVideoParado(10), 15 * 60_000);
+  m = anotarTempoDoVideo(m, 40, 100_000);
+  assert.equal(m.mudouEm, 100_000);
+});

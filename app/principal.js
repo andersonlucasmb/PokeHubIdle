@@ -37,12 +37,17 @@ import { ChocadeiraAuto, OVO_POR_ID } from '../src/chocadeira-auto.js';
 import { VendaNpcAuto } from '../src/venda-npc.js';
 import { VarreduraPotencial, ehOutland, especiesParaPrecos, ganhoDoAnuncio, notaNaEvolucaoFinal, normalizarFiltro, ordenarVitrine } from '../src/mercado-potencial.js';
 import { nomesDeItens } from '../src/icones-itens.js';
-import { conferirMudanca, estadoAutomacoes, pacoteAutoSet } from '../src/automacoes.js';
+import { conferirMudanca, estadoAutomacoes, pacoteAutoSet, pedidoParaCopiar } from '../src/automacoes.js';
 import { APOIO, codigoPix } from '../src/pix.js';
 import { CONFIG_PADRAO as MERCADO_PADRAO, PRECO_PISO, anunciosNoPiso, descontos, linhasDoMercado, normalizarConfig as normalizarMercado, situacaoObservado } from '../src/mercado.js';
 import { CONFIG_PADRAO, ESPERA_CONFIRMACAO_MS, FALHAS_PARA_DESLIGAR, diaDe, estoqueDe, normalizarConfig, opcoesDeCompra, planejar, precoDe, projecaoDoDia, validarRegras } from '../src/reabastecer.js';
 import { PREFS_PADRAO, TIPOS_AVISO, Vigia, condicoesDaVitrine, condicoesDoHub, normalizarPrefs } from '../src/avisos.js';
 import { AvisosDeEventos, avisoDeHuntMelhor, avisoDeMensagem, huntsLiberadas } from '../src/avisos-eventos.js';
+import { GRUPOS_DROP, catalogoDeDropsRaros } from '../src/drops-raros.js';
+import { tetoDaConta } from '../src/teto.js';
+import { CAMPOS_CARTAO, REGRAS, REGRAS_VERSAO } from '../src/regras.js';
+import { AREAS_FLUTUANTE, COLUNAS_FLUTUANTE, agruparPorArea, areaDaConta } from '../src/flutuante-areas.js';
+import { LER_ONLINE_A_CADA_MS, lerOnline } from '../src/online.js';
 import { curvaConfere, equipeComXpShare, planejarNivel, planejarOuro } from '../src/planejador.js';
 import { LivroCaixa, moedaDoJogo } from '../src/livro-caixa.js';
 import { Galeria } from '../src/galeria.js';
@@ -197,6 +202,10 @@ let envioDiscord = null; // criado quando o app fica pronto (usa o net.fetch do 
 const votos = {};
 const votoConsultadoEm = {};
 const avisosDeEventos = new AvisosDeEventos();
+let catalogoDrops = catalogoDeDropsRaros(null);
+// Treinadores online (o número do canto da tela do jogo, GET /saude) e os detalhes da janela do jogo.
+let online = null;
+let onlineUnicos = null;
 // Nomes dos itens: o catálogo do site e o do welcome (itens do PokeIdle, ids 70000+). Refeito quando um deles chega.
 let nomesDosItens = { de: null, mapa: new Map() };
 function itensDoCatalogo() {
@@ -289,8 +298,14 @@ function iniciarNucleo() {
   hub.on('mercadoCotacao', (e) => receberCotacao(e));
   hub.on('convite', (e) => receberConvite(e));
   hub.on('avisoJogo', (e) => receberAvisoDoJogo(e));
+  // Verificação de humano: avisa na hora (a rodada de avisos também lembra enquanto estiver pendente).
+  hub.on('captcha', () => { rodadaAvisos().catch(() => {}); atualizarJanela().catch(() => {}); });
+  hub.on('onlineUnicos', ({ dados }) => { if (dados) { onlineUnicos = dados; janela?.webContents.send('online:detalhes', dados); } });
   hub.on('welcome', ({ nick, mensagem }) => {
     caca.guardarWelcome(nick, mensagem);
+    // Drops raros: os ids das peças de TM e dos fragmentos de Mega vêm do welcome; os desligados, das Preferências.
+    catalogoDrops = catalogoDeDropsRaros(mensagem);
+    avisosDeEventos.mudarDrops(catalogoDrops, prefs.dropsDesligados);
     // Já deixa o catálogo do jogo pronto para a primeira consulta.
     caca.dadosDoJogo().catch((e) => log(`Onde caçar: não consegui baixar os dados do jogo (${e.message})`));
   });
@@ -317,6 +332,7 @@ function iniciarNucleo() {
   });
   hub.on('evento', ({ nick, evento }) => {
     eventosPendentes.push({ nick, em: Date.now(), ...resumirEvento(evento) });
+    if (evento?.k === 'bossMorto') ultimoBossEm.set(nick, Date.now());
     // Resultado das compras no Mercado feitas pelo hub (comprado, em quantidade, sorteio, código de duas etapas).
     if (['marketComprado', 'marketCompradoLote', 'mktSorteio', 'tfaPedir'].includes(evento?.k)) receberResultadoDeCompra(nick, evento);
     anotarNoLivroEGaleria(nick, evento);
@@ -540,6 +556,9 @@ function comprarAnuncio(nick, anuncioId) {
   const a = potencial.anuncios.get(anuncioId) ?? potencial.anuncios.get(Number(anuncioId));
   if (!a) return { ok: false, motivo: 'o anúncio não está mais na lista: leia a vitrine de novo' };
   if (ehContaSua(a.vendedor, [nick])) return { ok: false, motivo: 'o anúncio é desta mesma conta' };
+  // Coleção cheia (o jogo guarda no máximo 5.000): o pokémon comprado não teria onde entrar.
+  const teto = tetoDaConta(hub.sessoes.get(nick)?.conta);
+  if (teto?.nivelColecao === 'cheio') return { ok: false, motivo: `a Coleção desta conta está cheia (${teto.colecao.toLocaleString('pt-BR')} de ${teto.maxColecao.toLocaleString('pt-BR')}): libere espaço no jogo antes de comprar pokémon` };
   const p = pedidoDoAnuncio(a, { gemasLiberadas: gemasLiberadas(), saldo: saldoDe(nick, a.moeda) });
   if (!p.ok) return p;
   hub.guardiao.autorizar(nick, 'market.comprar');
@@ -687,12 +706,22 @@ function estadoDosResgates(nick) {
     registros: resgates.daConta(nick, 12),
     diamantes30d: resgates.diamantesDaConta(nick, Date.now() - 30 * 86_400_000),
     pendente: !!resgates.pendente(nick),
+    presa: resgates.presa(nick),
   };
 }
 
-function resgatarCodigo(nick, bruto) {
+function resgatarCodigo(nick, bruto, { confirmado = false } = {}) {
   const motivo = conferirContaParaComprar(nick, { mercado: false });
   if (motivo) return { ok: false, motivo };
+  // Convide & Ganhe: o primeiro código prende a conta àquele Discord para sempre. Sem a sua confirmação, não sai.
+  if (!resgates.presa(nick) && !confirmado) {
+    const outras = resgates.contasPresas().filter((n) => n !== nick);
+    return {
+      ok: false, precisaConfirmar: true,
+      motivo: `Primeiro código desta conta: ${nick} fica presa ao Discord deste código para sempre (o jogo não desfaz).${outras.length ? ` Já presas a um Discord: ${outras.join(', ')}. Se o código for do mesmo Discord de uma delas, ele só vale lá.` : ''}`,
+    };
+  }
+  if (!resgates.presa(nick) && confirmado) { resgates.marcarPresa(nick); log(`${nick}: você confirmou que esta conta fica presa ao Discord do código`); }
   const mod = caca?.jogo?.mod?.convites ?? null;
   const codigo = normalizarCodigo(bruto, mod);
   if (!codigoValido(codigo, mod)) return { ok: false, motivo: 'o código tem 10 letras e números: copie do #reedem-codes no Discord' };
@@ -1638,6 +1667,7 @@ async function rodadaAvisos() {
       nick: c.nick, status: c.status, motivo: c.motivo, principal: c.nick === contaPrincipal(),
       vinculos: { twitch: !!c.lives?.twitch?.vinculado, kick: !!c.lives?.kick?.vinculado },
       semAbatesMin: semAbates.get(c.nick) ?? 0,
+      captcha: c.captcha, teto: c.teto,
     })),
     lives: livesComResgate(),
     livesLogado: { twitch: await lives?.logado('twitch'), kick: await lives?.logado('kick') },
@@ -1739,7 +1769,38 @@ let oficiaisAtuais = { twitch: [], kick: [] };
 function logicaDasLives() {
   if (!hub || modoDemo) return;
   oficiaisAtuais = oficiaisAoVivo();
+  // Lives nas outras contas: só contas que estão no hub (a principal tem os lugares de sempre).
+  const principal = contaPrincipal();
+  lives?.definirContas([...hub.sessoes.keys()].filter((n) => n !== principal));
   lives?.definirAoVivo(oficiaisAtuais);
+}
+
+// Lives nas outras contas (1.2): o que a tela mostra de cada conta. Máximo de 16 lives no PC (4 contas x 4).
+const MAX_LIVES_PC = 16;
+async function livesDasContas(todas) {
+  if (!lives) return [];
+  if (modoDemo) {
+    const lugar = (indice, plataforma, canal, saldo, pontosH, sub = false) => ({ indice, plataforma, canal, saldo, saldoExato: true, pontosH, sub });
+    return [
+      { nick: 'JoelhoPodre', ligada: true, logado: { twitch: true, kick: false }, subs: { twitch: [], kick: [] }, prioridade: { twitch: ['faturetosl'], kick: [] }, lugares: [lugar(4, 'twitch', 'faturetosl', 12840, 252, true), lugar(5, 'twitch', 'kennzy', 3310, 240), lugar(6, 'kick', null, null, null), lugar(7, 'kick', null, null, null)] },
+      { nick: 'TornozeloFrouxo', ligada: false, logado: { twitch: null, kick: null }, subs: { twitch: [], kick: [] }, prioridade: { twitch: [], kick: [] }, lugares: [] },
+    ];
+  }
+  const principal = contaPrincipal();
+  const nicks = modoDemo ? (hub ? [...hub.sessoes.keys()] : []) : [...hub.sessoes.keys()];
+  const saida = [];
+  for (const nick of nicks.filter((n) => n !== principal)) {
+    const c = lives.contasExtras[nick];
+    saida.push({
+      nick,
+      ligada: !!c?.ligada,
+      logado: c?.ligada ? { twitch: await lives.logado('twitch', { dono: nick }), kick: await lives.logado('kick', { dono: nick }) } : { twitch: null, kick: null },
+      lugares: todas.filter((l) => l.dono === nick),
+      subs: c?.subs ?? { twitch: [], kick: [] },
+      prioridade: c?.prioridade ?? { twitch: [], kick: [] },
+    });
+  }
+  return saida;
 }
 
 // Horas online: conta online pela conexão leve OU com a tela do jogo aberta no hub.
@@ -1808,8 +1869,16 @@ async function atualizarJanela() {
     atividadeNova: naoVistos(atividade),
     atividadePorConta: modoDemo ? (await import('./demo.js')).atividadePorContaDemo(atividade) : naoVistosPorConta(atividade),
     flutuanteAberto: !!(flutuante && !flutuante.isDestroyed()),
+    online: modoDemo ? { online: 1834, em: Date.now() } : online,
+    onlineUnicos,
     lives: modoDemo ? painel.lives.map((l, i) => ({ ...l, sub: !!l.canal && (lives?.subs[l.plataforma] ?? []).includes(l.canal), video: lives ? lives.videoVisivel(lives.lugares[i]) : true, verVideo: !!lives?.lugares[i]?.verVideo, qualidadeKick: l.plataforma === 'kick' ? '160p30' : null })) : livesComResgate(),
     livesSubs: lives?.subs ?? { twitch: [], kick: [] },
+    cartaoCampos: prefs.cartao.campos,
+    regrasAceitas: modoDemo && !process.env.HUB_DEMO_REGRAS ? true : prefs.regras.aceitas === REGRAS_VERSAO,
+    livesContas: await livesDasContas(modoDemo ? [] : livesComResgate()),
+    livesPrioridade: lives?.prioridade ?? { twitch: [], kick: [] },
+    livesMesmoCanal: !!lives?.permitirMesmoCanal,
+    livesMemoria: lives?.memoriaEstimada() ?? null,
     oficiais: modoDemo ? painel.oficiais : oficiais,
     livesLigadas: lives?.ligadas ?? false,
     pegarBau: lives?.pegarBau ?? false,
@@ -1859,6 +1928,21 @@ function rodadaLeveza() {
 // ---------- Relatório flutuante: janela sempre por cima (ou faixa mini) ----------
 let flutuante = null;
 const TAMANHO_FLUTUANTE = { janela: { width: 300, height: 360 }, faixa: { width: 460, height: 44 } };
+// O que as Preferências precisam além das preferências: listas para montar as seções.
+function extrasDasPrefs() {
+  const nomes = mapaDeNomes();
+  return {
+    catalogoDrops: catalogoDrops.map((d) => ({ ...d, nome: nomes.get(d.id) || d.nome })),
+    gruposDrop: GRUPOS_DROP,
+    camposCartao: CAMPOS_CARTAO,
+    colunasFlutuante: COLUNAS_FLUTUANTE,
+    regrasLista: REGRAS,
+    regrasVersao: REGRAS_VERSAO,
+  };
+}
+
+// Último boss derrubado por conta (para o mini separar quem está em boss).
+const ultimoBossEm = new Map();
 function dadosDoFlutuante() {
   const painel = modoDemo ? null : hub?.estadoParaPainel();
   const contas = (painel?.contas ?? []).map((c) => ({
@@ -1866,8 +1950,10 @@ function dadosDoFlutuante() {
     shinyVistos: c.metricas?.shiniesVistos ?? 0, shinyCapturados: c.metricas?.shinies ?? 0, capturas: c.metricas?.capturas ?? 0,
     raros: Object.entries(c.metricas?.raros ?? {}).filter(([k]) => k !== 'bossTokens').reduce((t, [, v]) => t + (Number(v) || 0), 0),
     xpH: c.ritmo?.xpTreinadorH ?? null,
+    area: areaDaConta({ mapa: c.mapa, ultimoBossEm: ultimoBossEm.get(c.nick) ?? 0, hunts: caca?.porConta.get(c.nick)?.hunts ?? [], isOutlandPokeId: caca?.jogo?.mod?.outland?.isOutlandPokeId }),
   }));
   return {
+    grupos: prefs.flutuante.porArea ? agruparPorArea(contas) : null, colunas: prefs.flutuante.colunas, areas: AREAS_FLUTUANTE,
     contas, online: contas.filter((c) => c.status === 'online').length,
     pontos: pontosDeHoje(lives?.porDia ?? {}, diaLocal()),
     mb: monitorAmostras.at(-1)?.mbHub ?? memoriaMB(), cpuPc: monitorAmostras.at(-1)?.cpuPc ?? null,
@@ -1912,12 +1998,14 @@ function enviarFlutuante() {
   flutuante.webContents.send('flutuante:dados', modoDemo ? flutuanteDemo() : dadosDoFlutuante());
 }
 function flutuanteDemo() {
+  const contas = [
+    { nick: 'Treinador', status: 'online', principal: true, shinyVistos: 1, shinyCapturados: 1, capturas: 41, raros: 3, xpH: 1284600, area: 'outland' },
+    { nick: 'Segunda', status: 'online', shinyVistos: 0, shinyCapturados: 0, capturas: 12, raros: 0, xpH: 640200, area: 'boss' },
+    { nick: 'Terceira', status: 'online', shinyVistos: 2, shinyCapturados: 1, capturas: 77, raros: 1, xpH: 410900, area: 'hunt' },
+  ];
   return {
-    contas: [
-      { nick: 'Treinador', status: 'online', principal: true, shinyVistos: 1, shinyCapturados: 1, capturas: 41, raros: 3, xpH: 1284600 },
-      { nick: 'Segunda', status: 'online', shinyVistos: 0, shinyCapturados: 0, capturas: 12, raros: 0, xpH: 640200 },
-    ],
-    online: 2, pontos: { twitch: 3840, kick: 960 }, mb: 534, cpuPc: 12.5, atividade: 2, modo: prefs.flutuante.modo,
+    contas, grupos: prefs.flutuante.porArea ? agruparPorArea(contas) : null, colunas: prefs.flutuante.colunas, areas: AREAS_FLUTUANTE,
+    online: 3, pontos: { twitch: 3840, kick: 960 }, mb: 534, cpuPc: 12.5, atividade: 2, modo: prefs.flutuante.modo,
   };
 }
 
@@ -1993,10 +2081,52 @@ function registrarAcoes() {
     log(`${r.nick}: tela do jogo fechada, conexão leve retomada`);
     return true;
   });
+  // Todas na conexão leve (1.2): fecha a tela do jogo (se aberta) e retoma as contas pausadas, uma a cada 2 s.
+  // Conta aberta em outro lugar (celular, outro PC) fica como está: retomar derrubaria a outra sessão.
+  ipcMain.handle('contas:todasLeves', async () => {
+    if (modoDemo) return { ok: true, retomadas: ['Segunda'], puladas: [] };
+    const retomadas = [];
+    const puladas = [];
+    if (visor?.aberto()) {
+      const r = await visor.fechar();
+      const s = r ? hub.sessoes.get(r.nick) : null;
+      if (s && r.token !== s.token) { s.token = r.token; atualizarToken(ARQUIVO_CONTAS, r.nick, r.token); }
+      if (s) { await new Promise((ok) => setTimeout(ok, 1500)); s.retomar(); retomadas.push(s.nick); }
+    }
+    for (const [nick, s] of hub.sessoes) {
+      if (retomadas.includes(nick) || s.status === 'online' || s.status === 'conectando') continue;
+      if (s.status === 'aberta-em-outro-lugar' || s.captcha) { puladas.push({ nick, motivo: s.captcha ? 'verificação de humano pendente' : 'aberta em outro lugar' }); continue; }
+      if (!['pausada', 'parada'].includes(s.status)) continue;
+      s.retomar();
+      retomadas.push(nick);
+      await new Promise((ok) => setTimeout(ok, 2000));
+    }
+    log(`Todas na conexão leve: ${retomadas.length ? retomadas.join(', ') : 'nenhuma precisava'}${puladas.length ? `; ficaram de fora: ${puladas.map((p) => `${p.nick} (${p.motivo})`).join(', ')}` : ''}`);
+    atualizarJanela().catch(() => {});
+    return { ok: true, retomadas, puladas };
+  });
   ipcMain.on('visor:posicionar', (_e, limites) => visor?.posicionar(limites));
-  ipcMain.handle('lives:entrar', (_e, plataforma) => { lives.entrar(plataforma); return true; });
+  ipcMain.handle('lives:entrar', (_e, plataforma, dono) => {
+    if (!['twitch', 'kick'].includes(plataforma)) return false;
+    const d = typeof dono === 'string' && dono && dono !== contaPrincipal() && lives.contasExtras[dono]?.ligada ? dono : null;
+    lives.entrar(plataforma, d);
+    return true;
+  });
+  // Liga ou desliga as lives numa conta que não é a principal (cada uma com o próprio login da Twitch/Kick).
+  ipcMain.handle('lives:conta', (_e, nick, sim) => {
+    if (typeof nick !== 'string' || !hub?.sessoes.has(nick) || nick === contaPrincipal()) return { ok: false, motivo: 'conta não está no hub' };
+    if (sim) {
+      const ligadas = Object.entries(lives.contasExtras).filter(([n, c]) => c.ligada && n !== nick).length;
+      if ((ligadas + 2) * 4 > MAX_LIVES_PC) return { ok: false, motivo: `o limite é de ${MAX_LIVES_PC} lives no PC (4 contas)` };
+    }
+    lives.ligarConta(nick, !!sim);
+    log(`Lives de ${nick}: ${sim ? 'ligadas por você' : 'desligadas por você'}`);
+    return { ok: true };
+  });
+  ipcMain.handle('lives:prioridade', (_e, dono, plataforma, lista) => lives?.definirPrioridade(typeof dono === 'string' && dono ? dono : null, plataforma, lista) ?? false);
+  ipcMain.handle('lives:mesmoCanal', (_e, sim) => { if (lives) lives.mesmoCanal = !!sim; return !!lives?.permitirMesmoCanal; });
   ipcMain.on('lives:posicionar', (_e, limites) => lives?.posicionar(limites));
-  ipcMain.handle('lives:sub', (_e, { plataforma, canal, sim } = {}) => lives?.marcarSub(plataforma, canal, !!sim) ?? false);
+  ipcMain.handle('lives:sub', (_e, { plataforma, canal, sim, dono } = {}) => lives?.marcarSub(plataforma, canal, !!sim, typeof dono === 'string' && dono ? dono : null) ?? false);
   ipcMain.handle('atualizacao:instalar', () => atualizacao?.instalarAgora() ?? false);
   ipcMain.handle('atualizacao:baixarPortatil', async () => (atualizacao ? atualizacao.baixarPortatil() : { ok: false }));
   ipcMain.handle('atualizacao:abrirPortatil', () => atualizacao?.abrirPortatil() ?? false);
@@ -2026,7 +2156,7 @@ function registrarAcoes() {
     if (modoDemo) return (await import('./demo.js')).iconesDemo(AQUI);
     try { return await imagens.catalogo(caca.jogo?.especies, itensDoCatalogo()); } catch (e) { log(`Ícones: ${e.message}`); return null; }
   });
-  ipcMain.handle('prefs:ler', () => ({ ...prefs, idiomaDaTela: idiomaDaTela(), tipos: TIPOS_AVISO, discordSalvo: mascararWebhook(lerWebhook()), telegramSalvo: telegramSalvo(), abrirComWindowsReal: process.platform === 'win32' && !modoDemo ? app.getLoginItemSettings({ path: process.execPath, args: [app.getAppPath(), '--na-bandeja'] }).openAtLogin : prefs.bandeja.abrirComWindows }));
+  ipcMain.handle('prefs:ler', () => ({ ...prefs, ...extrasDasPrefs(), idiomaDaTela: idiomaDaTela(), tipos: TIPOS_AVISO, discordSalvo: mascararWebhook(lerWebhook()), telegramSalvo: telegramSalvo(), abrirComWindowsReal: process.platform === 'win32' && !modoDemo ? app.getLoginItemSettings({ path: process.execPath, args: [app.getAppPath(), '--na-bandeja'] }).openAtLogin : prefs.bandeja.abrirComWindows }));
   ipcMain.handle('prefs:salvar', (_e, novas) => {
     const n = normalizarPrefs({ ...novas, contaPrincipal: prefs.contaPrincipal, bandeja: { ...novas?.bandeja, avisouBandeja: prefs.bandeja.avisouBandeja } });
     if (n.bandeja.abrirComWindows !== prefs.bandeja.abrirComWindows) {
@@ -2035,14 +2165,19 @@ function registrarAcoes() {
     }
     const fpsMudou = n.leveza.fps !== prefs.leveza.fps;
     const gemasAntes = prefs.compras?.gemas === true;
-    prefs = { ...n, flutuante: prefs.flutuante, lateralAberta: novas?.lateralAberta === undefined ? prefs.lateralAberta : n.lateralAberta, visaoGeral: novas?.visaoGeral === undefined ? prefs.visaoGeral : n.visaoGeral, compras: novas?.compras === undefined ? prefs.compras : n.compras };
+    const dropsMudou = JSON.stringify(n.dropsDesligados) !== JSON.stringify(prefs.dropsDesligados ?? {});
+    prefs = { ...n, regras: prefs.regras, flutuante: novas?.flutuante ? { ...prefs.flutuante, colunas: n.flutuante.colunas, porArea: n.flutuante.porArea } : prefs.flutuante, lateralAberta: novas?.lateralAberta === undefined ? prefs.lateralAberta : n.lateralAberta, visaoGeral: novas?.visaoGeral === undefined ? prefs.visaoGeral : n.visaoGeral, compras: novas?.compras === undefined ? prefs.compras : n.compras };
     salvarPrefs();
+    if (dropsMudou) { avisosDeEventos.mudarDrops(catalogoDrops, prefs.dropsDesligados); log(`Drops raros: ${catalogoDrops.filter((d) => prefs.dropsDesligados[d.id] === false).length} sem aviso`); }
+    enviarFlutuante();
     if (hub) hub.guardiao.gemasLiberadas = prefs.compras?.gemas === true;
     if (gemasAntes !== (prefs.compras?.gemas === true)) log(`Compras no Mercado em Gemas: ${prefs.compras?.gemas ? 'liberadas (cada compra ainda pede o seu clique)' : 'desligadas'}`);
     atualizarBandeja();
     if (fpsMudou) { visor?.aplicarFps(prefs.leveza.fps); log(`Leveza: tela do jogo ${prefs.leveza.fps ? `limitada a ${prefs.leveza.fps} quadros por segundo` : 'sem limite de quadros'}`); }
-    return { ...prefs, tipos: TIPOS_AVISO, idiomaDaTela: idiomaDaTela(), discordSalvo: mascararWebhook(lerWebhook()), telegramSalvo: telegramSalvo() };
+    return { ...prefs, ...extrasDasPrefs(), tipos: TIPOS_AVISO, idiomaDaTela: idiomaDaTela(), discordSalvo: mascararWebhook(lerWebhook()), telegramSalvo: telegramSalvo() };
   });
+  // Regras do jogo (primeira abertura e ao adicionar conta): você confirmou ter lido esta versão.
+  ipcMain.handle('regras:aceitar', () => { prefs.regras = { aceitas: REGRAS_VERSAO }; salvarPrefs(); log('Regras do jogo confirmadas por você'); return true; });
   // Barra lateral: com os nomes ou só os ícones (fica guardado).
   ipcMain.handle('lateral:salvar', (_e, aberta) => { prefs.lateralAberta = !!aberta; salvarPrefs(); return prefs.lateralAberta; });
   ipcMain.handle('visao:salvar', (_e, geral) => { prefs.visaoGeral = !!geral; salvarPrefs(); return prefs.visaoGeral; });
@@ -2345,6 +2480,27 @@ function registrarAcoes() {
     }
     return { ok: true, pendente: true, ...estadoAutomacoes(s.conta, catalogoDeAutomacoes(nick)) };
   });
+  // Aplicar em todas as contas (1.2): copia as automações desta conta para as outras online, pelo mesmo
+  // auto.set da tela do jogo, uma conta por vez. Só com o seu clique; sem VIP, a bola automática vai desligada.
+  ipcMain.handle('auto:aplicarEmTodas', async (_e, nick) => {
+    if (modoDemo) return { ok: true, resultado: [{ nick: 'Segunda', ok: true }] };
+    const origem = hub.sessoes.get(nick)?.conta?.automation;
+    if (!origem) return { ok: false, motivo: 'a conta ainda não mandou o estado' };
+    const resultado = [];
+    for (const [outro, s] of hub.sessoes) {
+      if (outro === nick) continue;
+      if (s.status !== 'online' || !s.conta) { resultado.push({ nick: outro, ok: false, motivo: 'fora da conexão leve' }); continue; }
+      const atual = estadoAutomacoes(s.conta, catalogoDeAutomacoes(outro));
+      const validos = { bolas: new Set(atual.bolas.map((b) => b.id)), revives: new Set(atual.revive.itens.map((i) => i.id)), pocoes: new Set(atual.pocao.itens.map((i) => i.id)) };
+      const c = conferirMudanca(pedidoParaCopiar(origem, { vipDestino: atual.vip.ativo, validos }), { vip: atual.vip.ativo, validos });
+      if (!c.ok) { resultado.push({ nick: outro, ok: false, motivo: c.motivo }); continue; }
+      const d = hub.comando(outro, pacoteAutoSet(s.conta.automation, c.patch));
+      resultado.push({ nick: outro, ok: d.ok, motivo: d.motivo, semBola: !atual.vip.ativo });
+      await new Promise((ok) => setTimeout(ok, 600));
+    }
+    log(`Automações de ${nick} copiadas para: ${resultado.filter((r) => r.ok).map((r) => r.nick).join(', ') || 'nenhuma conta'}`);
+    return { ok: true, resultado };
+  });
   ipcMain.handle('caca:ir', async (_e, nick, slug) => {
     if (modoDemo) return { ok: true, demo: true };
     const s = hub.sessoes.get(nick);
@@ -2419,7 +2575,17 @@ function registrarAcoes() {
   });
   // Diamantes do Discord: o resgate do código numa conta e o que o jogo disse sobre a tag IDLE.
   ipcMain.handle('resgate:ler', async (_e, nick) => (modoDemo ? (await import('./demo.js')).resgatesDemo(nick) : estadoDosResgates(String(nick))));
-  ipcMain.handle('resgate:enviar', async (_e, nick, codigo) => (modoDemo ? { ...(await import('./demo.js')).resgatesDemo(nick, true) } : resgatarCodigo(String(nick), codigo)));
+  // Detalhes de Treinadores online (pessoas únicas e o recorde): a mesma consulta da janela do jogo, só leitura,
+  // por uma conta online, no máximo uma vez por minuto. A resposta chega pelo evento onlineUnicos.
+  ipcMain.handle('online:detalhes', () => {
+    if (modoDemo) return { ok: true, dados: { em: Date.now(), total: 1834, unicos: 911, porContas: [402, 233, 141, 135], paises: 9, recorde: { treinadores: { n: 2210, em: Date.now() - 86_400_000 }, unicos: { n: 1104, em: Date.now() - 86_400_000 } } } };
+    if (onlineUnicos && Date.now() - onlineUnicos.em < 60_000) return { ok: true, dados: onlineUnicos };
+    const s = [...(hub?.sessoes.values() ?? [])].find((x) => x.status === 'online' && !x.captcha);
+    if (!s) return { ok: false, motivo: 'nenhuma conta online pela conexão leve' };
+    const d = hub.comando(s.nick, { t: 'online.unicos' });
+    return d.ok ? { ok: true, pedido: true, dados: onlineUnicos } : { ok: false, motivo: d.motivo };
+  });
+  ipcMain.handle('resgate:enviar', async (_e, nick, codigo, opcoes) => (modoDemo ? { ...(await import('./demo.js')).resgatesDemo(nick, true) } : resgatarCodigo(String(nick), codigo, { confirmado: opcoes?.confirmado === true })));
   ipcMain.handle('resgate:abrirDiscord', () => { if (!process.env.HUB_TESTE_UI) shell.openExternal(LINK_DISCORD); return true; });
   ipcMain.handle('reabastecer:ler', async (_e, nick) => {
     if (modoDemo) return (await import('./demo.js')).reabDemo();
@@ -2573,6 +2739,9 @@ app.whenReady().then(() => {
     } catch (e) { log(`Bandeja: ${e.message}`); }
   }
   setInterval(() => rodadaAvisos().catch((e) => log(`Avisos: ${e.message}`)), 30_000);
+  // Treinadores online: o número público do jogo (GET /saude), a cada minuto, como a tela do jogo.
+  const lerOnlineAgora = () => lerOnline({ buscar: (u, o) => net.fetch(u, o) }).then((o) => { if (o) online = o; }).catch(() => {});
+  if (!modoDemo) { lerOnlineAgora(); setInterval(lerOnlineAgora, LER_ONLINE_A_CADA_MS); }
   setInterval(() => { try { conferirAbatesParados(); } catch (e) { log(`Abates parados: ${e.message}`); } }, 30_000);
   setInterval(() => rodadaHuntMelhorAgora().catch((e) => log(`Hunt melhor agora: ${e.message}`)), 5 * 60_000);
   // Lembrete de VPN: ao abrir (depois de 15 s) e a cada 5 min.

@@ -6,13 +6,35 @@ Feito por **Anderson Lucas Moreira** (PernasTortas no PokeIdle) · contato: [and
 
 📘 **Tutorial com prints:** [docs/tutorial.pdf](docs/tutorial.pdf) · ♥ **Apoie o projeto:** [Pix](#apoie-o-projeto)
 
-> **Projeto não oficial, feito por um jogador.** Não tem ligação, patrocínio nem aprovação do Pokeidle.io (FASI Sistemas e Tecnologias) nem da Nintendo, da Game Freak, da Creatures ou da The Pokémon Company. Pokémon e os nomes e imagens das criaturas são marcas e obras desses titulares. Este repositório não traz imagens, código nem dados do jogo: o hub baixa do pokeidle.io, enquanto roda, só o que a própria tela do jogo carrega, e guarda isso na pasta `dados/`, que não vai para o repositório.
+> **Projeto não oficial, feito por um jogador.** Não tem ligação, patrocínio nem aprovação do Pokeidle.io (FASI Sistemas e Tecnologias), não é o Idle Hub nem o Deck oficiais do jogo, e não tem ligação com a Nintendo, a Game Freak, a Creatures ou a The Pokémon Company. Pokémon e os nomes e imagens das criaturas são marcas e obras desses titulares. Este repositório não traz imagens, código nem dados do jogo: o hub baixa do pokeidle.io, enquanto roda, só o que a própria tela do jogo carrega, e guarda isso na pasta `dados/`, que não vai para o repositório.
 
-App do seu PC que mantém a conta do PokeIdle caçando **sem abrir o jogo no navegador**, com:
+App do seu PC que mantém a conta do PokeIdle caçando **sem abrir o jogo no navegador**. Tem também a versão para celular Android: [PokeHubIdle app](https://github.com/andersonlucasmb/pokehubidle-app).
+
+## Antes de usar: o que ele faz e o que não faz
+
+| Faz | Não faz (nunca) |
+| --- | --- |
+| Mantém as suas contas caçando pela conexão leve, com os mesmos comandos da tela do jogo | Responder a verificação de humano, fazer login ou resolver captcha por você |
+| Avisa (Windows, Discord, Telegram) o que pede a sua atenção | Gastar diamantes, comprar incubadora, lâmpada ou Passe Premium |
+| Compra no Mercado e resgata códigos **só com o seu clique** | Comprar sozinho no Mercado (sem "sniper"), anunciar, sacrificar pokémon |
+| Mostra lives oficiais da Twitch e da Kick com um player de verdade, mudo | Assistir live sem player, resgatar pontos de canal por você |
+| Calcula hunts, preços, estoque, ritmo, Depot e Coleção | Entrar no seu Discord, ler o seu privado, aceitar Termos, entrar na Torre |
+| Funciona no seu PC, na sua internet | Rodar em VPS, servidor, VPN ou proxy; passar de 4 contas |
+
+**Regras do jogo que valem para você** (Termos do PokeIdle, versão de 14/12/2026):
+
+- **Até 4 contas por pessoa, somando o PC e o celular.** Na mesma rede, no máximo 4 contas conectadas ao mesmo tempo; mais de 4 no mesmo aparelho conta como multiconta. Hub do PC + app do celular na mesma casa somam.
+- **Grupo de Vínculo:** as suas contas precisam estar declaradas no Grupo de Vínculo do jogo (com o código do e-mail). O hub pergunta antes de cada conta nova.
+- **Sem VPN, VPS ou proxy.** O hub avisa quando percebe uma VPN, mas não troca a sua rede.
+- **Verificação de humano:** quando o jogo pede, as ações daquela conta param até você confirmar no jogo. O hub para de mandar comandos por ela e avisa ("abra o jogo e confirme"); quem confirma é sempre você.
+
+Na primeira abertura o hub mostra essas regras e pede que você confirme que leu.
+
+## O que tem
 
 - **Telinha da conta**: um visor que mostra a caça ao vivo (o que está enfrentando, abates, capturas, shiny), o ritmo por hora e os bônus ativos.
 - **Ver o jogo**: troca a telinha pela tela oficial do jogo quando você quiser olhar; ao voltar, a conexão leve retoma sozinha.
-- **Lives** (desligadas por padrão): até 2 da Twitch e 2 da Kick, mudas, na menor qualidade e, por padrão, sem imagem (o player toca escondido; o botão Ver vídeo mostra), com saldo de pontos, pontos por hora e os pacotes de horas dos bônus. Canais onde você é sub vêm primeiro. Pontos por dia (7, 30 e 90 dias, por canal) com meta de pontos por canal, e o último resgate ao lado do título.
+- **Lives** (desligadas por padrão): até 2 da Twitch e 2 da Kick por conta (1.2: dá para ligar em outras contas, cada uma com o próprio login, até 16 no PC), mudas, na menor qualidade e, por padrão, sem imagem (o player toca escondido; o botão Ver vídeo mostra), com saldo de pontos, pontos por hora e os pacotes de horas dos bônus. Canais onde você é sub vêm primeiro. Pontos por dia (7, 30 e 90 dias, por canal) com meta de pontos por canal, e o último resgate ao lado do título.
 - **Torre Eterna e Guerra de Guilds (só leitura)**: relógio da entrada do dia da Torre e aviso quando a guild fica fora do corte das 64.
 - **Aviso dos Termos novos**: avisa quando uma conta ainda não aceitou a versão nova dos Termos do jogo (o aceite é sempre você, no jogo).
 - **Idiomas**: português, inglês e espanhol (Preferências › Aparência).
@@ -28,13 +50,28 @@ App do seu PC que mantém a conta do PokeIdle caçando **sem abrir o jogo no nav
 - **Shiny e drops raros**: a galeria de cada shiny capturado, shiny de ovo e drop raro.
 - **Preços dos pokémon**: preço sugerido para anunciar os seus pokémon (com Z-Move e golpe em área), tendência de preço por espécie e simulador de anúncio.
 
+### Novo na 1.2
+
+- **Verificação de humano:** o hub para de mandar comandos pela conta, marca a aba com **?** e avisa. Você confirma no jogo (botão Ver o jogo).
+- **Limite de 4 contas:** os avisos explicam quando o PC e o celular juntos passam do limite da rede, ou quando a mesma conta está aberta nos dois.
+- **Depot e Coleção (5.000 cada):** o cartão mostra "Depot N / 5.000", avisa em 95% e o hub não compra pokémon no Mercado com a Coleção cheia.
+- **Discord:** no primeiro resgate de diamantes, o hub pergunta em qual conta prender aquele Discord; depois, só resgata nela.
+- **Drops raros:** a lista vem do jogo (hunt, boss e Torre) e você escolhe quais avisam (Preferências > Drops raros).
+- **Treinadores online:** o número do jogo na barra de baixo; clicando, pessoas diferentes, países e o recorde.
+- **Preferências novas:** menu com um resumo de cada seção e busca. **Aplicar em todas as contas** nas Automações do jogo.
+- **Todas na conexão leve** com um botão. **Cartão da conta** com o pokémon em campo (quem desmaiou fica com um X), nível, sessão, custos e Depot, e você escolhe o que aparece.
+- **Lives:** prioridade dos canais por conta (sub primeiro), lives em outras contas (cada uma com o próprio login da Twitch e da Kick, nunca o mesmo canal em duas contas, a não ser que você libere) e recarga da live parada 90 s, com espera crescente.
+- **Relatório flutuante:** as contas separadas por área (Outland/Torre, Boss e Hunt) e as colunas que você quiser.
+
 ## Regras do jogo que o hub segue
 
 Os [Termos do Pokeidle.io](https://pokeidle.io/terms), seção 5, permitem automação, desde que ela siga as mesmas regras de quem joga na mão e não explore falhas, não burle limites do jogo (contas por pessoa e por rede, travas e retenções do Mercado) nem sobrecarregue o servidor. Por isso:
 
 | Regra | Como o hub cumpre |
 | --- | --- |
-| Até 4 contas por pessoa e 4 por rede | O hub recusa uma 5ª conta e para quando o jogo avisa que a rede está cheia |
+| Até 4 contas por pessoa (PC e celular somados) e 4 por rede | O hub recusa uma 5ª conta, para quando o jogo avisa que a rede está cheia e explica quando o PC e o celular juntos passaram do limite |
+| Grupo de Vínculo | Antes de cada conta nova, o hub pergunta se as suas contas estão declaradas no Grupo de Vínculo |
+| Verificação de humano | Enquanto o jogo espera a sua confirmação, o hub não manda nada por aquela conta. Ele nunca responde o desafio |
 | Proibido jogar por VPN, VPS (servidor em datacenter) ou proxy | **Rode o hub só no seu PC, na sua internet de casa ou dados móveis.** Nunca em VPS, servidor na nuvem ou atrás de VPN/proxy: isso dá banimento. O hub não tem nenhuma opção de proxy |
 | Só comandos que a tela oficial manda | O Guardião barra qualquer outro e limita a 10 por minuto por conta |
 | Mercado | As leituras automáticas (as mesmas consultas da tela oficial) vão no máximo uma a cada 5 s no total, o intervalo do botão Atualizar do próprio jogo, e cada conta no máximo uma a cada 10 s. O hub nunca anuncia e nunca compra sozinho: a compra (um anúncio ou "Comprar em quantidade") sai só do seu clique em Confirmar, com o mesmo pedido da tela do jogo, respeitando a retenção de 2 min e o sorteio da liberação |
@@ -42,8 +79,9 @@ Os [Termos do Pokeidle.io](https://pokeidle.io/terms), seção 5, permitem autom
 | Pedra comprada no Mercado fica presa na conta | O hub não conta "ganho na revenda" de pedra e não avisa oferta de pedra como revenda |
 | Diamantes e Gemas | Diamantes nunca são gastos. Gemas só numa compra no Mercado que você confirma, e só com a opção ligada em Preferências > Compras (desligada por padrão) |
 | Código de duas etapas | O hub não mexe no código: se a conta pede o código para comprar no RMT, a compra termina na janela do jogo |
-| Discord | O hub não entra no seu Discord, não clica no bot e não lê o seu privado. Você copia o código do #reedem-codes e o hub manda o mesmo /resgatar do chat do jogo |
-| Login e captcha | Sempre você, na janela do jogo. O hub não automatiza login nem captcha |
+| Discord | O hub não entra no seu Discord, não clica no bot e não lê o seu privado. Você copia o código do #reedem-codes e o hub manda o mesmo /resgatar do chat do jogo. O Discord fica preso à primeira conta em que você resgatar (o hub pergunta antes) |
+| Login, captcha e verificação de humano | Sempre você, na janela do jogo. O hub não automatiza login, captcha nem a verificação |
+| Depot e Coleção (5.000 cada) | Avisa perto do limite; não compra pokémon no Mercado com a Coleção cheia |
 | Termos de Uso novos | O hub só confere se a conta já aceitou e avisa. Quem aceita é você, na tela do jogo |
 | Torre Eterna e Guerra de Guilds | Só as consultas das janelas do jogo. O hub nunca entra na Torre (custa Boss Token) nem inscreve ou escala a guild |
 
@@ -63,7 +101,7 @@ Baixe na página de **versões** (Releases) do repositório:
 | `PokeHubIdle-<versão>-portatil.exe` | Windows, sem instalar (pendrive, pasta sua). Avisa quando sai versão nova; com um clique, baixa a nova para a mesma pasta, confere o SHA-256 e abre |
 | `PokeHubIdle-<versão>.AppImage` ou `pokeidle-hub_<versão>_amd64.deb` | Linux. Precisa do chaveiro do sistema (GNOME Keyring ou KWallet) para guardar as contas cifradas |
 
-**O Windows pode mostrar "O Windows protegeu o computador"**: o instalador ainda não tem assinatura digital paga. Clique em **Mais informações › Executar assim mesmo**. O código está todo aqui no repositório para quem quiser conferir.
+**O Windows pode mostrar "O Windows protegeu o computador"** (SmartScreen): o instalador ainda não tem assinatura digital paga. Clique em **Mais informações › Executar assim mesmo**. O código está todo aqui no repositório para quem quiser conferir.
 
 **Atualização automática** (só a versão instalada): o hub confere as versões a cada 6 horas, baixa a nova em segundo plano, confere o arquivo pelo resumo SHA-512 publicado junto e mostra o botão **Atualizar para…** no topo. Ela também instala sozinha quando você fecha o hub.
 
@@ -87,7 +125,7 @@ A sessão vale como senha: fica só neste PC, cifrada no seu usuário do Windows
 
 ## Lives
 
-As lives vêm **desligadas**. Para ligar, aperte **Ligar as lives** (ou o botão **Lives** no alto da coluna) e confirme o aviso.
+As lives vêm **desligadas**. Para usar em mais de uma conta (1.2), abra **Lives nas outras contas** embaixo das telinhas: ligue a conta, veja a memória estimada e entre na Twitch e na Kick dela (login separado). **A Kick fica presa à conta do jogo para sempre** depois de vinculada: use a Kick certa. Para ligar, aperte **Ligar as lives** (ou o botão **Lives** no alto da coluna) e confirme o aviso.
 
 **Antes de ligar, leia:** os termos da [Twitch](https://www.twitch.tv/p/legal/terms-of-service/) e da [Kick](https://kick.com/terms-of-service) proíbem acessar o site por meios automatizados, e a Kick também proíbe inflar métricas. Assistir pelo hub pode ser visto assim, e os pontos ou a conta da plataforma podem ser punidos. O risco é para a conta da Twitch e da Kick, não para a do PokeIdle.
 

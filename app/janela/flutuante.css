@@ -45,3 +45,11 @@ body[data-modo="faixa"] .fl-faixa { display: flex; flex: 1; min-width: 0; height
 .fl-faixa-bt { -webkit-app-region: no-drag; display: flex; align-items: center; gap: 12px; padding: 0 8px; min-width: 0; white-space: nowrap; overflow: hidden; border-radius: 6px; }
 .fl-faixa-bt:hover { background: rgba(255, 255, 255, .08); }
 .fl-faixa-bt span:first-child { font-weight: 700; }
+/* 1.2: contas agrupadas pela área de farm, com as colunas que você escolheu */
+.fl-conta { grid-template-columns: 10px minmax(0, 1fr) repeat(3, auto); }
+.fl-grupo > ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.fl-area { display: flex; align-items: baseline; gap: 6px; margin: 4px 2px 2px; font-size: 11.5px; font-weight: 700; color: var(--texto-suave); }
+.fl-area small { font-weight: 400; }
+.fl-area::before { content: ''; width: 3px; height: 11px; border-radius: 2px; background: var(--verde); align-self: center; }
+.fl-area[data-area="boss"]::before { background: var(--ambar); }
+.fl-area[data-area="outland"]::before { background: #9b7be0; }
