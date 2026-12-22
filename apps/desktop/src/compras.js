@@ -1,8 +1,9 @@
 // Compras pelo hub: no Mercado da Comunidade (um anúncio, ou "Comprar em quantidade" de um item) e na loja de
 // ouro do jogo (poções, revives e pokébolas). Sem Electron, para dar para testar.
 //
-// Regras que valem para todas: cada compra sai só do seu clique na tela do hub (o Guardião confere), com os
-// mesmos pedidos da tela oficial; o hub nunca compra sozinho no Mercado. Em Gemas, só com a opção ligada nas
+// Regras que valem para todas: cada compra sai do seu clique na tela do hub ou de uma regra que você criou na
+// compra automática (compra-automatica.js, só em ouro, desligada por padrão). O Guardião confere, e os pedidos
+// são os mesmos da tela oficial. Em Gemas, só com a opção ligada nas
 // Preferências. O anúncio em retenção (os 2 min depois de anunciar ou mudar o preço) não é comprado: o botão
 // espera o contador zerar, como na tela do jogo. Se a conta pede o código de duas etapas para comprar no RMT,
 // o hub não mexe no código: a compra termina na janela do jogo.
@@ -113,10 +114,10 @@ export class RegistroDeCompras {
     this.seq = this.lista.reduce((m, x) => Math.max(m, inteiro(x.n)), 0);
   }
 
-  anotar({ nick, tipo, descricao, moeda = 'gold', valor = 0, qtd = 1, anuncioId = null, itemId = null, vendedor = null, daCasa = false }) {
+  anotar({ nick, tipo, descricao, moeda = 'gold', valor = 0, qtd = 1, anuncioId = null, itemId = null, vendedor = null, daCasa = false, regra = null }) {
     const r = {
       n: ++this.seq, em: this.agora(), nick, tipo, descricao: String(descricao ?? '').slice(0, 80), moeda, valor: inteiro(valor), qtd: inteiro(qtd),
-      anuncioId, itemId, vendedor, daCasa: !!daCasa, estado: 'enviada', detalhe: null,
+      anuncioId, itemId, vendedor, daCasa: !!daCasa, regra, estado: 'enviada', detalhe: null,
     };
     this.lista.unshift(r);
     if (this.lista.length > MAX_REGISTROS) this.lista.length = MAX_REGISTROS;
@@ -146,6 +147,8 @@ export class RegistroDeCompras {
   aoEvento(nick, e = {}) {
     if (e.k === 'marketComprado') {
       const r = this.achar(nick, (x) => x.tipo === 'anuncio' && (e.id == null || Number(x.anuncioId) === Number(e.id)))
+        // O jogo confirmou um anúncio que o hub tinha dado como recusado: vale a confirmação.
+        ?? (e.id == null ? null : this.lista.find((x) => x.nick === nick && x.tipo === 'anuncio' && ['recusada', 'perdeu'].includes(x.estado) && Number(x.anuncioId) === Number(e.id) && this.agora() - x.em < RESPOSTA_TARDIA_MS) ?? null)
         ?? (e.id == null ? this.pendentes(nick).filter((x) => x.tipo === 'anuncio').at(-1) ?? null : null); // sem id: só o que ainda espera
       return this.fechar(r, 'comprada', e.trancado ? 'chegou na Coleção' : null, e.descricao ? { descricao: String(e.descricao).slice(0, 80) } : {});
     }
@@ -157,9 +160,11 @@ export class RegistroDeCompras {
       return this.fechar(r, estado, e.motivo ? MOTIVOS_LOTE[e.motivo] ?? null : null, { qtdComprada: qtd, valor: qtd > 0 ? inteiro(e.total) : 0, anuncios: inteiro(e.anuncios), vendedores: inteiro(e.vendedores) });
     }
     if (e.k === 'mktSorteio') {
-      const r = this.achar(nick, (x) => x.tipo === 'anuncio' && Number(x.anuncioId) === Number(e.id));
+      // Entrou no sorteio: o aviso de recusa que chegou antes, sem dizer de qual anúncio, não era deste.
+      const r = this.achar(nick, (x) => x.tipo === 'anuncio' && Number(x.anuncioId) === Number(e.id))
+        ?? this.lista.find((x) => x.nick === nick && x.semId && x.estado === 'recusada' && Number(x.anuncioId) === Number(e.id) && this.agora() - x.em < RESPOSTA_TARDIA_MS) ?? null;
       if (!r) return null;
-      if (e.fase === 'entrou') { r.estado = 'sorteio'; return r; }
+      if (e.fase === 'entrou') { Object.assign(r, { estado: 'sorteio', detalhe: null, semId: false }); return r; }
       if (e.fase === 'fim' && !e.ok) return this.fechar(r, e.perdeu ? 'perdeu' : 'recusada', e.perdeu ? 'outro jogador levou no sorteio' : textoDaRecusa(e.msg));
       return null;
     }
@@ -170,11 +175,15 @@ export class RegistroDeCompras {
     return null;
   }
 
-  /** Recusa do jogo (mensagem de erro com chave do Mercado) para a compra mais antiga sem resposta da conta. */
+  /**
+   * Recusa do jogo (mensagem de erro com chave do Mercado), que vem sem dizer de qual compra é: vale para a mais
+   * antiga que ainda não teve resposta nenhuma. A que já entrou no sorteio tem o fim avisado pelo próprio sorteio.
+   * `semId` marca a dúvida: a compra automática segura o limite mais um pouco antes de liberar.
+   */
   aoAviso(nick, chave) {
     if (!/^(market|teto)\./.test(String(chave ?? ''))) return null;
-    const r = this.achar(nick, (x) => this.agora() - x.em < ESPERA_RESULTADO_MS);
-    return this.fechar(r, 'recusada', textoDaRecusa(chave));
+    const r = this.achar(nick, (x) => x.estado === 'enviada' && this.agora() - x.em < ESPERA_RESULTADO_MS);
+    return this.fechar(r, 'recusada', textoDaRecusa(chave), { semId: true });
   }
 
   /** Compras sem resposta há mais de 1 min viram "sem resposta" (confira no jogo). */

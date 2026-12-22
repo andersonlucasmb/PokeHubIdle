@@ -28,6 +28,7 @@ bateria. A partir daí ele mostra, calcula e avisa:
 - **Diz onde caçar:** as hunts liberadas em ordem de XP, ouro, shiny ou drops da Outland, com o risco de cada uma.
 - **Avisa quando precisa de você:** conta que caiu, verificação de humano, estoque acabando, Depot cheio, shiny.
 - **Reabastece poções e bolas** com ouro, dentro do limite que você definir.
+- **Compra no Mercado pelas suas regras:** o item ou o pokémon, até o preço que você marcar. Vem desligado e só gasta ouro.
 - **Abre lives da Twitch e da Kick** para juntar pontos de canal. Vem desligado; veja o [aviso](#lives-da-twitch-e-da-kick).
 
 São dois apps, com funções diferentes:
@@ -39,6 +40,7 @@ São dois apps, com funções diferentes:
 | Reabastecer poções e bolas | ✔ | ✔ |
 | Lives | ✔ | ✔ |
 | Mercado, preços e simulador de anúncio | ✔ | |
+| Compra automática no Mercado, pelas suas regras | ✔ | |
 | Finanças, histórico e galeria de shinies | ✔ | |
 | Avisos no Discord e no Telegram | ✔ | |
 | Votar, Passe de Batalha, Torre e Guerra de Guilds | ✔ | |
@@ -102,7 +104,7 @@ vale sempre o que está no site.
 
 - Entrar na conta, resolver captcha ou responder à verificação de humano por você.
 - Gastar diamantes.
-- Comprar no Mercado sem o seu clique em Confirmar, ou anunciar por você.
+- Comprar no Mercado por conta própria: ou é o seu clique, ou é uma regra que você criou e ligou. Anunciar, nunca.
 - Resgatar pontos de canal da Twitch ou da Kick por você.
 - Passar de 4 contas, ou esconder a sua conexão.
 

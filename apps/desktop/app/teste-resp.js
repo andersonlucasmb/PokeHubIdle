@@ -23,6 +23,8 @@ const ESTADOS = {
   'conta-relogios': "document.querySelector('[data-acao=\"conta:relogios\"]').click();",
   mercado: "document.querySelector('[data-acao=\"mercado\"]').click();",
   'mercado-pokemon': "document.querySelector('[data-acao=\"mercado-pokemon\"]').click();",
+  'mercado-auto': "document.querySelector('[data-acao=\"mercado-auto\"]').click();",
+  'mercado-auto-pokemon': "document.querySelector('[data-acao=\"mercado-auto\"]').click(); await new Promise(r => setTimeout(r, 900)); const t = document.getElementById('ca-tipo'); t.value = 'pokemon'; t.dispatchEvent(new Event('change', { bubbles: true }));",
   prefs: "document.querySelector('[data-acao=\"prefs\"]').click();",
   registro: "document.querySelector('[data-acao=\"registro\"]').click();",
   automacoes: "document.getElementById('abrir-auto').click();",

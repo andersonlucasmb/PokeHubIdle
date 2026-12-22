@@ -215,6 +215,15 @@ export class Sessao extends EventEmitter {
     try { this.ws?.close(); } catch { /* já fechada */ }
   }
 
+  // Diferença entre o relógio do PC e o do jogo: a retenção de um anúncio acaba na hora do jogo.
+  acertarRelogio(servidorAgora) {
+    const s = Number(servidorAgora);
+    if (s > 1e12) this.desvioDoRelogio = this.agora() - s;
+  }
+
+  // Quando o jogo mandou o ouro da conta pela última vez (a compra automática não confia num saldo antigo).
+  anotarSaldo(estado) { if (estado?.gold != null) this.saldoEm = this.agora(); }
+
   aoMensagem(ws, dados) {
     if (this.ws !== ws) return;
     let m;
@@ -262,18 +271,24 @@ export class Sessao extends EventEmitter {
         clearTimeout(this.timers.estavel);
         this.timers.estavel = setTimeout(() => { this.tentativas = 0; }, this.t.estavel);
         this.timers.estavel?.unref?.();
+        this.acertarRelogio(m.servidorAgora ?? m.estado?.servidorAgora);
         this.conta = this.mesclar(m.estado ?? null);
+        this.anotarSaldo(m.estado);
         this.mudar('online');
         this.emit('welcome', { nick: this.nick, mensagem: m });
         return;
       case 'estado':
+        this.acertarRelogio(m.estado?.servidorAgora ?? m.servidorAgora);
         this.conta = this.mesclar(m.estado ?? m);
+        this.anotarSaldo(m.estado ?? m);
         return;
       case 'market':
         // Regras do anúncio que o jogo manda (diária do anúncio de pokémon e dias): para o simulador do hub.
         if (m.taxaDiaria != null || m.diasMax != null) this.regrasMercado = { taxaDiaria: m.taxaDiaria ?? null, diasMin: m.diasMin ?? null, diasMax: m.diasMax ?? null };
         // Resposta da leitura do mercado (market.itens): só o resumo de preços interessa ao hub.
         if (m.aba === 'itens') this.emit('mercado', { nick: this.nick, resumo: m.resumo ?? {}, medias: m.medias ?? {}, em: this.agora() });
+        // Anúncios de um item (market.item): para a compra automática por regra.
+        if (m.aba === 'item') this.emit('mercadoItem', { nick: this.nick, itemId: Number(m.itemId) || 0, moeda: m.moeda ?? 'gold', linhas: Array.isArray(m.linhas) ? m.linhas : [] });
         // Tabela de Preços (market.historicoGlobal): vendas reais de pokémon dos últimos 30 dias.
         // Vitrine de pokémon (market.listar): anúncios abertos, uma página por vez.
         if (m.aba === 'vitrine' && Array.isArray(m.linhas)) this.anotarCampos('anuncio', m.linhas[0]);

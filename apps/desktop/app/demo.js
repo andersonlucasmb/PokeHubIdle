@@ -1,3 +1,4 @@
+import { nomeDaRegra, normalizarConfig as normalizarCompraAuto } from '../src/compra-automatica.js';
 import { readFileSync } from 'node:fs';
 import { ordenarVitrine } from '../src/mercado-potencial.js';
 import { LivroCaixa } from '../src/livro-caixa.js';
@@ -688,4 +689,28 @@ export function precificarDemo(nick = null) {
   });
   linhas.sort((a, b) => (b.gold?.valor ?? -1) - (a.gold?.valor ?? -1) || (b.orb?.valor ?? -1) - (a.orb?.valor ?? -1) || b.nota - a.nota);
   return { ok: true, nick: nick ?? 'Treinador', linhas, total: linhas.length, mostrados: linhas.length, fora: { lendario: 1, inicial: 1, nivel: 14, nota: 22 }, monitor: true, fila: 3 };
+}
+
+let compraAutoDemoConfig = null;
+export function compraAutoDemo(config = null) {
+  const agora = Date.now();
+  compraAutoDemoConfig ??= {
+    ativo: true, ouroMaxPorDia: 5_000_000, reservaOuro: 2_000_000,
+    regras: [
+      { id: 'r1', tipo: 'item', itemId: 23, nome: 'Cocoon Stone', nick: 'Treinador', teto: 3500, qtd: 200, ligada: true },
+      { id: 'r2', tipo: 'pokemon', shiny: true, p5: false, notaMin: 5, semOutland: true, nick: 'Treinador', teto: 900_000, qtd: 2, ligada: true },
+    ],
+  };
+  if (config) compraAutoDemoConfig = normalizarCompraAuto(config);
+  const { catalogo } = mercadoDemo();
+  const estados = ['agendada', 'procurando', 'procurando'];
+  return {
+    ok: true, config: compraAutoDemoConfig, principal: 'Treinador', catalogo,
+    regras: compraAutoDemoConfig.regras.map((r, i) => ({ ...r, rotulo: nomeDaRegra(r), comprados: r.id === 'r1' ? 64 : 0, emVoo: 0, preso: r.id === 'r1', contaFora: false, preco: 3200, estado: !r.ligada ? 'pausada' : compraAutoDemoConfig.ativo ? estados[i] ?? 'procurando' : 'desligada' })),
+    contas: [{ nick: 'Treinador', ouro: 169_800_000, gastoHoje: 204_800, pedeCodigo: false }, { nick: 'Segunda', ouro: 4_200_000, gastoHoje: 0, pedeCodigo: false }],
+    historico: [
+      { n: 9, em: agora - 6 * 60_000, nick: 'Treinador', descricao: '64× Cocoon Stone', valor: 204_800, estadoTexto: 'comprada' },
+      { n: 8, em: agora - 21 * 60_000, nick: 'Treinador', descricao: 'Shiny Eevee nível 55', valor: 850_000, estadoTexto: 'perdeu no sorteio' },
+    ],
+  };
 }

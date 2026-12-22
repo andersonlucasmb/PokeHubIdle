@@ -58,6 +58,7 @@ import { escreverSeguro } from '../src/arquivos.js';
 import { AbatesParados, definirMeta, normalizarMetas, progressoDaMeta, proximaHunt, resumoDoBonusXp } from '../src/painel-extras.js';
 import { COMANDO_WINDOWS, adaptadoresDoLinux, adaptadoresDoWindows, avaliarVpn, textoDoAvisoVpn } from '../src/vpn.js';
 import { extrasDoPokemon, precoParaReceber, simularAnuncio, sugestaoDeAnuncio, tendenciaDaEspecie, valorDosExtras } from '../src/precificador.js';
+import { CompraAutomatica, nomeDaRegra } from '../src/compra-automatica.js';
 import { avisoDaCompra, ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote } from '../src/compras.js';
 import { LINK_DISCORD, RegistroDiscord, TEXTO_SITUACAO, codigoValido, ehAvisoDoDiscord, normalizarCodigo } from '../src/resgate-discord.js';
 import { Bandeja, notificar } from './bandeja.js';
@@ -313,6 +314,7 @@ function iniciarNucleo() {
   hub.on('mercadoHistorico', (e) => receberPrecosPk(e));
   hub.on('mercadoVitrine', (e) => receberVitrine(e));
   hub.on('mercadoCotacao', (e) => receberCotacao(e));
+  hub.on('mercadoItem', (e) => receberItemDoMercado(e));
   hub.on('convite', (e) => receberConvite(e));
   hub.on('avisoJogo', (e) => receberAvisoDoJogo(e));
   // Verificação de humano: avisa na hora (a rodada de avisos também lembra enquanto estiver pendente).
@@ -538,7 +540,7 @@ function rodadaReabastecer() {
 
 // ---------- compras pelo hub: Mercado da Comunidade e loja de ouro ----------
 // Toda compra sai do seu clique (o Guardião só deixa passar market.comprar e market.comprarLote logo depois
-// dele), com os mesmos pedidos da tela oficial. Em Gemas, só com a opção ligada em Preferências > Compras.
+// dele) ou de uma regra sua da compra automática, com os mesmos pedidos da tela oficial. Em Gemas, só com a opção ligada em Preferências > Compras.
 const ARQUIVO_COMPRAS = join(PASTA_DADOS, 'compras.json');
 const compras = new RegistroDeCompras(lerJsonDe(ARQUIVO_COMPRAS, []));
 const salvarCompras = () => { try { escreverSeguro(ARQUIVO_COMPRAS, JSON.stringify(compras.paraSalvar())); } catch { /* sem disco */ } };
@@ -653,10 +655,98 @@ function receberResultadoDeCompra(nick, e) {
   if (!r) return;
   salvarCompras();
   lancarCompra(r);
+  if (compraAuto.aoFechar(r)) salvarCompraAuto();
   log(`${nick}: compra no Mercado (${r.descricao}): ${TEXTO_ESTADO[r.estado] ?? r.estado}${r.detalhe ? ` (${r.detalhe})` : ''}`);
+  if (r.regra && !['comprada', 'codigo'].includes(r.estado)) return; // sorteio perdido por uma regra: só no registro
   const aviso = avisoDaCompra(r);
   if (aviso) mostrarAviso(aviso);
 }
+// ---------- compra automática no Mercado: regras suas, só em ouro, desligada por padrão ----------
+const ARQUIVO_COMPRA_AUTO = join(PASTA_DADOS, 'compra-automatica.json');
+const compraAuto = new CompraAutomatica(lerJsonDe(ARQUIVO_COMPRA_AUTO, {}));
+const salvarCompraAuto = () => { try { escreverSeguro(ARQUIVO_COMPRA_AUTO, JSON.stringify(compraAuto.paraSalvar())); } catch { /* sem disco */ } };
+const FOLGA_PARA_LER = 4; // comandos livres no minuto que a leitura deixa para a compra e o resto do hub
+
+const contextoDaCompraAuto = (nick) => {
+  const mod = caca.jogo?.mod;
+  const especies = caca.jogo?.especies;
+  return { minhasContas: minhasContas(), desvio: hub?.sessoes.get(nick)?.desvioDoRelogio ?? 0, notaDe: (f) => notaNaEvolucaoFinal(f, { mod, especies })?.atual ?? null };
+};
+function receberItemDoMercado(e) { compraAuto.receberItem(e, contextoDaCompraAuto(e.nick)); }
+
+function enviarPorRegra({ nick, anuncio, qtd, regra }) {
+  if (regra.tipo === 'pokemon' && tetoDaConta(hub.sessoes.get(nick)?.conta)?.nivelColecao === 'cheio') return { ok: false, motivo: 'a Coleção desta conta está cheia' };
+  const agora = Date.now() - (hub.sessoes.get(nick)?.desvioDoRelogio ?? 0); // a retenção acaba na hora do jogo
+  const p = pedidoDoAnuncio(anuncio, { saldo: saldoDe(nick, 'gold'), qtd, agora });
+  if (!p.ok) return { ok: false, motivo: p.motivo, tentar: p.retencaoMs > 0 };
+  if (hub.guardiao.folga(nick) < 1) return { ok: false, motivo: 'limite de comandos por minuto', tentar: true };
+  // Um pedido por vez em cada conta: a recusa do jogo não diz de qual anúncio é.
+  if (compras.pendentes(nick).some((r) => r.estado === 'enviada' && Date.now() - r.em < 10_000)) return { ok: false, motivo: 'esperando a resposta da compra anterior', tentar: true };
+  hub.guardiao.autorizarRegra(nick, p.msg);
+  const d = hub.comando(nick, p.msg);
+  if (!d.ok) return d;
+  const r = compras.anotar({ nick, tipo: 'anuncio', descricao: `${regra.tipo === 'item' ? `${p.msg.qtd.toLocaleString('pt-BR')}× ` : ''}${anuncio.nome}`, moeda: 'gold', valor: p.total, qtd: p.msg.qtd, anuncioId: anuncio.id, itemId: regra.itemId ?? null, vendedor: anuncio.vendedor, regra: regra.id });
+  salvarCompras();
+  log(`${nick}: compra automática enviada (${nomeDaRegra(regra)}): ${r.descricao} por ${p.total.toLocaleString('pt-BR')} de ouro`);
+  return { ok: true, n: r.n };
+}
+
+// A cada segundo: faz os pedidos cuja retenção acabou e, no ritmo do monitor (uma leitura a cada 5 s no total,
+// 10 s por conta), a próxima leitura que as regras pedem.
+function rodadaCompraAuto(agora = Date.now()) {
+  if (!hub || modoDemo) return;
+  hub.guardiao.compraAutomatica = compraAuto.config.ativo;
+  if (!compraAuto.config.ativo || hub.guardiao.parado) return;
+  const feitos = compraAuto.disparar({
+    minhasContas: minhasContas(),
+    contaDe: (nick) => {
+      const motivo = conferirContaParaComprar(nick);
+      if (motivo) return { motivo };
+      const saldoEm = hub.sessoes.get(nick)?.saldoEm ?? 0;
+      // Compra sua, pelo clique, que o saldo do jogo ainda não mostra.
+      const suas = compras.lista.filter((r) => r.nick === nick && !r.regra && r.moeda === 'gold' && (['enviada', 'sorteio'].includes(r.estado) || (['comprada', 'parcial', 'sem-resposta'].includes(r.estado) && (r.fimEm ?? 0) >= saldoEm))).reduce((s, r) => s + r.valor, 0);
+      return { ouro: saldoDe(nick, 'gold') - suas, saldoEm };
+    },
+    enviar: enviarPorRegra,
+  });
+  if (feitos.length) salvarCompraAuto();
+  for (const f of feitos) if (!f.ok) log(`Compra automática (${nomeDaRegra(f.regra)}): não comprou ${f.anuncio.nome} por ${f.anuncio.preco.toLocaleString('pt-BR')} (${f.motivo})`);
+  const lendoVitrine = potencial.esperando && agora - potencial.esperando.em < potencial.esperaMs;
+  if ((compraAuto.proximoEm() ?? 1e9) < 1_500 || lendoVitrine || agora - avaliador.ultimoEnvio < INTERVALO_PK_MS) return;
+  // Com o monitor ligado, uma em cada três leituras fica para ele.
+  if (mercado.config.ativo && avaliador.seguidasDaRegra >= 2 && agora - avaliador.ultimoEnvio < INTERVALO_PK_MS + 12_000) return;
+  const nick = nickDoMercado(agora);
+  if (!nick || hub.guardiao.folga(nick) <= FOLGA_PARA_LER) return;
+  const leitura = compraAuto.proximaLeitura();
+  if (!leitura) return;
+  const seguidas = avaliador.seguidasDaRegra ?? 0;
+  anotarLeitura(nick, agora);
+  avaliador.seguidasDaRegra = seguidas >= 2 ? 1 : seguidas + 1;
+  if (hub.comando(nick, leitura.msg).ok) compraAuto.leituraEnviada(leitura, nick);
+}
+
+function estadoDaCompraAuto() {
+  const contas = minhasContas();
+  return {
+    ok: true,
+    config: compraAuto.config,
+    regras: compraAuto.resumo().map((r) => ({ ...r, preso: r.itemId ? presoNaCompra(r.itemId) : false, contaFora: hub?.sessoes.get(r.nick)?.status !== 'online' })),
+    contas: contas.map((nick) => ({ nick, ouro: saldoDe(nick, 'gold'), gastoHoje: compraAuto.gastoHoje(nick), pedeCodigo: pedeCodigoNaCompra.has(nick) })),
+    principal: contaPrincipal(),
+    historico: compras.lista.filter((r) => r.regra).slice(0, 15).map(comTextoDoEstado),
+    catalogo: estadoMercado().catalogo,
+  };
+}
+function salvarRegrasDaCompraAuto(config) {
+  const antes = compraAuto.config.ativo;
+  const contas = new Set(minhasContas());
+  const nova = compraAuto.salvarConfig({ ...config, regras: (Array.isArray(config?.regras) ? config.regras : []).filter((r) => contas.has(r?.nick) || compraAuto.regra(r?.id)) });
+  salvarCompraAuto();
+  if (hub) hub.guardiao.compraAutomatica = nova.ativo;
+  if (antes !== nova.ativo) log(`Compra automática no Mercado ${nova.ativo ? 'ligada' : 'desligada'}`);
+  return estadoDaCompraAuto();
+}
+
 // Compra que o jogo confirmou vira saída no livro-caixa (com a quantidade, para o lucro de quando vender).
 function lancarCompra(r) {
   if (!r || !['comprada', 'parcial'].includes(r.estado) || !(r.valor > 0)) return;
@@ -773,13 +863,14 @@ function receberAvisoDoJogo({ nick, chave, params }) {
   const r = compras.aoAviso(nick, chave);
   if (r) {
     salvarCompras();
+    if (compraAuto.aoFechar(r)) salvarCompraAuto();
     log(`${nick}: compra no Mercado (${r.descricao}): ${TEXTO_ESTADO[r.estado]}${r.detalhe ? ` (${r.detalhe})` : ''}`);
   }
 }
 
 function rodadaCompras() {
   const mexidas = compras.vencer();
-  if (mexidas.length) { salvarCompras(); for (const r of mexidas) { log(`${r.nick}: compra no Mercado (${r.descricao}): sem resposta do jogo; confira no Mercado do jogo`); const aviso = avisoDaCompra(r); if (aviso) mostrarAviso(aviso); } }
+  if (mexidas.length) { salvarCompras(); if (mexidas.filter((r) => compraAuto.aoFechar(r)).length) salvarCompraAuto(); for (const r of mexidas) { log(`${r.nick}: compra no Mercado (${r.descricao}): sem resposta do jogo; confira no Mercado do jogo`); const aviso = avisoDaCompra(r); if (aviso) mostrarAviso(aviso); } }
   const antes = JSON.stringify(resgates.lista.slice(0, 5));
   resgates.vencer();
   if (JSON.stringify(resgates.lista.slice(0, 5)) !== antes) salvarResgates();
@@ -849,13 +940,17 @@ function salvarMercado() {
 function pedirMercado(nick = null) {
   const alvo = nick ?? [...hub.sessoes.entries()].find(([, s]) => s.status === 'online')?.[0];
   if (!alvo) return { ok: false, motivo: 'nenhuma conta online pela conexão leve (com a tela do jogo aberta ela fica pausada)' };
-  ultimaLeituraPorConta.set(alvo, Date.now());
+  anotarLeitura(alvo, Date.now());
   const d = hub.comando(alvo, { t: 'market.itens' });
   mercado.pedidoEm = Date.now();
   mercado.ultimoPedidoOk = d.ok;
   return d;
 }
-function receberMercado({ resumo, medias, em }) {
+function receberMercado({ nick, resumo, medias, em }) {
+  const daCompraAuto = compraAuto.espera('itens', nick);
+  compraAuto.receberResumo(resumo);
+  // Leitura pedida pela compra automática (a cada 30 s): o monitor só aproveita no intervalo dele.
+  if (daCompraAuto && (!mercado.config.ativo || em - (mercado.precos.em || 0) < mercado.config.aCadaMin * 60_000)) return;
   // O hub só pede de 5 em 5 min; se o jogo mandar de novo logo em seguida, ignora (economiza disco).
   if (em - (mercado.precos.em || 0) < 30_000) return;
   const linhas = linhasDoMercado(resumo, medias);
@@ -900,6 +995,7 @@ const ARQUIVO_POTENCIAL = join(PASTA_DADOS, 'mercado-potencial.json');
 const potencial = new VarreduraPotencial();
 try { potencial.carregar(JSON.parse(readFileSync(ARQUIVO_POTENCIAL, 'utf8'))); } catch { /* primeira vez */ }
 function receberVitrine(e) {
+  if (compraAuto.espera('vitrine', e.nick)) { compraAuto.receberVitrine(e, contextoDaCompraAuto(e.nick)); return; }
   const mod = caca.jogo?.mod;
   const especies = caca.jogo?.especies;
   if (!potencial.receber(e, (a) => notaNaEvolucaoFinal(a.ficha, { mod, especies }))) return;
@@ -946,10 +1042,11 @@ const nickDoMercado = (agora = Date.now()) => {
   const prontas = contasDoMercado().filter((n) => agora - (ultimaLeituraPorConta.get(n) ?? 0) >= INTERVALO_POR_CONTA_MS);
   return prontas.sort((a, b) => (ultimaLeituraPorConta.get(a) ?? 0) - (ultimaLeituraPorConta.get(b) ?? 0))[0] ?? null;
 };
-const anotarLeitura = (nick, agora) => { avaliador.ultimoEnvio = agora; ultimaLeituraPorConta.set(nick, agora); };
+const anotarLeitura = (nick, agora) => { avaliador.ultimoEnvio = agora; avaliador.seguidasDaRegra = 0; ultimaLeituraPorConta.set(nick, agora); };
 // Intervalo efetivo entre leituras com as contas online agora (para a janela mostrar).
 const intervaloDoRadarMs = () => Math.max(INTERVALO_PK_MS, INTERVALO_POR_CONTA_MS / Math.max(1, contasDoMercado().length));
 function varrerVitrine(nick, agora, msgPronta = null) {
+  if (compraAuto.espera('vitrine', nick)) { potencial.esperando = null; return; } // a resposta que vem é da compra automática: tenta na próxima vez
   const msg = msgPronta ?? potencial.proximoPedido(agora);
   if (!msg) return;
   anotarLeitura(nick, agora);
@@ -1324,7 +1421,10 @@ function rodadaVoltaHunt() {
 function rodadaMercado() {
   if (!hub || modoDemo || !mercado.config.ativo) return;
   if (Date.now() - mercado.pedidoEm < mercado.config.aCadaMin * 60_000) return;
-  const d = pedirMercado();
+  // No mesmo ritmo das outras leituras: espera a vez (5 s no total, 10 s por conta).
+  const alvo = Date.now() - avaliador.ultimoEnvio < INTERVALO_PK_MS ? null : nickDoMercado();
+  if (!alvo && contasDoMercado().length) return;
+  const d = pedirMercado(alvo);
   if (!d.ok && mercado.ultimoMotivo !== d.motivo) log(`Mercado: leitura não saiu (${d.motivo})`);
   mercado.ultimoMotivo = d.ok ? null : d.motivo;
 }
@@ -2089,6 +2189,8 @@ function registrarAcoes() {
     for (const p of [particaoDoVoto(nick), particaoDasLives('twitch', nick), particaoDasLives('kick', nick)]) await session.fromPartition(p).clearStorageData().catch(() => {});
     if (Array.isArray(reab.config.contas)) { reab.config.contas = reab.config.contas.filter((n) => n !== nick); salvarReab(); }
     reabPendentes.delete(nick);
+    compraAuto.salvarConfig({ ...compraAuto.config, regras: compraAuto.config.regras.filter((r) => r.nick !== nick) });
+    salvarCompraAuto();
     log(`Conta ${nick} removida do hub (${restantes} de 4). A conta no jogo não foi alterada.`);
     atualizarJanela().catch(() => {});
     return { ok: true, restantes };
@@ -2625,6 +2727,14 @@ function registrarAcoes() {
     if (Date.now() - mercado.pedidoEm < 30_000) return { ok: false, motivo: 'acabou de ler; espere uns segundos' };
     return pedirMercado();
   });
+  ipcMain.handle('compraAuto:ler', async () => (modoDemo ? (await import('./demo.js')).compraAutoDemo() : estadoDaCompraAuto()));
+  ipcMain.handle('compraAuto:salvar', async (_e, config) => (modoDemo ? (await import('./demo.js')).compraAutoDemo(config ?? {}) : salvarRegrasDaCompraAuto(config ?? {})));
+  ipcMain.handle('compraAuto:recontar', async (_e, id) => {
+    if (modoDemo) return (await import('./demo.js')).compraAutoDemo();
+    compraAuto.zerarContador(String(id));
+    salvarCompraAuto();
+    return estadoDaCompraAuto();
+  });
   // Compras pelo hub (Mercado da Comunidade e loja de ouro): cada uma sai só daqui, do seu clique.
   ipcMain.handle('compras:contexto', async () => (modoDemo ? (await import('./demo.js')).comprasDemo() : contextoDeCompras()));
   ipcMain.handle('compras:anuncio', async (_e, nick, id) => (modoDemo ? (await import('./demo.js')).compraDemo('anuncio') : comprarAnuncio(String(nick), id)));
@@ -2819,6 +2929,7 @@ app.whenReady().then(() => {
   if (prefs.flutuante.aberto && !process.env.HUB_TESTE_UI && !process.env.HUB_TESTE_RESP) abrirFlutuante();
   setInterval(() => { try { rodadaReabastecer(); } catch (e) { log(`Reabastecer: ${e.message}`); } }, 30_000);
   setInterval(() => { try { rodadaCompras(); } catch (e) { log(`Compras: ${e.message}`); } }, 10_000);
+  setInterval(() => { try { rodadaCompraAuto(); } catch (e) { log(`Compra automática: ${e.message}`); } }, 1_000);
   setInterval(() => { try { rodadaMercado(); } catch (e) { log(`Mercado: ${e.message}`); } }, 30_000);
   setInterval(() => { try { rodadaPrecosPk(); } catch (e) { log(`Tabela de Preços: ${e.message}`); } }, 2_000);
   setInterval(() => { try { rodadaVoltaHunt(); } catch (e) { log(`Volta à hunt: ${e.message}`); } }, 2_000);

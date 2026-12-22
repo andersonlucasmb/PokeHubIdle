@@ -2,12 +2,18 @@
 
 O PokeHubIdle tem dois apps, cada um com a sua numeração:
 
-- [**PC** (Windows e Linux)](#pc): versão atual **1.3.2**
+- [**PC** (Windows e Linux)](#pc): versão atual **1.4.0**
 - [**Celular** (Android)](#celular): versão atual **2.2.2**
 
 Para baixar, veja a página de [versões](https://github.com/andersonlucasmb/pokehubidle/releases). O mesmo texto aparece dentro dos apps, em **Novidades**.
 
 ## PC
+
+### [1.4.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/desktop-v1.4.0) · 22/12/2026
+
+- **Compra automática no Mercado:** crie regras com o item ou o pokémon (shiny, P5 ou por nota), o preço máximo, a quantidade e a conta, e o hub compra quando aparecer. Fica em Mercado > Compra automática.
+- Ela vem desligada e só gasta ouro, com limite por dia em cada conta e uma reserva que nunca é gasta. Gemas e diamantes, nunca.
+- O hub espera a retenção de 2 min do anúncio e entra no mesmo sorteio dos outros jogadores, então pode perder. Compra no Mercado não se desfaz: comece com valores baixos.
 
 ### [1.3.2](https://github.com/andersonlucasmb/pokehubidle/releases/tag/desktop-v1.3.2) · 22/12/2026
 

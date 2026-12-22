@@ -125,7 +125,7 @@ texto([
     '<b>A sessão vale como senha.</b> Fica só no seu PC, cifrada pelo sistema. Ninguém deve pedir que você cole comandos '
     'no Console do navegador ou envie a sua sessão: é golpe.',
     '<b>Limites do jogo:</b> até 4 contas por pessoa e 4 por rede. O hub recusa a 5ª conta.',
-    '<b>O hub nunca</b> gasta diamantes, nunca compra sozinho (a compra no Mercado sai só do seu clique em Confirmar; '
+    '<b>O hub nunca</b> gasta diamantes, só compra no Mercado com o seu clique ou por uma regra sua (a compra automática vem desligada; '
     'em Gemas, só com a opção ligada), nunca anuncia e não troca a hunt sem o seu clique '
     '(a não ser para voltar à mesma hunt depois de desmaiar, se você ligar).',
 ], MARGEM + col + 30, A - 90, col, ParagraphStyle('reg', parent=passo), numerar=False)
@@ -213,6 +213,14 @@ secao('11. Comprar no Mercado', 'Sempre com o seu clique em Confirmar', 'compra-
     'Aperte <b>Confirmar</b>. O hub manda o mesmo pedido da tela do jogo, respeitando a retenção de 2 min e o sorteio.',
     'Em Gemas, só com a opção ligada em <b>Preferências › Compras</b> (desligada por padrão).',
 ], 'O hub avisa quando o vendedor é uma conta sua. Se a conta pedir o código de duas etapas, a compra termina na janela do jogo.')
+
+secao('Compra automática', 'Regras suas, só em ouro. Vem desligada', 'mercado-auto', [
+    'Abra <b>Mercado › Compra automática</b> e marque o <b>ouro por dia</b> e quanto <b>nunca deixar abaixo</b>.',
+    'Em <b>Regra nova</b>, escolha o item (ou pokémon shiny, P5 ou por nota), o preço máximo, a quantidade e a conta.',
+    'Aperte <b>Criar regra</b> e ligue a chave no alto. O hub confere o Mercado a cada 30 s.',
+    'Anúncio novo fica 2 min em retenção: o hub espera e entra no mesmo sorteio dos outros jogadores. Pode perder.',
+    '<b>Pausar</b> segura uma regra; <b>Recomeçar</b> zera o contador para comprar de novo.',
+], 'Compra no Mercado não se desfaz. Comece com quantidade e limite baixos. Nunca usa Gemas nem diamantes.')
 
 secao('12. Precificar meus pokémon', 'Por quanto anunciar cada pokémon da conta', 'precos-meus', [
     'Abra <b>Mercado › Precificar meus pokémon</b> e escolha a conta.',

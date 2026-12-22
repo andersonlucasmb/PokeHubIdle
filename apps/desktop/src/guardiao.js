@@ -24,6 +24,8 @@ const VALIDADORES = {
   },
   // Leitura do mercado (a mesma que a tela oficial faz ao abrir o mercado): só consulta, sem campos extras.
   'market.itens': (m) => Object.keys(m).every((k) => k === 't'),
+  // Anúncios de UM item (só leitura): a consulta da tela ao clicar no item, para a compra automática por regra.
+  'market.item': (m) => inteiroPositivo(m.itemId) && MOEDAS.has(m.moeda) && so(m, ['t', 'itemId', 'moeda']),
   // Vender ao NPC um pokémon do Depot: o botão "Vender" do card no Market → Vender. Só um por pedido;
   // o "Vender todo o Depot" (shop.sellAllPokemons) nunca passa.
   'shop.sellPokemon': (m) => Number.isInteger(m.pokemonId) && m.pokemonId > 0 && Object.keys(m).every((k) => ['t', 'pokemonId'].includes(k)),
@@ -74,7 +76,8 @@ const VALIDADORES = {
   // Mercado da Comunidade, compra. Os mesmos pedidos da tela oficial: a cotação do "Comprar em quantidade"
   // (market.cotarLote, só leitura), a compra em quantidade com o teto de preço e de total que a cotação mostrou
   // (market.comprarLote) e a compra de um anúncio (market.comprar). As duas compras só passam com o seu clique
-  // na tela do hub (autorizar) e, em Gemas, só com a opção ligada nas Preferências.
+  // na tela do hub (autorizar) e, em Gemas, só com a opção ligada nas Preferências. A compra de um anúncio também
+  // passa por uma regra sua de compra automática (autorizarRegra), se ela estiver ligada e só em ouro.
   'market.cotarLote': (m) => m.tipo === 'item' && inteiroPositivo(m.itemId) && MOEDAS.has(m.moeda) && quantidade(m.qtd) &&
     inteiroPositivo(m.seq) && so(m, ['t', 'tipo', 'itemId', 'moeda', 'qtd', 'seq']),
   'market.comprarLote': (m) => m.tipo === 'item' && inteiroPositivo(m.itemId) && MOEDAS.has(m.moeda) && quantidade(m.qtd) &&
@@ -86,10 +89,12 @@ const VALIDADORES = {
   'convite.resgatar': (m) => typeof m.codigo === 'string' && /^[A-Z0-9]{10}$/.test(m.codigo) && so(m, ['t', 'codigo']),
 };
 
-// Pedidos que gastam ou resgatam: só saem logo depois de um clique seu na tela do hub, nunca de uma automação.
+// Pedidos que gastam ou resgatam: só saem logo depois de um clique seu na tela do hub. A única exceção é
+// market.comprar em ouro por uma regra que você criou na compra automática (desligada por padrão).
 export const PRECISAM_DE_CLIQUE = new Set(['market.comprar', 'market.comprarLote', 'convite.resgatar']);
 export const COMPRAS_NO_MERCADO = new Set(['market.comprar', 'market.comprarLote']);
 const VALIDADE_DO_CLIQUE_MS = 15_000;
+const VALIDADE_DA_REGRA_MS = 5_000;
 
 export class Guardiao {
   constructor({ comandosPorMinuto = 10, agora = () => Date.now() } = {}) {
@@ -100,6 +105,8 @@ export class Guardiao {
     this.registro = []; // últimas decisões, para o painel
     this.gemasLiberadas = false; // compras em Gemas no Mercado da Comunidade (Preferências; desligado por padrão)
     this.cliques = new Map(); // `${nick}|${tipo}` -> até quando vale o clique da tela
+    this.compraAutomatica = false; // compra por regra no Mercado (desligada por padrão; o hub liga com o seu botão)
+    this.porRegra = new Map(); // nick -> { msg, ate }: o pedido exato que uma regra pode mandar, uma vez
   }
 
   // A tela do hub autoriza UM pedido daquele tipo naquela conta (vale 15 s): é o seu clique em Comprar ou Resgatar.
@@ -119,6 +126,24 @@ export class Guardiao {
     const ate = this.cliques.get(chave);
     this.cliques.delete(chave);
     return ate != null && this.agora() <= ate;
+  }
+
+  // Uma regra da compra automática autoriza UM pedido exato (este anúncio, por este preço e quantidade), só em ouro.
+  autorizarRegra(nick, msg) {
+    if (!this.compraAutomatica || msg?.t !== 'market.comprar' || msg.moeda !== 'gold') return false;
+    this.porRegra.set(nick, { msg: JSON.stringify(msg), ate: this.agora() + VALIDADE_DA_REGRA_MS });
+    return true;
+  }
+
+  temRegra(nick, msg) {
+    const r = this.porRegra.get(nick);
+    return this.compraAutomatica && r != null && this.agora() <= r.ate && r.msg === JSON.stringify(msg);
+  }
+
+  // Quantos comandos ainda cabem neste minuto (a leitura do Mercado deixa folga para o resto).
+  folga(nick) {
+    const agora = this.agora();
+    return this.comandosPorMinuto - (this.historico.get(nick) ?? []).filter((t) => agora - t < 60_000).length;
   }
 
   // Confere se uma lista de contas cabe nas regras antes de qualquer conexão.
@@ -143,15 +168,17 @@ export class Guardiao {
   avaliar(nick, msg) {
     const tipo = msg?.t;
     let decisao;
+    const porRegra = PRECISAM_DE_CLIQUE.has(tipo) && this.temRegra(nick, msg);
     if (this.parado) decisao = { ok: false, motivo: 'Parar tudo está ligado' };
     else if (!Object.hasOwn(VALIDADORES, tipo)) decisao = { ok: false, motivo: `comando fora da lista: ${tipo}` };
     else if (!VALIDADORES[tipo](msg)) decisao = { ok: false, motivo: `formato diferente do da tela: ${tipo}` };
     else if (COMPRAS_NO_MERCADO.has(tipo) && msg.moeda === 'orb' && !this.gemasLiberadas) decisao = { ok: false, motivo: 'compra em Gemas desligada nas Preferências' };
-    else if (PRECISAM_DE_CLIQUE.has(tipo) && !this.temClique(nick, tipo)) decisao = { ok: false, motivo: `${tipo} só sai com o seu clique na tela do hub` };
+    else if (PRECISAM_DE_CLIQUE.has(tipo) && !porRegra && !this.temClique(nick, tipo)) decisao = { ok: false, motivo: `${tipo} só sai com o seu clique na tela do hub` };
     // O ritmo vem antes de gastar o clique: segurado pelo limite, o mesmo clique ainda vale os 15 s dele.
     else if (!this.dentroDoRitmo(nick)) decisao = { ok: false, motivo: 'limite de comandos por minuto' };
-    else if (PRECISAM_DE_CLIQUE.has(tipo) && !this.usarClique(nick, tipo)) decisao = { ok: false, motivo: `${tipo} só sai com o seu clique na tela do hub` };
-    else decisao = { ok: true, motivo: 'ok' };
+    else if (PRECISAM_DE_CLIQUE.has(tipo) && !porRegra && !this.usarClique(nick, tipo)) decisao = { ok: false, motivo: `${tipo} só sai com o seu clique na tela do hub` };
+    else decisao = { ok: true, motivo: porRegra ? 'ok (regra da compra automática)' : 'ok' };
+    if (porRegra && decisao.ok) this.porRegra.delete(nick);
     this.anotar(nick, tipo, decisao.ok, decisao.motivo);
     return decisao;
   }

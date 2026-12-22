@@ -39,4 +39,4 @@ Para abrir o app do PC com contas de mentira, use a variável de ambiente `HUB_D
 ## O que não entra
 
 O projeto segue os Termos do PokeIdle. Não aceitamos mudanças que façam login ou resolvam captcha pelo usuário, gastem
-diamantes, comprem no Mercado sem confirmação, usem VPN ou proxy, ou passem do limite de 4 contas.
+diamantes, comprem no Mercado fora do clique ou das regras do usuário, usem VPN ou proxy, ou passem do limite de 4 contas.

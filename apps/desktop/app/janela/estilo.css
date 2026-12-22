@@ -1546,3 +1546,10 @@ dl dd.dl-nota { margin: 0; font-size: 12px; line-height: 1.3; }
 @media (max-width: 1160px) {
   .estoque-item small, .nivel-rotulo { white-space: normal; overflow: visible; text-overflow: clip; }
 }
+
+/* Compra automática (aba do Mercado) */
+.ca-topo, .ca-nova { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0 8px; }
+.ca-topo input, .ca-nova input[type="number"], .ca-nova input[type="text"], .ca-nova input[type="search"] { width: 130px; font: inherit; font-size: 14px; color: var(--texto); background: var(--petroleo); border: 1px solid var(--linha); border-radius: 6px; padding: 4px 8px; }
+.ca-nova input[type="search"] { width: 220px; }
+.ca-nova input.ca-curto { width: 76px; }
+.mk-acoes .ca-pausar, .mk-acoes .ca-recontar { margin-right: 4px; }

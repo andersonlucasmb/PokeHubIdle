@@ -5,6 +5,14 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.4.0', data: '2026-12-22',
+    itens: [
+      'Compra automática no Mercado: crie regras com o item ou o pokémon (shiny, P5 ou por nota), o preço máximo, a quantidade e a conta, e o hub compra quando aparecer. Fica em Mercado > Compra automática.',
+      'Ela vem desligada e só gasta ouro, com limite por dia em cada conta e uma reserva que nunca é gasta. Gemas e diamantes, nunca.',
+      'O hub espera a retenção de 2 min do anúncio e entra no mesmo sorteio dos outros jogadores, então pode perder. Compra no Mercado não se desfaz: comece com valores baixos.',
+    ],
+  },
+  {
     versao: '1.3.2', data: '2026-12-22',
     itens: [
       'Votos: a página abre numa janela do hub ligada à conta com voto liberado, com o login dela. "No navegador" continua como opção.',

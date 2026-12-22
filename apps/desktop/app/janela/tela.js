@@ -1912,6 +1912,7 @@ function executarAcao(acao) {
   else if (tipo === 'registro') abrirRegistro();
   else if (tipo === 'mercado') abrirMercado('itens');
   else if (tipo === 'mercado-pokemon') abrirMercado('pokemon');
+  else if (tipo === 'mercado-auto') abrirMercado('auto');
   else if (tipo === 'prefs') abrirPrefs();
   else if (tipo === 'auto') abrirAutomacoes();
   else if (tipo === 'flutuante') alternarFlutuante();
@@ -2402,7 +2403,7 @@ $('conta-corpo').addEventListener('click', (e) => {
 // ---------- monitor do mercado ----------
 const mercadoDialogo = $('mercado');
 let mercadoDados = null;
-let mercadoAba = 'itens'; // 'itens' ou 'pokemon'
+let mercadoAba = 'itens'; // 'itens', 'pokemon' ou 'auto'
 let filtroVitrine = null; // filtro escolhido na aba Pokémon, vale no próximo "Ler agora"
 const FILTRO_VT = { moeda: '', soShiny: false, notaMin: '', outland: '' };
 const mesmoFiltro = (a, b) => a.moeda === b.moeda && !!a.soShiny === !!b.soShiny && String(a.notaMin ?? '') === String(b.notaMin ?? '') && (a.outland ?? '') === (b.outland ?? '');
@@ -2416,6 +2417,15 @@ const revendaTxt = (r) => {
 };
 function desenharMercado(d) {
   mercadoDados = d;
+  const auto = mercadoAba === 'auto';
+  for (const id of ['mercado-ativo', 'mercado-ler']) $(id).hidden = auto; // são do monitor, não da compra automática
+  $('mercado-intervalo').closest('label').hidden = auto;
+  $('mercado-titulo').textContent = auto ? 'Compra automática' : 'Monitor do mercado';
+  if (auto) {
+    for (const b of document.querySelectorAll('#mercado-abas [data-mk-aba]')) { b.setAttribute('aria-selected', String(b.dataset.mkAba === 'auto')); b.tabIndex = b.dataset.mkAba === 'auto' ? 0 : -1; }
+    carregarCompraAuto();
+    return;
+  }
   const ativo = !!d.config.ativo;
   $('mercado-ativo').setAttribute('aria-pressed', String(ativo));
   $('mercado-ativo').lastElementChild.textContent = ativo ? 'Ligado' : 'Desligado';
@@ -2436,7 +2446,7 @@ function desenharMercado(d) {
   const ordemVd = { excepcional: 0, otimo: 1, bom: 2, justo: 3, caro: 4 };
   const desc = (d.avaliados ?? []).map((x) => `<tr><td class="hunt">${icItem(x.itemId, 22)}<b>${esc(x.nome)}</b></td><td>${x.nomeMoeda}</td><td data-v="${ordemVd[x.veredito?.id] ?? 9}">${seloVeredito(x.veredito)}${x.deSempre ? ` <span class="contagem-mini" title="O menor anúncio está assim há horas (mediana das últimas leituras: ${inteiro(x.medianaRecente)}). É o preço de agora; a média de 7 dias está velha.">preço de sempre</span>` : ''}</td><td class="n">${inteiro(x.min)}</td><td class="n">${inteiro(x.media)}</td><td class="n" data-v="${x.razao}">${x.veredito.pct}%</td><td class="n${x.lucroUn > 0 ? ' risco-ok' : ''}">${x.preso ? '<span class="contagem-mini" title="Pedra comprada no Mercado fica presa na conta: o jogo não deixa anunciar de novo.">presa</span>' : comSinal(x.lucroUn)}</td><td class="n">${inteiro(x.vendidos)}</td><td><button type="button" class="botao-pequeno mk-comprar" data-item="${x.itemId}" data-nome="${esc(x.nome)}" data-moeda="${x.moeda === 'orb' ? 'orb' : 'gold'}"${x.preso ? ' data-preso="1"' : ''}>Comprar</button></td></tr>`);
   for (const b of document.querySelectorAll('#mercado-abas [data-mk-aba]')) { b.setAttribute('aria-selected', String(b.dataset.mkAba === mercadoAba)); b.tabIndex = b.dataset.mkAba === mercadoAba ? 0 : -1; }
-  const leitura = '<p class="caca-nota">Só lê o mercado. Comprar é sempre um clique seu em Confirmar.</p>';
+  const leitura = '<p class="caca-nota">Aqui o hub só lê o mercado. Para comprar por regra, veja Compra automática.</p>';
   const abaItens = `
     <h3 class="conta-sub">Itens que você observa</h3>
     <div class="mk-adicionar">
@@ -2566,6 +2576,126 @@ async function salvarMercadoTela(mudancas = {}) {
   const config = { ativo: d.config.ativo, aCadaMin: Number($('mercado-intervalo').value), observados, ordemPk: d.config.ordemPk ?? 'nota', alertaPk: d.config.alertaPk, ...mudancas };
   desenharMercado(await window.hub.salvarMercado(typeof mudancas.observados === 'function' ? { ...config, observados: mudancas.observados(observados) } : config));
 }
+
+// ---------- compra automática (aba do Mercado): regras suas, só em ouro ----------
+let caDados = null;
+let caTipo = 'item'; // o que a regra nova compra: 'item' ou 'pokemon'
+let caRelogio = null;
+const CA_ESTADO = { procurando: 'procurando', agendada: 'compra agendada', completa: 'completa', pausada: 'pausada', desligada: 'desligada', parada: 'parada', conferir: 'sem resposta do jogo: confira lá e aperte Recomeçar' };
+async function carregarCompraAuto() {
+  desenharCompraAuto(await window.hub.lerCompraAuto());
+  clearInterval(caRelogio);
+  // Só o que muda sozinho (contadores, situação e últimas compras); o formulário não é redesenhado enquanto você digita.
+  caRelogio = setInterval(async () => {
+    if (!mercadoDialogo.open || mercadoAba !== 'auto') { clearInterval(caRelogio); return; }
+    if ($('mercado-corpo').contains(document.activeElement) && document.activeElement.matches('input, select')) return;
+    const d = await window.hub.lerCompraAuto();
+    if (mercadoAba === 'auto' && $('ca-regras')) { caDados = d; trocarHTML($('ca-regras'), caRegrasHTML(d)); trocarHTML($('ca-ultimas'), caUltimasHTML(d)); caStatus(d); }
+  }, 3000);
+}
+function caStatus(d) {
+  const n = d.regras.filter((r) => ['procurando', 'agendada'].includes(r.estado)).length;
+  $('mercado-status').textContent = !d.config.ativo ? 'Desligada: nada é comprado sozinho.' : n ? `Ligada: ${n} ${n === 1 ? 'regra procurando' : 'regras procurando'}.` : 'Ligada, sem regra para procurar agora.';
+}
+function caSituacao(r) {
+  if (r.contaFora && ['procurando', 'agendada', 'parada'].includes(r.estado)) return '<span class="contagem-mini">conta fora do ar</span>';
+  if (r.estado === 'agendada') return `<span class="risco-ok">compra agendada</span> <small>por ${inteiro(r.preco)}</small>`;
+  if (r.estado === 'parada') return `<span class="contagem-mini">${esc(r.motivo)}</span>`;
+  return `<span class="${r.estado === 'completa' ? 'risco-ok' : 'contagem-mini'}">${CA_ESTADO[r.estado]}</span>`;
+}
+function caRegrasHTML(d) {
+  const linhas = d.regras.map((r) => `<tr><td class="hunt">${r.tipo === 'item' ? icItem(r.itemId, 22) : ''}<b>${esc(r.rotulo)}</b>${r.preso ? ' <span class="contagem-mini" title="Pedra comprada no Mercado fica presa na conta: dá para usar, mas o jogo não deixa anunciar de novo.">fica presa</span>' : ''}</td>
+    <td>${esc(r.nick)}</td><td class="n">${inteiro(r.teto)}</td><td class="n">${inteiro(r.comprados)} / ${inteiro(r.qtd)}</td><td>${caSituacao(r)}</td>
+    <td class="mk-acoes"><button type="button" class="botao-pequeno ca-pausar" data-id="${r.id}">${r.ligada ? 'Pausar' : 'Retomar'}</button>${r.comprados || r.estado === 'conferir' ? `<button type="button" class="botao-pequeno ca-recontar" data-id="${r.id}">Recomeçar</button>` : ''}<button type="button" class="mk-tirar ca-tirar" data-id="${r.id}" aria-label="Apagar a regra ${esc(r.rotulo)}">×</button></td></tr>`);
+  return tabela(['Comprar', 'Conta', { t: 'Preço máximo', n: true }, { t: 'Comprados', n: true }, 'Situação', 'Ações'], linhas, 'Nenhuma regra ainda. Crie a primeira acima.');
+}
+function caUltimasHTML(d) {
+  const linhas = d.historico.map((r) => `<tr><td>${new Date(r.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(r.nick)}</td><td class="hunt"><b>${esc(r.descricao)}</b></td><td class="n">${inteiro(r.valor)}</td><td>${esc(r.estadoTexto)}</td></tr>`);
+  return linhas.length ? `<h3 class="conta-sub">Últimas compras das regras</h3>${tabela(['Quando', 'Conta', 'O quê', { t: 'Ouro', n: true }, 'Resultado'], linhas, '')}` : '';
+}
+function desenharCompraAuto(d) {
+  caDados = d;
+  caStatus(d);
+  const ligada = !!d.config.ativo;
+  const item = caTipo === 'item';
+  const contas = d.contas.map((c) => `<option value="${esc(c.nick)}"${c.nick === d.principal ? ' selected' : ''}>${esc(c.nick)}</option>`).join('');
+  const gastos = d.contas.filter((c) => c.gastoHoje > 0).map((c) => `${esc(c.nick)}: ${inteiro(c.gastoHoje)}`).join(' · ');
+  $('mercado-corpo').innerHTML = `
+    <div class="ca-topo">
+      <button type="button" class="modo-leve" id="ca-ativo" aria-pressed="${ligada}"><span class="modo-leve-chave" aria-hidden="true"></span><span>${ligada ? 'Ligada' : 'Desligada'}</span></button>
+      <label class="caca-campo">Ouro por dia, em cada conta <input type="text" inputmode="numeric" id="ca-dia" value="${inteiro(d.config.ouroMaxPorDia)}"></label>
+      <label class="caca-campo">Nunca deixar abaixo de <input type="text" inputmode="numeric" id="ca-reserva" value="${inteiro(d.config.reservaOuro)}"></label>
+      <button type="button" class="caca-fechar" id="ca-limites">Salvar limites</button>
+    </div>
+    <p class="conta-aviso">Com a chave ligada, o hub compra sem perguntar tudo o que couber nas suas regras. Compra no Mercado não se desfaz.</p>
+    <h3 class="conta-sub">Regra nova</h3>
+    <div class="ca-nova">
+      <label class="caca-campo">Comprar <select id="ca-tipo"><option value="item"${item ? ' selected' : ''}>Item</option><option value="pokemon"${item ? '' : ' selected'}>Pokémon</option></select></label>
+      ${item ? `<input type="search" id="ca-item" list="ca-catalogo" placeholder="Nome do item" aria-label="Nome do item" autocomplete="off"><datalist id="ca-catalogo">${d.catalogo.map((c) => `<option value="${esc(c.nome)}">`).join('')}</datalist>`
+    : `<label class="chave"><input type="checkbox" id="ca-shiny"> Shiny</label><label class="chave"><input type="checkbox" id="ca-p5"> P5</label><label class="chave"><input type="checkbox" id="ca-outland"> Sem Outland</label><label class="caca-campo">Nota mínima <input type="number" min="0" max="10" step="0.1" id="ca-nota" class="ca-curto"></label>`}
+      <label class="caca-campo">Preço máximo, em ouro <input type="text" inputmode="numeric" id="ca-teto"></label>
+      <label class="caca-campo">Quantidade <input type="text" inputmode="numeric" id="ca-qtd" class="ca-curto" value="1"></label>
+      <label class="caca-campo">Conta <select id="ca-conta">${contas}</select></label>
+      <button type="button" class="botao botao-claro" id="ca-criar">Criar regra</button>
+    </div>
+    <h3 class="conta-sub">Suas regras</h3>
+    <div id="ca-regras">${caRegrasHTML(d)}</div>
+    ${gastos ? `<p class="caca-nota fica">Gasto de hoje: ${gastos}.</p>` : ''}
+    <div id="ca-ultimas">${caUltimasHTML(d)}</div>
+    <p class="caca-nota">Preço máximo por unidade. Só ouro: Gemas e diamantes nunca.</p><p class="caca-nota">Anúncio novo fica 2 min em retenção no jogo. O hub espera e entra no mesmo sorteio dos outros jogadores: pode perder.</p><p class="caca-nota">Com mais de um filtro, o pokémon precisa ter todos. O hub nunca compra de uma conta sua.</p>`;
+}
+// Os limites digitados, ou null (com o aviso) se algum está vazio ou não é número. "1.000.000" vale um milhão.
+function limitesDaTela() {
+  const [ouroMaxPorDia, reservaOuro] = ['ca-dia', 'ca-reserva'].map((id) => window.lerInteiroDigitado($(id).value));
+  if (ouroMaxPorDia != null && reservaOuro != null) return { ouroMaxPorDia, reservaOuro };
+  $('mercado-status').textContent = 'Preencha os dois limites só com números, como 1.000.000.';
+  $(ouroMaxPorDia == null ? 'ca-dia' : 'ca-reserva').focus();
+  return null;
+}
+async function salvarCompraAutoTela(mudanca, aviso = null) {
+  const c = caDados.config;
+  const digitados = 'reservaOuro' in mudanca ? null : [$('ca-dia').value, $('ca-reserva').value]; // limites ainda não salvos ficam na tela
+  desenharCompraAuto(await window.hub.salvarCompraAuto({ ...c, ...mudanca }));
+  if (digitados) [$('ca-dia').value, $('ca-reserva').value] = digitados;
+  if (aviso) $('mercado-status').textContent = aviso;
+}
+function criarRegraDaTela() {
+  const falta = (texto, id) => { $('mercado-status').textContent = texto; $(id).focus(); };
+  const nova = { tipo: caTipo, nick: $('ca-conta').value, teto: window.lerInteiroDigitado($('ca-teto').value), qtd: window.lerInteiroDigitado($('ca-qtd').value), ligada: true };
+  if (caTipo === 'item') {
+    const nome = $('ca-item').value.trim().toLowerCase();
+    const it = caDados.catalogo.find((c) => c.nome.toLowerCase() === nome);
+    if (!it) return falta('Escolha o item pela lista, com o nome completo.', 'ca-item');
+    Object.assign(nova, { itemId: it.itemId, nome: it.nome });
+  } else {
+    Object.assign(nova, { shiny: $('ca-shiny').checked, p5: $('ca-p5').checked, semOutland: $('ca-outland').checked, notaMin: Number($('ca-nota').value.replace(',', '.')) || null });
+    if (!nova.shiny && !nova.p5 && !nova.notaMin) return falta('Marque Shiny ou P5, ou diga a nota mínima.', 'ca-nota');
+  }
+  if (!(nova.teto >= 1)) return falta('Diga o preço máximo.', 'ca-teto');
+  if (!(nova.qtd >= 1)) return falta('Diga a quantidade.', 'ca-qtd');
+  if (caDados.config.regras.length >= 15) return falta('São no máximo 15 regras: apague uma para criar outra.', 'ca-criar');
+  const limites = limitesDaTela();
+  if (!limites) return undefined;
+  return salvarCompraAutoTela({ ...limites, regras: [...caDados.config.regras, nova] }, caDados.config.ativo ? 'Regra criada.' : 'Regra criada. Ligue a chave para o hub começar a procurar.');
+}
+$('mercado-corpo').addEventListener('change', (e) => { if (e.target.id === 'ca-tipo') { const digitados = [$('ca-dia').value, $('ca-reserva').value]; caTipo = e.target.value; desenharCompraAuto(caDados); [$('ca-dia').value, $('ca-reserva').value] = digitados; $('ca-tipo').focus(); } });
+$('mercado-corpo').addEventListener('click', async (e) => {
+  if (mercadoAba !== 'auto' || !caDados) return;
+  if (e.target.closest('#ca-ativo')) {
+    // Desligar sempre funciona; ligar vale com os limites que estão na tela.
+    const limites = caDados.config.ativo ? {} : limitesDaTela();
+    if (limites) { await salvarCompraAutoTela({ ativo: !caDados.config.ativo, ...limites }); $('ca-ativo').focus(); }
+    return;
+  }
+  if (e.target.id === 'ca-limites') { const limites = limitesDaTela(); if (limites) await salvarCompraAutoTela(limites, 'Limites salvos.'); return; }
+  if (e.target.id === 'ca-criar') { await criarRegraDaTela(); return; }
+  const b = e.target.closest('.ca-pausar, .ca-tirar, .ca-recontar');
+  if (!b) return;
+  const { id } = b.dataset;
+  if (b.classList.contains('ca-recontar')) { desenharCompraAuto(await window.hub.recontarCompraAuto(id)); $('mercado-status').textContent = 'Contador zerado: a regra volta a comprar até a quantidade.'; return; }
+  const regras = b.classList.contains('ca-tirar') ? caDados.config.regras.filter((r) => r.id !== id) : caDados.config.regras.map((r) => (r.id === id ? { ...r, ligada: !r.ligada } : r));
+  await salvarCompraAutoTela({ regras });
+});
 
 async function abrirMercado(aba = null) {
   if (aba) mercadoAba = aba;

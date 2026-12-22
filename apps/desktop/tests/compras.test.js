@@ -38,7 +38,7 @@ test('Guardião: Gemas só com a opção ligada; formato igual ao da tela', () =
   g.autorizar('A', 'market.comprarLote');
   assert.match(g.avaliar('A', { ...lote, totalMax: 40 * 3500 + 1 }).motivo, /formato/, 'total acima de qtd × preço máximo não passa');
   assert.equal(g.avaliar('A', { t: 'market.cotarLote', tipo: 'item', itemId: 23, moeda: 'gold', qtd: 40, seq: 3 }).ok, true, 'cotação é só leitura');
-  assert.equal(g.avaliar('A', { t: 'market.item', itemId: 23, moeda: 'gold' }).ok, false, 'fora da lista: o hub não precisa');
+  assert.equal(g.avaliar('A', { t: 'market.item', itemId: 23, moeda: 'gold' }).ok, true, 'anúncios de um item é só leitura');
   assert.equal(g.avaliar('A', { t: 'market.anuncio', itemId: 23 }).ok, false, 'anunciar nunca passa');
   assert.equal(g.avaliar('A', { t: 'market.cancelar', id: 1 }).ok, false);
   assert.equal(g.avaliar('A', { t: 'convite.resgatar', codigo: 'ABCDEFGH23' }).ok, false, 'resgate também precisa do clique');

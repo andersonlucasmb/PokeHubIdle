@@ -12,7 +12,7 @@ App do seu PC que mantém a conta do PokeIdle caçando **sem abrir o jogo no nav
 | --- | --- |
 | Mantém as suas contas caçando pela conexão leve, com os mesmos comandos da tela do jogo | Responder a verificação de humano, fazer login ou resolver captcha por você |
 | Avisa (Windows, Discord, Telegram) o que pede a sua atenção | Gastar diamantes, comprar incubadora, lâmpada ou Passe Premium |
-| Compra no Mercado e resgata códigos **só com o seu clique** | Comprar sozinho no Mercado (sem "sniper"), anunciar, sacrificar pokémon |
+| Compra no Mercado com o seu clique ou por **regras que você cria e liga** (só em ouro) | Comprar fora das suas regras, gastar Gemas sozinho, anunciar, sacrificar pokémon |
 | Mostra lives oficiais da Twitch e da Kick com um player de verdade, mudo | Assistir live sem player, resgatar pontos de canal por você |
 | Calcula hunts, preços, estoque, ritmo, Depot e Coleção | Entrar no seu Discord, ler o seu privado, aceitar Termos, entrar na Torre |
 | Funciona no seu PC, na sua internet | Rodar em VPS, servidor, VPN ou proxy; passar de 4 contas |
@@ -57,7 +57,7 @@ Os [Termos do Pokeidle.io](https://pokeidle.io/terms), seção 5, permitem autom
 | Verificação de humano | Enquanto o jogo espera a sua confirmação, o hub não manda nada por aquela conta. Ele nunca responde o desafio |
 | Proibido jogar por VPN, VPS (servidor em datacenter) ou proxy | **Rode o hub só no seu PC, na sua internet de casa ou dados móveis.** Nunca em VPS, servidor na nuvem ou atrás de VPN/proxy: isso dá banimento. O hub não tem nenhuma opção de proxy |
 | Só comandos que a tela oficial manda | O Guardião barra qualquer outro e limita a 10 por minuto por conta |
-| Mercado | As leituras automáticas (as mesmas consultas da tela oficial) vão no máximo uma a cada 5 s no total, o intervalo do botão Atualizar do próprio jogo, e cada conta no máximo uma a cada 10 s. O hub nunca anuncia e nunca compra sozinho: a compra (um anúncio ou "Comprar em quantidade") sai só do seu clique em Confirmar, com o mesmo pedido da tela do jogo, respeitando a retenção de 2 min e o sorteio da liberação |
+| Mercado | As leituras automáticas (as mesmas consultas da tela oficial) vão no máximo uma a cada 5 s no total, o intervalo do botão Atualizar do próprio jogo, e cada conta no máximo uma a cada 10 s. O hub nunca anuncia. A compra sai do seu clique em Confirmar ou de uma regra sua da Compra automática (desligada por padrão), com o mesmo pedido da tela do jogo, respeitando a retenção de 2 min e o sorteio da liberação |
 | Negociar entre as suas contas só pelo Mercado | O hub não move nada entre contas |
 | Pedra comprada no Mercado fica presa na conta | O hub não conta "ganho na revenda" de pedra e não avisa oferta de pedra como revenda |
 | Diamantes e Gemas | Diamantes nunca são gastos. Gemas só numa compra no Mercado que você confirma, e só com a opção ligada em Preferências > Compras (desligada por padrão) |
@@ -144,6 +144,7 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Níveis e avisos por conta:** no topo de cada conta, o nível do treinador e do pokémon que está caçando, com a barra do nível. Em cima da aba de cada conta, um número mostra os avisos novos dela; clicar no número abre a Atividade só com os daquela conta.
 - **Habilidades do Inicial e XP Share da Equipe (update do jogo de 06/12):** a janela da conta mostra os abates do inicial até o Ao2 e o TM e avisa quando cada um libera. O "Onde caçar" conta o Ao2 (2 alvos por golpe, fora da Outland). O "Planejar nível" mostra quanto XP cada um da equipe leva pelo XP Share (5%, ou 10% com o Exp. Share) e quando sobe.
 - **Comprar no Mercado (Mercado > Itens observados ou Pokémon à venda):** o botão Comprar abre a compra de um anúncio da vitrine ou a compra em quantidade de um item (o jogo junta os anúncios mais baratos, cada um pelo preço dele, e mostra o total). Escolha a conta, confira e confirme. Em Gemas, só ligando em Preferências > Compras. O hub avisa quando o vendedor é uma conta sua: negociar entre as suas contas só vale pelo Mercado e não se desfaz.
+- **Compra automática (Mercado > Compra automática):** crie uma regra com o que comprar (um item, ou pokémon shiny, P5 ou a partir de uma nota), o preço máximo em ouro, a quantidade e a conta. Com a chave ligada, o hub confere o Mercado a cada 30 s (mais devagar com muitas regras) e compra o que couber. Vale para todas as regras o limite de ouro por dia de cada conta e a reserva que ele nunca gasta. Anúncio novo fica 2 min em retenção no jogo: o hub espera, faz um pedido só e entra no mesmo sorteio dos outros jogadores, então pode perder. Vem **desligada**, nunca usa Gemas ou diamantes e nunca compra de uma conta sua. **Compra no Mercado não se desfaz:** comece com quantidade e limite baixos.
 - **Comprar agora na loja de ouro (janela da conta > Poções e bolas):** poção, revive ou pokébola, até 9.999 por vez, com o seu clique. Não conta no limite do dia do reabastecer.
 - **Diamantes do Discord (janela da conta > Discord):** cole o código do canal #reedem-codes (tag IDLE ou convites) e resgate naquela conta. A aba mostra o que o jogo respondeu e como está a tag IDLE. O código vale uma vez só; o hub guarda só o começo dele em `dados/discord-resgates.json`.
 - **Finanças (barra lateral):** **Extrato** com o que entrou e saiu de ouro, gemas e diamantes, por conta e por dia, em 7, 30 ou 90 dias: caça, vendas no Mercado e ao NPC, loja de ouro, compras no Mercado e diamantes do voto e do Discord. **Lucro realizado:** cada venda no Mercado ligada à compra do mesmo item (o hub liga sozinho quando só há uma compra possível; nas outras, você escolhe). **Comparar contas:** XP/h, ouro/h, dias ativos e quedas lado a lado. Fica em `dados/livro-caixa.json`.
@@ -166,7 +167,7 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 | Proteção | O que faz |
 | --- | --- |
 | Limite de contas | Recusa uma 5ª conta (Termos do PokeIdle, seção 5) |
-| Lista de comandos | O hub só manda ao jogo os comandos que a tela oficial manda, no mesmo formato, até 10 por minuto por conta. Compras e resgates só saem com o seu clique |
+| Lista de comandos | O hub só manda ao jogo os comandos que a tela oficial manda, no mesmo formato, até 10 por minuto por conta. Compras só saem com o seu clique ou por uma regra sua ligada; resgates, só com o seu clique |
 | Bola automática | Só liga com VIP ativo, como no jogo |
 | Bloqueio do jogo | Para tudo e avisa, sem insistir |
 | Rede cheia, sessão vencida, conta aberta em outro lugar | Pausa e mostra o motivo |
