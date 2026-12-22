@@ -1,0 +1,22 @@
+{
+  "id": "C15",
+  "descricao": "Horas = (alvo − ouro) ÷ lucro por hora; exige 0,25 h medidas e lucro > 0.",
+  "unidade": "ouro inteiro (Math.round na falta); horas float; chegaEm ms",
+  "tolerancia": 1e-09,
+  "funcao": "planejarOuro",
+  "plataformas": [
+    "desktop:src/planejador.js"
+  ],
+  "casos": [
+    {"nota":"faltam 750 a 300/h","entrada":[{"agora":0,"horasMedidas":1,"ouroAgora":250,"alvo":1000,"lucroH":300}],"esperado":{"falta":750,"lucroH":300,"horas":2.5,"chegaEm":9000000}},
+    {"nota":"exatamente 15 min já prevê","entrada":[{"agora":0,"horasMedidas":0.25,"ouroAgora":0,"alvo":100,"lucroH":100}],"esperado":{"falta":100,"lucroH":100,"horas":1,"chegaEm":3600000}},
+    {"nota":"falta arredonda: 100,4 → 100","entrada":[{"agora":0,"horasMedidas":1,"ouroAgora":0,"alvo":100.4,"lucroH":100}],"esperado":{"falta":100,"lucroH":100,"horas":1,"chegaEm":3600000}},
+    {"nota":"já tem o alvo","entrada":[{"agora":0,"horasMedidas":1,"ouroAgora":1000,"alvo":1000,"lucroH":1}],"esperado":{"falta":0,"lucroH":1,"horas":0,"chegaEm":0}},
+    {"nota":"lucro zero: motivo, sem dividir por zero","entrada":[{"agora":0,"horasMedidas":1,"ouroAgora":0,"alvo":100,"lucroH":0}],"esperado":{"falta":100,"lucroH":0,"motivo":"@texto"}},
+    {"nota":"lucro vazio","entrada":[{"agora":0,"horasMedidas":1,"ouroAgora":0,"alvo":100,"lucroH":null}],"esperado":{"falta":100,"lucroH":null,"motivo":"@texto"}},
+    {"nota":"pouca medida","entrada":[{"agora":0,"horasMedidas":0.2499,"ouroAgora":0,"alvo":100,"lucroH":10}],"esperado":{"falta":100,"motivo":"@texto"}},
+    {"nota":"alvo vazio","entrada":[{"agora":0,"horasMedidas":1,"ouroAgora":0,"alvo":null,"lucroH":10}],"esperado":{"falta":null,"motivo":"@texto"}},
+    {"nota":"alvo negativo","entrada":[{"agora":0,"horasMedidas":1,"ouroAgora":0,"alvo":-1,"lucroH":10}],"esperado":{"falta":null,"motivo":"@texto"}},
+    {"nota":"alvo texto","entrada":[{"agora":0,"horasMedidas":1,"ouroAgora":0,"alvo":"x","lucroH":10}],"esperado":{"falta":null,"motivo":"@texto"}}
+  ]
+}

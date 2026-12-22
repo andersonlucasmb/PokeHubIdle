@@ -1,0 +1,18 @@
+{
+  "id": "C03",
+  "descricao": "sMapa − máx(0; 0,83·sMapa − 1,41)·(1 − e^(−luta/2,8)).",
+  "unidade": "segundos por abate",
+  "tolerancia": 1e-09,
+  "funcao": "tempoMorto",
+  "plataformas": [
+    "desktop:src/hunt/motor.js",
+    "mobile:nucleo/hunt/motor.js"
+  ],
+  "casos": [
+    {"nota":"luta zero","entrada":[3.41,0],"esperado":3.41},
+    {"nota":"luta = 2,8 s: 3,41 − 1,4203·(1 − 1/e)","entrada":[3.41,2.8],"esperado":2.5121991702957995},
+    {"nota":"luta infinita","entrada":[3.41,"@Infinity"],"esperado":1.9897},
+    {"nota":"mapa curto não encurta","entrada":[1.5,10],"esperado":1.5},
+    {"nota":"mapa zero","entrada":[0,5],"esperado":0}
+  ]
+}

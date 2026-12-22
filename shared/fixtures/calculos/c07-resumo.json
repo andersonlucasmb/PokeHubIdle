@@ -1,0 +1,18 @@
+{
+  "id": "C07",
+  "descricao": "Total, média e melhor dia do período que termina hoje.",
+  "unidade": "pontos; média por dia COM pontos (Math.round)",
+  "tolerancia": 0,
+  "funcao": "resumoDoPeriodo",
+  "plataformas": [
+    "desktop:src/pontos-dia.js",
+    "mobile:nucleo/pontos-dia.js"
+  ],
+  "casos": [
+    {"nota":"3 dias: 151 em 2 dias com pontos = 75,5 → 76","entrada":[{"2026-12-19":{"twitch:a":[100,2]},"2026-12-21":{"twitch:a":[31,1],"kick:b":[20,0]}},{"dias":3,"hoje":"2026-12-21"}],"esperado":{"dias":[{"dia":"2026-12-19","pts":100},{"dia":"2026-12-20","pts":0},{"dia":"2026-12-21","pts":51}],"total":151,"media":76,"diasComPontos":2,"melhor":{"dia":"2026-12-19","pts":100},"porCanal":[{"canal":"twitch:a","plataforma":"twitch","nome":"a","pts":131,"baus":3},{"canal":"kick:b","plataforma":"kick","nome":"b","pts":20,"baus":0}]}},
+    {"nota":"só Kick","entrada":[{"2026-12-19":{"twitch:a":[100,2]},"2026-12-21":{"twitch:a":[31,1],"kick:b":[20,0]}},{"dias":3,"hoje":"2026-12-21","plataforma":"kick"}],"esperado":{"total":20,"media":20,"diasComPontos":1}},
+    {"nota":"2 dias: o 19 fica fora","entrada":[{"2026-12-19":{"twitch:a":[100,2]},"2026-12-21":{"twitch:a":[31,1],"kick:b":[20,0]}},{"dias":2,"hoje":"2026-12-21"}],"esperado":{"total":51,"media":51}},
+    {"nota":"sem dados: média 0, sem dividir por zero","entrada":[null,{"dias":2,"hoje":"2026-12-21"}],"esperado":{"total":0,"media":0,"diasComPontos":0,"melhor":null,"porCanal":[]}},
+    {"nota":"zero dias","entrada":[{"2026-12-19":{"twitch:a":[100,2]},"2026-12-21":{"twitch:a":[31,1],"kick:b":[20,0]}},{"dias":0,"hoje":"2026-12-21"}],"esperado":{"dias":[],"total":0,"media":0,"melhor":null}}
+  ]
+}

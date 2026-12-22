@@ -1,0 +1,163 @@
+{
+  "descricao": "Módulos de JavaScript puro que existem nas duas aplicações e devem ficar idênticos. Mudou um, copie para o outro e rode node tools/verificar-nucleo.mjs.",
+  "propositalmenteDiferentes": {
+    "apps/desktop/src/hub.js <-> apps/mobile/nucleo/hub.js": "Hub de conexões: o Desktop tem recursos de PC (bandeja, lives no PC).",
+    "apps/desktop/src/sessao.js <-> apps/mobile/nucleo/sessao.js": "Sessão: o Mobile estende Emissor próprio (sem EventEmitter do Node).",
+    "apps/desktop/src/novidades.js <-> apps/mobile/nucleo/novidades.js": "Cada aplicação tem as próprias Novidades e versão.",
+    "apps/desktop/src/hunt/consulta.js <-> apps/mobile/nucleo/hunt/consulta.js": "Leitura dos catálogos adaptada a cada plataforma.",
+    "apps/desktop/src/hunt/jogo-online.js <-> apps/mobile/nucleo/hunt/jogo-online.js": "Armazém dos dados do jogo: pasta no Desktop, armazém do app no Mobile. O resto é o par dados-do-jogo.js.",
+    "apps/desktop/src/hunt/motor-js.js <-> apps/mobile/nucleo/hunt/motor-js.js": "Só o comentário: no Mobile, montar-web.mjs troca os pacotes por www/vendor/quickjs/."
+  },
+  "pares": [
+    {
+      "desktop": "apps/desktop/app/janela/paginas.js",
+      "mobile": "apps/mobile/web/paginas.js",
+      "pularLinhasMobile": 1,
+      "nota": "No Mobile a 1ª linha é o comentário /* global */ do lint."
+    },
+    {
+      "desktop": "apps/desktop/app/lives-regras.js",
+      "mobile": "apps/mobile/nucleo/lives-regras.js"
+    },
+    {
+      "desktop": "apps/desktop/app/pontos.js",
+      "mobile": "apps/mobile/nucleo/pontos.js"
+    },
+    {
+      "desktop": "apps/desktop/src/atividade.js",
+      "mobile": "apps/mobile/nucleo/atividade.js"
+    },
+    {
+      "desktop": "apps/desktop/src/automacoes.js",
+      "mobile": "apps/mobile/nucleo/automacoes.js"
+    },
+    {
+      "desktop": "apps/desktop/src/avisos-eventos.js",
+      "mobile": "apps/mobile/nucleo/avisos-eventos.js"
+    },
+    {
+      "desktop": "apps/desktop/src/avisos.js",
+      "mobile": "apps/mobile/nucleo/avisos.js"
+    },
+    {
+      "desktop": "apps/desktop/src/cartao.js",
+      "mobile": "apps/mobile/nucleo/cartao.js"
+    },
+    {
+      "desktop": "apps/desktop/src/conta-extras.js",
+      "mobile": "apps/mobile/nucleo/conta-extras.js"
+    },
+    {
+      "desktop": "apps/desktop/src/drops-raros.js",
+      "mobile": "apps/mobile/nucleo/drops-raros.js"
+    },
+    {
+      "desktop": "apps/desktop/src/guardiao.js",
+      "mobile": "apps/mobile/nucleo/guardiao.js"
+    },
+    {
+      "desktop": "apps/desktop/src/hunt/cercado.js",
+      "mobile": "apps/mobile/nucleo/hunt/cercado.js"
+    },
+    {
+      "desktop": "apps/desktop/src/hunt/dados-do-jogo.js",
+      "mobile": "apps/mobile/nucleo/hunt/dados-do-jogo.js"
+    },
+    {
+      "desktop": "apps/desktop/src/hunt/modulo-confiavel.js",
+      "mobile": "apps/mobile/nucleo/hunt/modulo-confiavel.js"
+    },
+    {
+      "desktop": "apps/desktop/src/hunt/motor.js",
+      "mobile": "apps/mobile/nucleo/hunt/motor.js"
+    },
+    {
+      "desktop": "apps/desktop/src/hunt/outland.js",
+      "mobile": "apps/mobile/nucleo/hunt/outland.js"
+    },
+    {
+      "desktop": "apps/desktop/src/hunt/prey.js",
+      "mobile": "apps/mobile/nucleo/hunt/prey.js"
+    },
+    {
+      "desktop": "apps/desktop/src/icones-itens.js",
+      "mobile": "apps/mobile/nucleo/icones-itens.js"
+    },
+    {
+      "desktop": "apps/desktop/src/icones.js",
+      "mobile": "apps/mobile/nucleo/icones.js"
+    },
+    {
+      "desktop": "apps/desktop/src/inicial.js",
+      "mobile": "apps/mobile/nucleo/inicial.js"
+    },
+    {
+      "desktop": "apps/desktop/src/metricas.js",
+      "mobile": "apps/mobile/nucleo/metricas.js"
+    },
+    {
+      "desktop": "apps/desktop/src/online.js",
+      "mobile": "apps/mobile/nucleo/online.js"
+    },
+    {
+      "desktop": "apps/desktop/src/painel-extras.js",
+      "mobile": "apps/mobile/nucleo/painel-extras.js"
+    },
+    {
+      "desktop": "apps/desktop/src/pix.js",
+      "mobile": "apps/mobile/nucleo/pix.js"
+    },
+    {
+      "desktop": "apps/desktop/src/pontos-dia.js",
+      "mobile": "apps/mobile/nucleo/pontos-dia.js"
+    },
+    {
+      "desktop": "apps/desktop/src/protocolo.js",
+      "mobile": "apps/mobile/nucleo/protocolo.js"
+    },
+    {
+      "desktop": "apps/desktop/src/reabastecer.js",
+      "mobile": "apps/mobile/nucleo/reabastecer.js"
+    },
+    {
+      "desktop": "apps/desktop/src/recompensas.js",
+      "mobile": "apps/mobile/nucleo/recompensas.js"
+    },
+    {
+      "desktop": "apps/desktop/src/regras.js",
+      "mobile": "apps/mobile/nucleo/regras.js"
+    },
+    {
+      "desktop": "apps/desktop/src/relatorio-erro.js",
+      "mobile": "apps/mobile/nucleo/relatorio-erro.js"
+    },
+    {
+      "desktop": "apps/desktop/src/relogios.js",
+      "mobile": "apps/mobile/nucleo/relogios.js"
+    },
+    {
+      "desktop": "apps/desktop/src/sprites-reserva.js",
+      "mobile": "apps/mobile/nucleo/sprites-reserva.js"
+    },
+    {
+      "desktop": "apps/desktop/src/teto.js",
+      "mobile": "apps/mobile/nucleo/teto.js"
+    },
+    {
+      "desktop": "apps/desktop/src/torre-guerra.js",
+      "mobile": "apps/mobile/nucleo/torre-guerra.js"
+    },
+    {
+      "desktop": "apps/desktop/src/trafego.js",
+      "mobile": "apps/mobile/nucleo/trafego.js"
+    },
+    {
+      "desktop": "apps/desktop/src/volta-hunt.js",
+      "mobile": "apps/mobile/nucleo/volta-hunt.js"
+    },
+    {
+      "desktop": "apps/desktop/src/vpn.js",
+      "mobile": "apps/mobile/nucleo/vpn.js"
+    }
+  ]
+}

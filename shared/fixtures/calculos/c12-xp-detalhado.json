@@ -1,0 +1,17 @@
+{
+  "id": "C12",
+  "descricao": "medido por abate = XP ÷ abates; por hora = XP ÷ horas (acima de 0,03 h); multiplicador medido = por abate ÷ base da hunt.",
+  "unidade": "XP por abate e por hora (float)",
+  "tolerancia": 1e-09,
+  "funcao": "xpDetalhado",
+  "plataformas": [
+    "desktop:src/conta-extras.js",
+    "mobile:nucleo/conta-extras.js"
+  ],
+  "casos": [
+    {"nota":"10 abates em 0,5 h","entrada":[{"metricas":{"abates":10,"xpTreinador":1500,"xpPokemon":1200},"horas":0.5,"xpBase":100,"bonus":{"treinador":1.5,"pokemon":1.2}}],"esperado":{"medido":{"xpTreinadorH":3000,"xpPokemonH":2400,"porAbateTreinador":150,"porAbatePokemon":120},"esperado":{"porAbateTreinador":150,"porAbatePokemon":120},"multMedido":{"treinador":1.5,"pokemon":1.2}}},
+    {"nota":"sem abates: null, não divide por zero","entrada":[{"metricas":{},"horas":1,"xpBase":100,"bonus":{"treinador":1.5,"pokemon":1.2}}],"esperado":{"medido":{"porAbateTreinador":null,"xpTreinadorH":0},"multMedido":null}},
+    {"nota":"0,03 h ainda não mede","entrada":[{"metricas":{"abates":1,"xpTreinador":5},"horas":0.03,"xpBase":null,"bonus":{"treinador":1.5,"pokemon":1.2}}],"esperado":{"medido":{"xpTreinadorH":null,"porAbateTreinador":5},"esperado":null,"multMedido":null}},
+    {"nota":"XP NaN vale 0","entrada":[{"metricas":{"abates":2,"xpTreinador":"@NaN"},"horas":1,"xpBase":10,"bonus":{"treinador":1.5,"pokemon":1.2}}],"esperado":{"medido":{"porAbateTreinador":0,"xpTreinadorH":0},"multMedido":null}}
+  ]
+}

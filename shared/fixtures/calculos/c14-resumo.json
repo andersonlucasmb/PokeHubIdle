@@ -1,0 +1,19 @@
+{
+  "id": "C14",
+  "descricao": "Anotações → resumo dos últimos `dias` que terminam em hoje (2026-12-21).",
+  "unidade": "totais; por hora = valor ÷ horas na hunt (a partir de 5 min); média por dia com atividade",
+  "tolerancia": 1e-09,
+  "funcao": "resumoDoHistorico",
+  "adaptador": "historico",
+  "plataformas": [
+    "desktop:src/historico.js"
+  ],
+  "casos": [
+    {"nota":"1.500 XP em 1,5 h; 2 dias ativos de 3","entrada":[{"anotacoes":[{"nick":"A","dia":"2026-12-19","hunt":"h1","delta":{"xpTr":1000,"ms":3600000}},{"nick":"A","dia":"2026-12-21","hunt":"h1","delta":{"xpTr":500,"ms":1800000}}],"dias":3}],"esperado":{"totais":{"xpTr":1500,"ms":5400000},"diasAtivos":2,"mediaPorDia":{"xpTr":750},"hunts":[{"slug":"h1","xpH":1000,"dias":2}]}},
+    {"nota":"5 min exatos: 10 XP → 120/h","entrada":[{"anotacoes":[{"nick":"A","dia":"2026-12-21","hunt":"h1","delta":{"xpTr":10,"ms":300000}}],"dias":1}],"esperado":{"hunts":[{"xpH":120}]}},
+    {"nota":"menos de 5 min: sem ritmo","entrada":[{"anotacoes":[{"nick":"A","dia":"2026-12-21","hunt":"h1","delta":{"xpTr":10,"ms":299999}}],"dias":1}],"esperado":{"hunts":[{"xpH":null}]}},
+    {"nota":"fora do período","entrada":[{"anotacoes":[{"nick":"A","dia":"2026-12-18","hunt":"h1","delta":{"xpTr":10,"ms":3600000}}],"dias":3}],"esperado":{"totais":{"xpTr":0},"diasAtivos":0,"mediaPorDia":null,"hunts":[]}},
+    {"nota":"negativo, NaN e vazio valem 0","entrada":[{"anotacoes":[{"nick":"A","dia":"2026-12-21","hunt":"h1","delta":{"xpTr":-5,"ouro":"@NaN","abates":null}}],"dias":1}],"esperado":{"totais":{"xpTr":0,"ouro":0,"abates":0},"diasAtivos":0,"mediaPorDia":null}},
+    {"nota":"nada anotado","entrada":[{"anotacoes":[],"dias":2}],"esperado":{"totais":{"xpTr":0},"mediaPorDia":null,"hunts":[]}}
+  ]
+}

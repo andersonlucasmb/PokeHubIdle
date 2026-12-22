@@ -1,0 +1,15 @@
+{
+  "id": "C03",
+  "descricao": "Dois golpes por abate (75,11 contra 120 de HP), 0,8 s entre golpes (0,9 − 10 ms × IV 10): luta = 0,8 s; tempo morto = 3 − 1,08·(1 − e^(−0,8/2,8)) = 2,731595 s.",
+  "unidade": "por hora (tolerância relativa de 0,5%: o motor para de iterar quando a mudança fica < 5 ms)",
+  "tolerancia": 0.005,
+  "funcao": "ranquear",
+  "adaptador": "hunt",
+  "plataformas": [
+    "desktop:src/hunt/motor.js",
+    "mobile:nucleo/hunt/motor.js"
+  ],
+  "casos": [
+    {"nota":"3600 ÷ 3,531595","entrada":[{"pokemon":{"speciesId":1,"level":50,"stats":{"hp":100,"atk":3,"def":100,"spAtk":3,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":1000},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":2,"pontos":1}]},"ritmoMedido":{"teste":3}}],"esperado":{"lutaS":0.8,"abatesH":1019.3692976630147}}
+  ]
+}

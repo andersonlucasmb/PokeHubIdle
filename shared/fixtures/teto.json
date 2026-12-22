@@ -1,0 +1,16 @@
+{
+  "descricao": "Limite de pokémon (teto.js · nivelDoTeto, par do núcleo): 'cheio' ao chegar no máximo; 'perto' a partir de 95% (o mesmo corte do jogo).",
+  "unidade": "contagem de pokémon",
+  "tolerancia": 0,
+  "funcao": "nivelDoTeto",
+  "plataformas": ["desktop:src/teto.js", "mobile:nucleo/teto.js"],
+  "casos": [
+    { "nota": "abaixo de 95%", "entrada": [4749, 5000], "esperado": null },
+    { "nota": "exatamente 95%", "entrada": [4750, 5000], "esperado": "perto" },
+    { "nota": "cheio", "entrada": [5000, 5000], "esperado": "cheio" },
+    { "nota": "acima do máximo", "entrada": [5001, 5000], "esperado": "cheio" },
+    { "nota": "máximo zero (jogo não mandou)", "entrada": [10, 0], "esperado": null },
+    { "nota": "quantidade inválida", "entrada": ["x", 5000], "esperado": null },
+    { "nota": "zero pokémon", "entrada": [0, 5000], "esperado": null }
+  ]
+}

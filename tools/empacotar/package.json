@@ -1,0 +1,8 @@
+{
+  "name": "pokehubidle-empacotar",
+  "private": true,
+  "description": "O montador dos instaladores do Desktop (electron-builder), com versão travada pelo package-lock. Só é usado na publicação e nos pacotes locais.",
+  "devDependencies": {
+    "electron-builder": "26.18.1"
+  }
+}

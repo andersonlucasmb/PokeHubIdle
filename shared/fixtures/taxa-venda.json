@@ -1,0 +1,21 @@
+{
+  "descricao": "Taxa da venda no Mercado da Comunidade (avaliacao.js · taxaDaVenda, só Desktop), sem o módulo do jogo (quando o jogo manda o módulo, ele manda nas contas). Ouro: 15% arredondado para cima. Gemas, item: 15%. Gemas, pokémon: faixas progressivas 13% até 500, 10% de 500 a 5.000, 7,5% acima. Sempre ≤ total; total ≤ 0 → 0.",
+  "unidade": "moeda inteira (ouro ou gemas)",
+  "tolerancia": 0,
+  "funcao": "taxaDaVenda",
+  "plataformas": ["desktop:src/avaliacao.js"],
+  "casos": [
+    { "nota": "ouro, 1.000", "entrada": [1000, "gold"], "esperado": 150 },
+    { "nota": "ouro, 1.001 → 150,15 ↑ 151", "entrada": [1001, "gold"], "esperado": 151 },
+    { "nota": "ouro, 1 → 0,15 ↑ 1 (nunca passa do total)", "entrada": [1, "gold"], "esperado": 1 },
+    { "nota": "ouro, fração do total cai para baixo (1.000,9 → 1.000)", "entrada": [1000.9, "gold"], "esperado": 150 },
+    { "nota": "gemas, item 101 → 15,15 ↑ 16", "entrada": [101, "orb", "item"], "esperado": 16 },
+    { "nota": "gemas, pokémon 500 → 13% = 65", "entrada": [500, "orb", "pokemon"], "esperado": 65 },
+    { "nota": "gemas, pokémon 600 → 65 + 10", "entrada": [600, "orb", "pokemon"], "esperado": 75 },
+    { "nota": "gemas, pokémon 10.000 → 65 + 450 + 375", "entrada": [10000, "orb", "pokemon"], "esperado": 890 },
+    { "nota": "gemas, pokémon 1 → 0,13 ↑ 1", "entrada": [1, "orb", "pokemon"], "esperado": 1 },
+    { "nota": "zero", "entrada": [0, "gold"], "esperado": 0 },
+    { "nota": "negativo", "entrada": [-50, "orb", "pokemon"], "esperado": 0 },
+    { "nota": "texto", "entrada": ["x", "gold"], "esperado": 0 }
+  ]
+}

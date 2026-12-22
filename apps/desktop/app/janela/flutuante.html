@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:">
+  <title>Relatório do PokeHubIdle</title>
+  <link rel="stylesheet" href="tema-pokeidle.css">
+  <link rel="stylesheet" href="flutuante.css">
+</head>
+<body>
+  <header class="fl-topo">
+    <span class="fl-titulo">Relatório</span>
+    <span class="fl-online" id="fl-online">—</span>
+    <button class="fl-bt" id="fl-modo" type="button" title="Trocar entre janela e faixa">▭</button>
+    <button class="fl-bt" id="fl-fechar" type="button" aria-label="Fechar o relatório" title="Fechar">×</button>
+  </header>
+  <main class="fl-corpo" id="fl-corpo">
+    <ul class="fl-contas" id="fl-contas"></ul>
+    <dl class="fl-rodape">
+      <div><dt>Twitch hoje</dt><dd id="fl-twitch">—</dd></div>
+      <div><dt>Kick hoje</dt><dd id="fl-kick">—</dd></div>
+      <div><dt>RAM do hub</dt><dd id="fl-ram">—</dd></div>
+    </dl>
+    <button class="fl-link" id="fl-atividade" type="button">Atividade</button>
+  </main>
+  <div class="fl-faixa" id="fl-faixa"></div>
+  <script src="i18n-dicionario.js"></script>
+  <script src="i18n.js"></script>
+  <script src="flutuante.js"></script>
+</body>
+</html>

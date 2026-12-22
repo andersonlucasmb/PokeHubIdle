@@ -1,0 +1,16 @@
+{
+  "id": "cartão",
+  "descricao": "bônus % = (mult − 1)·100; item \"baixo\" quando dura menos de 2 h.",
+  "unidade": "percentual inteiro (Math.round); por hora como veio",
+  "tolerancia": 0,
+  "funcao": "dadosDoCartao",
+  "plataformas": [
+    "desktop:src/cartao.js",
+    "mobile:nucleo/cartao.js"
+  ],
+  "casos": [
+    {"nota":"1,70775 → 71%; 2 h exatas não é baixo","entrada":[{"bonus":{"treinador":1.70775,"itens":[{"nome":"VIP","mult":1.5,"quem":"ambos"},{"nome":"Evento (treinador)","mult":1.035,"quem":"treinador"},{"nome":"P","mult":2,"quem":"pokemon"}]},"inv":{"bolas":[{"id":4,"nome":"U","qtd":200,"gastoH":100}],"pocoes":[{"id":200,"nome":"S","qtd":199,"gastoH":100}],"revives":[{"id":210,"nome":"R","qtd":5,"gastoH":0}]},"msOnline":60000,"custos":{"lucro":-5,"lucroH":-10}}],"esperado":{"treinador":{"bonusPct":71,"selos":[{"nome":"VIP","pct":50},{"nome":"Evento","pct":3}]},"mochila":[{"id":4,"baixo":false},{"id":200,"baixo":true},{"id":210,"baixo":false}],"tempoMs":60000,"lucro":-5,"lucroH":-10}},
+    {"nota":"vazio","entrada":[{}],"esperado":{"mochila":[],"tempoMs":0,"lucro":null,"lucroH":null,"treinador":{"bonusPct":null,"selos":[],"xp":0,"xpH":null}}},
+    {"nota":"sem bônus (×1) e números NaN","entrada":[{"bonus":{"treinador":1},"metricas":{"xpTreinador":"@NaN","abates":null},"msOnline":"@NaN"}],"esperado":{"tempoMs":0,"treinador":{"bonusPct":null,"xp":0,"abates":0}}}
+  ]
+}

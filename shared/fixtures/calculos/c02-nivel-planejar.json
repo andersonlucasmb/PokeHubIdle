@@ -1,0 +1,24 @@
+{
+  "id": "C02",
+  "descricao": "Horas até o nível alvo = XP que falta ÷ ritmo; quando um bônus com fim acaba, o ritmo é dividido pelo mult dele. XP: nível 2 = 100, 10 = 9.300, 11 = 13.000 (50/3·10·78).",
+  "unidade": "XP inteiro; horas (float); chegaEm em ms (Math.round); ritmo em XP/h",
+  "tolerancia": 1e-09,
+  "funcao": "planejarNivel",
+  "plataformas": [
+    "desktop:src/planejador.js"
+  ],
+  "casos": [
+    {"nota":"10→11: faltam 3.700 a 1.000/h","entrada":[{"agora":0,"xpAtual":9300,"nivelAlvo":11,"xpH":1000}],"esperado":{"xpFalta":3700,"horasRitmoAtual":3.7,"horas":3.7,"chegaEm":13320000,"trechos":[]}},
+    {"nota":"bônus ×2 acaba em 1 h: 2.000 + 1.700 a 1.000/h = 2,7 h","entrada":[{"agora":0,"xpAtual":9300,"nivelAlvo":11,"xpH":2000,"bonus":[{"nome":"Evento","mult":2,"ate":3600000}]}],"esperado":{"xpFalta":3700,"horasRitmoAtual":1.85,"horas":2.7,"chegaEm":9720000,"trechos":[{"ate":3600000,"nome":"Evento","ritmo":1000}]}},
+    {"nota":"dois bônus fora de ordem: 1.250 em 0,5 h, 1.000 em 0,5 h, 1.450 a 1.000/h = 2,45 h","entrada":[{"agora":0,"xpAtual":9300,"nivelAlvo":11,"xpH":2500,"bonus":[{"nome":"Evento","mult":2,"ate":3600000},{"nome":"Twitch","mult":1.25,"ate":1800000}]}],"esperado":{"xpFalta":3700,"horasRitmoAtual":1.48,"horas":2.45,"chegaEm":8820000,"trechos":[{"ate":1800000,"nome":"Twitch","ritmo":2000},{"ate":3600000,"nome":"Evento","ritmo":1000}]}},
+    {"nota":"chega no mesmo instante em que o bônus acaba: não vira trecho","entrada":[{"agora":0,"xpAtual":9300,"nivelAlvo":11,"xpH":3700,"bonus":[{"nome":"E","mult":2,"ate":3600000}]}],"esperado":{"xpFalta":3700,"horasRitmoAtual":1,"horas":1,"chegaEm":3600000,"trechos":[]}},
+    {"nota":"bônus vencido, ×1 ou sem fim não mudam o ritmo","entrada":[{"agora":3600000,"xpAtual":9300,"nivelAlvo":11,"xpH":1000,"bonus":[{"nome":"a","mult":2,"ate":3600000},{"nome":"b","mult":1,"ate":7200000},{"nome":"c","mult":2,"ate":null}]}],"esperado":{"xpFalta":3700,"horasRitmoAtual":3.7,"horas":3.7,"chegaEm":16920000,"trechos":[]}},
+    {"nota":"já está no nível","entrada":[{"agora":0,"xpAtual":13000,"nivelAlvo":11,"xpH":1000}],"esperado":{"xpFalta":0,"horasRitmoAtual":0,"horas":0,"chegaEm":0,"trechos":[]}},
+    {"nota":"ritmo zero: não divide, não prevê","entrada":[{"agora":0,"xpAtual":9300,"nivelAlvo":11,"xpH":0}],"esperado":{"xpFalta":3700,"horasRitmoAtual":null,"horas":null,"chegaEm":null,"trechos":[]}},
+    {"nota":"ritmo negativo","entrada":[{"agora":0,"xpAtual":9300,"nivelAlvo":11,"xpH":-5}],"esperado":{"xpFalta":3700,"horasRitmoAtual":null,"horas":null,"chegaEm":null,"trechos":[]}},
+    {"nota":"ritmo NaN","entrada":[{"agora":0,"xpAtual":9300,"nivelAlvo":11,"xpH":"@NaN"}],"esperado":{"xpFalta":3700,"horasRitmoAtual":null,"horas":null,"chegaEm":null,"trechos":[]}},
+    {"nota":"ritmo vazio","entrada":[{"agora":0,"xpAtual":9300,"nivelAlvo":11,"xpH":null}],"esperado":{"xpFalta":3700,"horasRitmoAtual":null,"horas":null,"chegaEm":null,"trechos":[]}},
+    {"nota":"XP vazio vale 0","entrada":[{"agora":0,"xpAtual":null,"nivelAlvo":2,"xpH":50}],"esperado":{"xpFalta":100,"horasRitmoAtual":2,"horas":2,"chegaEm":7200000,"trechos":[]}},
+    {"nota":"extremo: 0 → 5.000 (2.080.834.749.800 XP) a 1 bi/h","entrada":[{"agora":0,"xpAtual":0,"nivelAlvo":5000,"xpH":1000000000}],"esperado":{"xpFalta":2080834749800,"horasRitmoAtual":2080.8347498,"horas":2080.8347498,"chegaEm":7491005099,"trechos":[]}}
+  ]
+}

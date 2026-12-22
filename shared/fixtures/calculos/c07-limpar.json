@@ -1,0 +1,16 @@
+{
+  "id": "C07",
+  "descricao": "Guarda 120 dias contando hoje: em 21/12/2026, o mais velho é 24/08/2026.",
+  "unidade": "dias corridos",
+  "tolerancia": 0,
+  "funcao": "limparPorDia",
+  "plataformas": [
+    "desktop:src/pontos-dia.js",
+    "mobile:nucleo/pontos-dia.js"
+  ],
+  "casos": [
+    {"nota":"borda dos 120 dias","entrada":[{"2026-08-23":{"kick:a":[5,0]},"2026-08-24":{"kick:a":[6,0]}},"2026-12-21"],"esperado":{"2026-08-24":{"kick:a":[6,0]}}},
+    {"nota":"tira lixo, zero e canal inválido","entrada":[{"x":{},"2026-12-20":{"kick:a":[0,0],"zz:b":[5,0],"kick:c":7},"2026-12-21":null},"2026-12-21"],"esperado":{}},
+    {"nota":"vazio","entrada":[null,"2026-12-21"],"esperado":{}}
+  ]
+}

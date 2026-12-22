@@ -1,0 +1,20 @@
+{
+  "id": "cartão",
+  "descricao": "Milissegundos → horas:minutos.",
+  "unidade": "h:mm (minuto cai para baixo)",
+  "tolerancia": 0,
+  "funcao": "horasMinutos",
+  "plataformas": [
+    "desktop:src/cartao.js",
+    "mobile:nucleo/cartao.js"
+  ],
+  "casos": [
+    {"nota":"zero","entrada":[0],"esperado":"0:00"},
+    {"nota":"59,999 s","entrada":[59999],"esperado":"0:00"},
+    {"nota":"1 min","entrada":[60000],"esperado":"0:01"},
+    {"nota":"1 h","entrada":[3600000],"esperado":"1:00"},
+    {"nota":"100 h 5 min","entrada":[360300000],"esperado":"100:05"},
+    {"nota":"NaN","entrada":["@NaN"],"esperado":"0:00"},
+    {"nota":"vazio","entrada":[null],"esperado":"0:00"}
+  ]
+}

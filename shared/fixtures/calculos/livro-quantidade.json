@@ -1,0 +1,19 @@
+{
+  "id": "livro-caixa",
+  "descricao": "Quantidade na descrição do jogo; sem número, 1.",
+  "unidade": "unidades",
+  "tolerancia": 0,
+  "funcao": "qtdDaDescricao",
+  "plataformas": [
+    "desktop:src/livro-caixa.js"
+  ],
+  "casos": [
+    {"nota":"prefixo","entrada":["40× Cocoon Stone"],"esperado":40},
+    {"nota":"sufixo com milhar","entrada":["Cocoon Stone x1.200"],"esperado":1200},
+    {"nota":"pokémon com nível","entrada":["Dratini Nv63"],"esperado":1},
+    {"nota":"nome terminado em x","entrada":["Onix Nv50"],"esperado":1},
+    {"nota":"zero vira 1","entrada":["0× Osso"],"esperado":1},
+    {"nota":"vazio","entrada":[null],"esperado":1},
+    {"nota":"texto vazio","entrada":[""],"esperado":1}
+  ]
+}

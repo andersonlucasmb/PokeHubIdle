@@ -1,0 +1,18 @@
+{
+  "id": "C14",
+  "descricao": "agora − antes; se abates ou XP do treinador diminuíram, a sessão recomeçou e vale a leitura nova inteira. Nunca negativo.",
+  "unidade": "contagem",
+  "tolerancia": 0,
+  "funcao": "deltaDasMetricas",
+  "plataformas": [
+    "desktop:src/historico.js"
+  ],
+  "casos": [
+    {"nota":"subiu","entrada":[{"abates":10,"xpTreinador":500,"ouro":30},{"abates":14,"xpTreinador":700,"ouro":45}],"esperado":{"abates":4,"xpTr":200,"ouro":15,"capturas":0}},
+    {"nota":"igual","entrada":[{"abates":10,"xpTreinador":500,"ouro":0},{"abates":10,"xpTreinador":500,"ouro":0}],"esperado":{"abates":0,"xpTr":0}},
+    {"nota":"recomeçou","entrada":[{"abates":10,"xpTreinador":500,"ouro":30},{"abates":3,"xpTreinador":90,"ouro":7}],"esperado":{"abates":3,"xpTr":90,"ouro":7}},
+    {"nota":"primeira leitura","entrada":[null,{"abates":10,"xpTreinador":500,"ouro":30}],"esperado":{"abates":10,"xpTr":500,"ouro":30}},
+    {"nota":"NaN e vazio valem 0","entrada":[{"abates":0,"xpTreinador":0,"ouro":0},{"abates":"@NaN","xpTreinador":null,"ouro":0}],"esperado":{"abates":0,"xpTr":0}},
+    {"nota":"só o ouro caiu: 0, não negativo","entrada":[{"abates":10,"xpTreinador":500,"ouro":30},{"abates":11,"xpTreinador":600,"ouro":20}],"esperado":{"abates":1,"ouro":0}}
+  ]
+}

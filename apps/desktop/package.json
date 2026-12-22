@@ -1,0 +1,97 @@
+{
+  "name": "pokeidle-hub",
+  "version": "1.3.2",
+  "description": "Hub não oficial do PokeIdle: contas sem navegador, Guardião, métricas e painel local. Sem ligação com o Pokeidle.io nem com a The Pokémon Company.",
+  "author": "Anderson Lucas Moreira <andersonlucasmb@gmail.com>",
+  "type": "module",
+  "main": "app/principal.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.js",
+    "sem-janela": "node src/main.js",
+    "pacote:windows": "node ../../tools/empacotar/node_modules/electron-builder/cli.js --projectDir . --publish never --win nsis portable --x64",
+    "pacote:linux": "node ../../tools/empacotar/node_modules/electron-builder/cli.js --projectDir . --publish never --linux AppImage deb --x64"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.0",
+    "@fontsource/pixelify-sans": "^5.3.0",
+    "@jitl/quickjs-singlefile-mjs-release-sync": "0.32.0",
+    "electron-updater": "^6.8.11",
+    "quickjs-emscripten-core": "0.32.0",
+    "ws": "^8.18.0"
+  },
+  "license": "MIT",
+  "private": true,
+  "devDependencies": {
+    "electron": "^45.5.0"
+  },
+  "build": {
+    "appId": "io.pokeidle.hub.pernastortas",
+    "productName": "PokeHubIdle",
+    "copyright": "Copyright (c) 2026 Anderson Lucas Moreira",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "app/**/*",
+      "src/**/*",
+      "package.json",
+      "LICENSE",
+      "README.md",
+      "!app/teste-*.js",
+      "!app/janela/demo-icones/**",
+      "!node_modules/**/*.map",
+      "!node_modules/quickjs-emscripten-core/dist/*.d.*"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "app/icone-grande.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "PokeHubIdle",
+      "artifactName": "PokeHubIdle-${version}-instalador.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "PokeHubIdle-${version}-portatil.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "app/icone-grande.png",
+      "category": "Game",
+      "artifactName": "PokeHubIdle-${version}.${ext}",
+      "maintainer": "Anderson Lucas Moreira <andersonlucasmb@gmail.com>",
+      "synopsis": "Hub não oficial do PokeIdle"
+    },
+    "deb": {
+      "artifactName": "pokeidle-hub_${version}_amd64.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "andersonlucasmb",
+        "repo": "pokehubidle",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "homepage": "https://github.com/andersonlucasmb/pokehubidle",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/andersonlucasmb/pokehubidle.git"
+  }
+}

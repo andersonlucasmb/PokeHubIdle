@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: hubimg:">
+  <title>PokeHubIdle</title>
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="tema-pokeidle.css" id="tema-css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca" aria-label="PokeHubIdle">
+      <span class="marca-led" aria-hidden="true"></span>
+      <span class="marca-nome">PokeHubIdle</span>
+    </div>
+    <nav class="contas" id="contas" aria-label="Contas"></nav>
+    <button class="botao visao-botao" id="visao-botao" type="button" aria-pressed="false" title="Ver as contas lado a lado, cada uma num cartão (Ctrl 0)"><span class="visao-ic" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="so-largo">Visão geral</span></button>
+    <button class="botao todas-leves" id="todas-leves" type="button" title="Fecha a tela do jogo e põe todas as contas pausadas de volta na conexão leve (a que não abre a página do jogo). Conta aberta em outro lugar fica como está." hidden><span aria-hidden="true">⚡</span><span class="so-largo"> Todas na conexão leve</span></button>
+    <button class="botao botao-claro" id="adicionar">Adicionar conta</button>
+    <div class="topo-fim">
+      <button class="botao botao-atualizar" id="atualizar" type="button" hidden></button>
+      <button class="botao botao-lives-painel" id="lives-painel" type="button" aria-pressed="true" title="Esconder o painel das lives (elas continuam rodando)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9l4 2-4 2z" fill="currentColor"/><path d="M8 20h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="so-largo">Lives</span></button>
+      <button class="botao botao-apoie" id="abrir-apoie" title="O PokeHubIdle é gratuito: se ele te ajuda, apoie o projeto com qualquer valor pelo Pix">♥ Apoie</button>
+      <button class="botao botao-parar" id="parar" aria-pressed="false">Parar tudo</button>
+      <button class="botao botao-desligar" id="desligar" aria-label="Desligar o hub" title="Desligar o hub: fecha a conta, as lives e o ícone da bandeja">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 3v9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <span class="desligar-texto" id="desligar-texto"></span>
+      </button>
+    </div>
+  </header>
+
+  <aside class="lateral" id="lateral" data-modo="trilho" aria-label="Navegação">
+    <button type="button" class="lat-alternar" id="lat-alternar" aria-expanded="false" title="Mostrar os nomes" aria-label="Mostrar os nomes"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lat-nome">Recolher</span></button>
+    <nav class="lat-lista" id="lat-lista">
+      <div class="lat-grupo" data-grupo="cacar">
+        <button type="button" class="lat-cabeca" data-abre="cacar" aria-expanded="false" aria-controls="lat-cacar" title="Caçar" aria-label="Caçar"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/></svg><span class="lat-nome">Caçar</span></button>
+        <div class="lat-itens" id="lat-cacar" role="group" aria-label="Caçar">
+          <p class="lat-titulo-flutuante">Caçar</p>
+          <button type="button" data-acao="caca:xp">Onde caçar</button>
+          <button type="button" data-acao="caca:shiny">Shiny por hora</button>
+          <button type="button" data-acao="caca:outland">Outland</button>
+          <button type="button" data-acao="ranking">Meus pokémons para farm</button>
+        </div>
+      </div>
+      <div class="lat-grupo" data-grupo="conta">
+        <button type="button" class="lat-cabeca" data-abre="conta" aria-expanded="false" aria-controls="lat-conta" title="Sua conta" aria-label="Sua conta"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="lat-nome">Sua conta</span></button>
+        <div class="lat-itens" id="lat-conta" role="group" aria-label="Sua conta">
+          <p class="lat-titulo-flutuante">Sua conta</p>
+          <button type="button" data-acao="conta:conta">Resumo</button>
+          <button type="button" data-acao="conta:xp">XP</button>
+          <button type="button" data-acao="conta:capturas">Capturas</button>
+          <button type="button" data-acao="conta:estoque">Poções e bolas</button>
+          <button type="button" data-acao="conta:bolsa">Bolsa e loot</button>
+          <button type="button" data-acao="conta:online">Horas online</button>
+          <button type="button" data-acao="conta:relogios">Relógios</button>
+          <button type="button" data-acao="galeria">Shiny e drops raros</button>
+          <button type="button" data-acao="passe">Passe de Batalha</button>
+          <button type="button" data-acao="auto">Automações do jogo</button>
+        </div>
+      </div>
+      <div class="lat-grupo" data-grupo="financas">
+        <button type="button" class="lat-cabeca" data-abre="financas" aria-expanded="false" aria-controls="lat-financas" title="Finanças" aria-label="Finanças"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="lat-nome">Finanças</span></button>
+        <div class="lat-itens" id="lat-financas" role="group" aria-label="Finanças">
+          <p class="lat-titulo-flutuante">Finanças</p>
+          <button type="button" data-acao="financas:extrato">Extrato</button>
+          <button type="button" data-acao="financas:lucro">Lucro realizado</button>
+          <button type="button" data-acao="financas:comparar">Comparar contas</button>
+        </div>
+      </div>
+      <div class="lat-grupo" data-grupo="mercado">
+        <button type="button" class="lat-cabeca" data-abre="mercado" aria-expanded="false" aria-controls="lat-mercado" title="Mercado" aria-label="Mercado"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg><span class="lat-nome">Mercado</span></button>
+        <div class="lat-itens" id="lat-mercado" role="group" aria-label="Mercado">
+          <p class="lat-titulo-flutuante">Mercado</p>
+          <button type="button" data-acao="mercado">Itens observados</button>
+          <button type="button" data-acao="mercado-pokemon">Pokémon à venda</button>
+          <button type="button" data-acao="precos:meus">Precificar meus pokémon</button>
+          <button type="button" data-acao="precos:tendencias">Tendências de preço</button>
+          <button type="button" data-acao="precos:simular">Simular anúncio</button>
+        </div>
+      </div>
+      <div class="lat-grupo lat-unico" data-grupo="atividade">
+        <button type="button" class="lat-cabeca" data-acao="atividade" title="Atividade" aria-label="Atividade"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg><span class="lat-nome">Atividade</span><span class="lat-selo" id="lat-atividade-selo" hidden></span></button>
+      </div>
+      <div class="lat-grupo lat-unico" data-grupo="pontos">
+        <button type="button" class="lat-cabeca" data-acao="pontos" title="Pontos das lives" aria-label="Pontos das lives"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lat-nome">Pontos das lives</span></button>
+      </div>
+      <div class="lat-grupo lat-unico" data-grupo="objetivos">
+        <button type="button" class="lat-cabeca" data-acao="objetivos" title="Objetivos" aria-label="Objetivos"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg><span class="lat-nome">Objetivos</span></button>
+      </div>
+      <div class="lat-grupo lat-unico" data-grupo="voto">
+        <button type="button" class="lat-cabeca" data-acao="voto" title="Votar" aria-label="Votar"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 11v9H3v-9zM7 11l4-8c2 0 3 1 3 3v3h5a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7"/></svg><span class="lat-nome">Votar</span></button>
+      </div>
+      <div class="lat-grupo" data-grupo="hub">
+        <button type="button" class="lat-cabeca" data-abre="hub" aria-expanded="false" aria-controls="lat-hub" title="Hub" aria-label="Hub"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span class="lat-nome">Hub</span></button>
+        <div class="lat-itens" id="lat-hub" role="group" aria-label="Hub">
+          <p class="lat-titulo-flutuante">Hub</p>
+          <button type="button" data-acao="prefs">Preferências</button>
+          <button type="button" data-acao="monitor">Monitor</button>
+          <button type="button" data-acao="flutuante" aria-pressed="false" id="lat-flutuante">Relatório flutuante</button>
+          <button type="button" data-acao="registro">Registro do Guardião</button>
+          <button type="button" data-acao="novidades">Novidades</button>
+          <button type="button" data-acao="problema">Relatar um problema</button>
+          <button type="button" data-acao="atalhos">Atalhos do teclado</button>
+        </div>
+      </div>
+      <div class="lat-grupo" data-grupo="guia">
+        <button type="button" class="lat-cabeca" data-abre="guia" aria-expanded="false" aria-controls="lat-guia" title="pokeidleguide.io" aria-label="pokeidleguide.io"><svg class="lat-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="lat-nome">pokeidleguide.io</span></button>
+        <div class="lat-itens" id="lat-guia" role="group" aria-label="pokeidleguide.io">
+          <p class="lat-titulo-flutuante">pokeidleguide.io</p>
+          <button type="button" data-link="pokedex">Pokédex</button>
+          <button type="button" data-link="xp">Calculadora de XP</button>
+          <button type="button" data-link="mercado">Mercado</button>
+          <button type="button" data-link="vale-a-pena">Vale a pena?</button>
+          <button type="button" data-link="precificar">Precificar</button>
+          <button type="button" data-link="wishlist">Shiny WishList</button>
+          <button type="button" data-link="tier">Tier List</button>
+          <button type="button" data-link="guias">Guias</button>
+        </div>
+      </div>
+    </nav>
+  </aside>
+
+  <main class="principal">
+    <section class="coluna-conta" aria-labelledby="titulo-conta">
+      <div class="visao-geral" id="visao-geral" hidden aria-label="Visão geral das contas"></div>
+      <div class="aparelho" id="aparelho">
+        <div class="aparelho-cabeca">
+          <div class="cabeca-id">
+            <span class="luz" id="luz" aria-hidden="true"></span>
+            <h1 class="aparelho-nick" id="titulo-conta">Nenhuma conta</h1>
+            <span class="selo-principal" id="selo-principal" hidden title="A conta principal fica em destaque e recebe os bônus das lives">★ principal</span>
+            <span class="selo-vip" id="selo-vip" hidden></span>
+            <span class="aparelho-situacao" id="situacao"></span>
+          </div>
+          <div class="cabeca-niveis" id="cabeca-niveis" hidden></div>
+        </div>
+
+        <div class="visor" id="visor">
+          <div class="visor-conteudo" id="visor-conteudo">
+            <div class="visor-linha-topo">
+              <span id="visor-mapa">sem hunt</span>
+              <span id="visor-relogio">--:--</span>
+            </div>
+            <div class="visor-destaque" id="visor-destaque">
+              <span class="visor-destaque-rotulo">caçando agora</span>
+              <div class="visor-destaque-linha"><span class="visor-alvo-ic" id="visor-alvo-ic"></span><span class="visor-destaque-nome" id="visor-alvo">—</span></div>
+            </div>
+            <ol class="visor-feed" id="feed" aria-live="polite" aria-label="O que aconteceu na caça"></ol>
+            <div class="visor-vazio" id="visor-vazio" hidden>
+              <p>Nenhuma conta no hub ainda.</p>
+              <p>Aperte <b>Adicionar conta</b>, entre no PokeIdle na janela que abrir e o hub assume dali.</p>
+            </div>
+          </div>
+          <div class="visor-flash" id="flash" aria-hidden="true"></div>
+        </div>
+
+        <div class="aparelho-botoes">
+          <button class="tecla" id="ver-jogo">Ver o jogo</button>
+          <button class="tecla" id="pausar">Pausar</button>
+          <button class="tecla tecla-caca" id="abrir-caca">Onde caçar?</button>
+          <button class="tecla" id="abrir-conta" title="Ouro, gemas, diamantes, nível e o pokémon que está caçando">Conta</button>
+          <button class="tecla" id="abrir-auto" title="As automações do próprio jogo: arremessar bola, poção e revive automáticos">Automações</button>
+          <span class="zoom" id="zoom-jogo" hidden>
+            <button class="tecla tecla-mini" id="zoom-menos" aria-label="Diminuir a tela do jogo" title="Diminuir (Ctrl −)">−</button>
+            <span class="zoom-valor" id="zoom-valor">100%</span>
+            <button class="tecla tecla-mini" id="zoom-mais" aria-label="Aumentar a tela do jogo" title="Aumentar (Ctrl +)">+</button>
+            <button class="tecla" id="expandir-jogo" aria-pressed="false">Expandir</button>
+          </span>
+          <span class="aparelho-dica" id="dica"></span>
+        </div>
+      </div>
+
+      <div class="conta-detalhes" id="conta-detalhes">
+      <div class="estoque" id="estoque" aria-label="Estoque">
+        <button class="estoque-item" id="estoque-pocoes" data-aba="estoque"><span class="estoque-rotulo">Poções</span><b id="e-pocoes">—</b><small id="e-pocoes-dura"></small></button>
+        <button class="estoque-item" id="estoque-bolas" data-aba="estoque"><span class="estoque-rotulo" id="e-bolas-nome">Pokébolas</span><b id="e-bolas">—</b><small id="e-bolas-dura"></small></button>
+        <button class="estoque-item" id="estoque-online" data-aba="online"><span class="estoque-rotulo">Online hoje</span><b id="e-online">—</b><small id="e-online-sessao"></small></button>
+      </div>
+
+      <dl class="ritmo" id="ritmo">
+        <div><dt>XP do treinador</dt><dd id="r-xpt">—</dd><span class="unidade">por hora</span></div>
+        <div><dt>XP do pokémon</dt><dd id="r-xpp">—</dd><span class="unidade">por hora</span></div>
+        <div><dt>Ouro</dt><dd id="r-ouro">—</dd><span class="unidade" id="r-ouro-un">por hora</span></div>
+        <div><dt>Abates</dt><dd id="r-abates">—</dd><span class="unidade">por hora</span></div>
+      </dl>
+      <div class="conta-extra" id="conta-extra" hidden></div>
+      <button class="link-detalhe" id="detalhar-xp" data-aba="xp">Ver todo o XP: bônus ativos e XP por abate</button>
+
+      <ul class="contagem" id="contagem">
+        <li><button class="contagem-botao" id="ver-capturas" data-aba="capturas"><span id="c-capturas">0</span> capturas</button></li>
+        <li class="contagem-shiny"><span id="c-shiny">0 / 0</span> shiny vistos / capturados</li>
+        <li><span id="c-desmaios">0</span> desmaios</li>
+        <li><span id="c-quedas">0</span> quedas de conexão</li>
+      </ul>
+
+      <div class="bonus" id="bonus" aria-label="Bônus ativos"></div>
+      </div>
+    </section>
+
+    <section class="coluna-lives" aria-labelledby="titulo-lives">
+      <div class="lives-cabeca">
+        <h2 id="titulo-lives">Lives <small class="lives-dono" id="lives-dono"></small></h2>
+        <div class="lives-contas">
+          <button class="modo-leve" id="lives-ligadas" type="button" aria-pressed="false" title="Liga ou desliga todas as telinhas e chats das lives">
+            <span class="modo-leve-chave" aria-hidden="true"></span><span id="lives-ligadas-rotulo">Lives desligadas</span>
+          </button>
+          <div class="lives-opcoes">
+            <button class="selo" id="lives-opcoes-botao" type="button" aria-expanded="false" aria-controls="lives-opcoes"><span aria-hidden="true">⚙</span> Opções<span class="lives-opcoes-alerta" id="lives-opcoes-alerta" hidden></span></button>
+            <div class="lives-opcoes-menu" id="lives-opcoes" role="group" aria-label="Opções das lives" hidden>
+              <button class="selo selo-twitch" id="entrar-twitch" type="button">Entrar na Twitch</button>
+              <button class="selo selo-kick" id="entrar-kick" type="button">Entrar na Kick</button>
+              <button class="modo-leve so-com-lives" id="modo-leve" type="button" aria-pressed="false" title="Fecha o chat escondido da Kick (ela não tem baú) e lê o saldo dela a cada 3 min. Economiza uns 450 MB. A Twitch continua pegando o baú na hora, se &quot;Pegar o baú sozinho&quot; estiver ligado.">
+                <span class="modo-leve-chave" aria-hidden="true"></span><span>Modo leve</span>
+              </button>
+              <button class="modo-leve so-com-lives" id="sem-imagem" type="button" aria-pressed="false" title="As lives continuam tocando escondidas (é o player que conta como assistindo), sem desenhar o vídeo na janela. Em cada telinha, o botão Ver vídeo mostra a imagem só daquela live.">
+                <span class="modo-leve-chave" aria-hidden="true"></span><span>Lives sem imagem</span>
+              </button>
+              <label class="chave so-com-lives"><input type="checkbox" id="bau"> Pegar o baú sozinho</label>
+              <div class="lives-info so-com-lives"><p class="caca-nota lives-nota" id="lives-nota"></p><p class="caca-nota lives-nota" id="lives-nota-video" hidden>Sem imagem: a live toca escondida e conta como assistindo. Ver vídeo mostra só aquela.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="lives-desligadas" id="lives-desligadas" hidden>
+        <p><b>As lives estão desligadas.</b> Ligadas, elas abrem aqui, sem som e com a sua conta, para juntar pontos de canal e resgatar os bônus do PokeIdle. Em Automático, o hub escolhe entre as lives oficiais no ar; na Kick ele espera de 30 s a 2 min antes de abrir cada uma.</p>
+        <button type="button" class="botao botao-claro" id="lives-ligar">Ligar as lives</button>
+      </div>
+      <div class="lives-grade" id="lives-grade">
+        <figure class="tela" data-lugar="0" data-plataforma="twitch"><div class="tela-controles"><span class="tela-plataforma">Twitch</span><label><span class="sr">Live</span><select class="sel-canal" aria-label="Live do lugar 1"></select></label><label><span class="sr">Qualidade</span><select class="sel-qualidade" aria-label="Qualidade do lugar 1"></select></label></div><div class="tela-video"><span class="tela-video-texto"></span><button class="ver-video" type="button" hidden>Ver vídeo</button></div><figcaption><div class="tela-linha"><span class="tela-situacao"></span><button class="esconder-video" type="button" hidden>Esconder vídeo</button><span class="tela-acoes"><button class="sub" type="button" aria-pressed="false" title="Marque se você é inscrito (sub) neste canal: no Automático, os canais com sub vêm primeiro">★<span class="sub-rotulo"> Sub</span></button><button class="assistir" type="button" title="Abre a live numa janela normal, com som, chat e qualidade da própria plataforma">Assistir</button><button class="resgatar" type="button" title="Abre o chat desta live para você resgatar o bônus do PokeIdle com os pontos">Resgatar</button></span></div><dl class="tela-pontos"><div><dt>Pontos</dt><dd class="v-saldo">—</dd></div><div><dt>Farmados</dt><dd class="v-farmado">—</dd></div><div><dt>Baús</dt><dd class="v-baus">—</dd></div><div><dt class="r-proximos">Próximos</dt><dd class="v-proximos">—</dd></div></dl><div class="tela-bonus" aria-label="Bônus do PokeIdle que dá para resgatar"></div></figcaption></figure>
+        <figure class="tela" data-lugar="1" data-plataforma="twitch"><div class="tela-controles"><span class="tela-plataforma">Twitch</span><label><span class="sr">Live</span><select class="sel-canal" aria-label="Live do lugar 2"></select></label><label><span class="sr">Qualidade</span><select class="sel-qualidade" aria-label="Qualidade do lugar 2"></select></label></div><div class="tela-video"><span class="tela-video-texto"></span><button class="ver-video" type="button" hidden>Ver vídeo</button></div><figcaption><div class="tela-linha"><span class="tela-situacao"></span><button class="esconder-video" type="button" hidden>Esconder vídeo</button><span class="tela-acoes"><button class="sub" type="button" aria-pressed="false" title="Marque se você é inscrito (sub) neste canal: no Automático, os canais com sub vêm primeiro">★<span class="sub-rotulo"> Sub</span></button><button class="assistir" type="button" title="Abre a live numa janela normal, com som, chat e qualidade da própria plataforma">Assistir</button><button class="resgatar" type="button" title="Abre o chat desta live para você resgatar o bônus do PokeIdle com os pontos">Resgatar</button></span></div><dl class="tela-pontos"><div><dt>Pontos</dt><dd class="v-saldo">—</dd></div><div><dt>Farmados</dt><dd class="v-farmado">—</dd></div><div><dt>Baús</dt><dd class="v-baus">—</dd></div><div><dt class="r-proximos">Próximos</dt><dd class="v-proximos">—</dd></div></dl><div class="tela-bonus" aria-label="Bônus do PokeIdle que dá para resgatar"></div></figcaption></figure>
+        <figure class="tela" data-lugar="2" data-plataforma="kick"><div class="tela-controles"><span class="tela-plataforma">Kick</span><label><span class="sr">Live</span><select class="sel-canal" aria-label="Live do lugar 3"></select></label><label><span class="sr">Qualidade</span><select class="sel-qualidade" aria-label="Qualidade do lugar 3"></select></label></div><div class="tela-video"><span class="tela-video-texto"></span><button class="ver-video" type="button" hidden>Ver vídeo</button></div><figcaption><div class="tela-linha"><span class="tela-situacao"></span><button class="esconder-video" type="button" hidden>Esconder vídeo</button><span class="tela-acoes"><button class="sub" type="button" aria-pressed="false" title="Marque se você é inscrito (sub) neste canal: no Automático, os canais com sub vêm primeiro">★<span class="sub-rotulo"> Sub</span></button><button class="assistir" type="button" title="Abre a live numa janela normal, com som, chat e qualidade da própria plataforma">Assistir</button><button class="resgatar" type="button" title="Abre o chat desta live para você resgatar o bônus do PokeIdle com os pontos">Resgatar</button></span></div><dl class="tela-pontos"><div><dt>Pontos</dt><dd class="v-saldo">—</dd></div><div><dt>Farmados</dt><dd class="v-farmado">—</dd></div><div><dt>Baús</dt><dd class="v-baus">—</dd></div><div><dt class="r-proximos">Próximos</dt><dd class="v-proximos">—</dd></div></dl><div class="tela-bonus" aria-label="Bônus do PokeIdle que dá para resgatar"></div></figcaption></figure>
+        <figure class="tela" data-lugar="3" data-plataforma="kick"><div class="tela-controles"><span class="tela-plataforma">Kick</span><label><span class="sr">Live</span><select class="sel-canal" aria-label="Live do lugar 4"></select></label><label><span class="sr">Qualidade</span><select class="sel-qualidade" aria-label="Qualidade do lugar 4"></select></label></div><div class="tela-video"><span class="tela-video-texto"></span><button class="ver-video" type="button" hidden>Ver vídeo</button></div><figcaption><div class="tela-linha"><span class="tela-situacao"></span><button class="esconder-video" type="button" hidden>Esconder vídeo</button><span class="tela-acoes"><button class="sub" type="button" aria-pressed="false" title="Marque se você é inscrito (sub) neste canal: no Automático, os canais com sub vêm primeiro">★<span class="sub-rotulo"> Sub</span></button><button class="assistir" type="button" title="Abre a live numa janela normal, com som, chat e qualidade da própria plataforma">Assistir</button><button class="resgatar" type="button" title="Abre o chat desta live para você resgatar o bônus do PokeIdle com os pontos">Resgatar</button></span></div><dl class="tela-pontos"><div><dt>Pontos</dt><dd class="v-saldo">—</dd></div><div><dt>Farmados</dt><dd class="v-farmado">—</dd></div><div><dt>Baús</dt><dd class="v-baus">—</dd></div><div><dt class="r-proximos">Próximos</dt><dd class="v-proximos">—</dd></div></dl><div class="tela-bonus" aria-label="Bônus do PokeIdle que dá para resgatar"></div></figcaption></figure>
+      </div>
+      <details class="lives-outras so-com-lives" id="lives-outras">
+        <summary><b>Lives nas outras contas</b> <small id="lives-outras-resumo"></small></summary>
+        <p class="caca-nota fica">Cada conta entra na própria Twitch e Kick. Até 16 lives no PC.</p><p class="caca-nota">Sem imagem, sem som, na menor qualidade. Um canal fica numa conta só, a não ser que você libere em Preferências &gt; Lives.</p>
+        <div id="lives-outras-lista"></div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <button class="rodape-botao" id="abrir-registro" aria-haspopup="dialog">Registro do Guardião e do hub</button>
+    <span class="rodape-ultimo" id="rodape-ultimo" aria-live="polite"></span>
+    <button class="rodape-vpn" id="rodape-vpn" type="button" hidden>VPN ligada? Desligue para jogar</button>
+    <button class="rodape-botao rodape-fim rodape-online" id="rodape-online" type="button" title="Treinadores online no jogo agora: clique para os detalhes" hidden>—</button>
+    <button class="rodape-botao" id="memoria" type="button" title="Monitor: CPU e memória por parte">—</button>
+    <button class="rodape-botao" id="rodape-flutuante" type="button" aria-pressed="false">Relatório flutuante</button>
+  </footer>
+
+  <dialog class="caca registro-dialogo" id="registro" aria-labelledby="registro-titulo">
+    <div class="caca-cabeca">
+      <h2 id="registro-titulo">Registro do Guardião e do hub</h2>
+      <button type="button" class="caca-fechar" id="registro-fechar">Fechar</button>
+    </div>
+    <div class="registro-corpo">
+      <section aria-labelledby="registro-guardiao">
+        <h3 class="conta-sub" id="registro-guardiao">Guardião</h3>
+        <table class="tabela" aria-label="Decisões do Guardião">
+          <thead><tr><th>Hora</th><th>Conta</th><th>Comando</th><th>Decisão</th><th>Motivo</th></tr></thead>
+          <tbody id="guardiao"></tbody>
+        </table>
+      </section>
+      <section aria-labelledby="registro-hub">
+        <h3 class="conta-sub" id="registro-hub">O que o hub fez</h3>
+        <ol class="log" id="log"></ol>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog class="caca" id="caca" aria-labelledby="caca-titulo">
+    <div class="caca-cabeca">
+      <h2 id="caca-titulo">Onde caçar</h2>
+      <label class="caca-campo">Pokémon <select id="caca-pokemon"></select></label>
+      <div class="caca-ordem" role="radiogroup" aria-label="Ordenar por">
+        <button type="button" data-ordem="xp" aria-pressed="true">XP/h</button>
+        <button type="button" data-ordem="ouro" aria-pressed="false">Ouro/h</button>
+        <button type="button" data-ordem="shiny" aria-pressed="false">Shiny/h</button>
+        <button type="button" data-ordem="outland" aria-pressed="false" title="Só as hunts da Outland, pelos drops raros por hora">Outland</button>
+      </div>
+      <button type="button" class="caca-fechar" id="caca-fechar" aria-label="Fechar">Fechar</button>
+    </div>
+    <div class="caca-resumo" id="caca-resumo"></div>
+    <p class="caca-status" id="caca-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo">
+      <table class="caca-tabela">
+        <thead id="caca-cabecalho"><tr><th scope="col">#</th><th scope="col">Hunt</th><th scope="col" class="n">Nível</th><th scope="col" class="n">Abates/h</th><th scope="col" class="n">XP/h</th><th scope="col" class="n">Ouro/h</th><th scope="col" class="n">Shiny</th><th scope="col" class="n">Luta</th><th scope="col">Golpe principal</th><th scope="col">Risco</th><th scope="col"><span class="sr">Ir para a hunt</span></th></tr></thead>
+        <tbody id="caca-linhas"></tbody>
+      </table>
+    </div>
+    <p class="caca-nota fica caca-destaques" id="caca-destaques"></p>
+    <p class="caca-nota" id="caca-nota"></p>
+  </dialog>
+
+  <dialog class="caca conta-dialogo" id="conta-dialogo" aria-labelledby="conta-titulo">
+    <div class="caca-cabeca">
+      <h2 id="conta-titulo">Conta</h2>
+      <button type="button" class="caca-fechar" id="conta-fechar">Fechar</button>
+    </div>
+    <div class="abas-linha">
+      <div class="abas" role="tablist" aria-label="Seções da conta">
+        <button type="button" role="tab" data-aba="conta" aria-selected="false">Resumo</button>
+        <button type="button" role="tab" data-aba="xp" aria-selected="true">XP</button>
+        <button type="button" role="tab" data-aba="capturas" aria-selected="false">Capturas</button>
+        <button type="button" role="tab" data-aba="estoque" aria-selected="false">Poções e bolas</button>
+        <button type="button" role="tab" data-aba="bolsa" aria-selected="false">Bolsa e loot</button>
+        <button type="button" role="tab" data-aba="online" aria-selected="false">Horas online</button>
+        <button type="button" role="tab" data-aba="historico" aria-selected="false">Histórico</button>
+        <button type="button" role="tab" data-aba="relogios" aria-selected="false">Relógios</button>
+        <button type="button" role="tab" data-aba="discord" aria-selected="false">Discord</button>
+      </div>
+    </div>
+    <div class="caca-corpo conta-rolagem" id="conta-rolagem">
+      <section class="reab loja-area" id="loja-area" aria-labelledby="loja-titulo" hidden></section>
+      <section class="reab" id="reab-area" aria-labelledby="reab-titulo" hidden></section>
+      <section class="reab discord-area" id="discord-area" aria-labelledby="discord-titulo" hidden></section>
+      <div class="conta-corpo" id="conta-corpo"></div>
+      <section class="reab plano" id="plano-area" aria-labelledby="plano-titulo" hidden>
+        <h3 class="conta-sub" id="plano-titulo">Planejar nível e ouro</h3>
+        <div class="plano-linha">
+          <label class="caca-campo">Treinador até o nível <input type="number" id="plano-treinador" min="2" max="5000" step="1"></label>
+          <span class="plano-resultado" id="plano-r-treinador" aria-live="polite"></span>
+        </div>
+        <div class="plano-linha">
+          <label class="caca-campo"><span id="plano-nome-pokemon">Pokémon</span> até o nível <input type="number" id="plano-pokemon" min="2" max="5000" step="1"></label>
+          <span class="plano-resultado" id="plano-r-pokemon" aria-live="polite"></span>
+        </div>
+        <div class="plano-linha">
+          <label class="caca-campo">Ouro até <input type="number" id="plano-ouro" min="0" step="1000000" placeholder="ex.: 100000000"></label>
+          <span class="plano-resultado" id="plano-r-ouro" aria-live="polite"></span>
+        </div>
+        <div class="plano-linha">
+          <label class="caca-campo">E com um boost de XP de +<input type="number" id="plano-boost" min="0" max="1000" step="5" placeholder="50">%</label>
+          <span class="plano-resultado" id="plano-r-boost" aria-live="polite"></span>
+        </div>
+        <p class="caca-nota" id="plano-nota"></p>
+        <div class="plano-equipe" id="plano-equipe" hidden>
+          <h4 class="plano-equipe-titulo">Equipe pelo XP Share</h4>
+          <ul class="plano-equipe-lista" id="plano-equipe-lista"></ul>
+          <p class="caca-nota">Quem não luta leva 5% do XP (10% com Exp. Share). Quem está numa casa fica só com a fatia dela.</p>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog class="caca aviso-dialogo" id="aviso-bau" aria-labelledby="aviso-bau-titulo">
+    <div class="caca-cabeca"><h2 id="aviso-bau-titulo">Pegar o baú da Twitch sozinho?</h2></div>
+    <div class="caca-corpo">
+      <p>Com esta opção, o hub clica no baú de pontos da Twitch por você nas lives abertas aqui.</p>
+      <p><b>Risco para a sua conta da Twitch</b> (não para a do PokeIdle): as regras dos pontos de canal da Twitch permitem cancelar pontos ganhos de forma proibida, e as diretrizes da comunidade proíbem trapacear em qualquer sistema de prêmios da Twitch. Clicar no baú por automação pode ser visto assim, e os pontos ou a conta podem ser punidos.</p>
+      <p>Sem a opção, o hub continua abrindo as lives e mostrando os pontos; o baú fica para você pegar na live.</p>
+    </div>
+    <div class="aviso-botoes">
+      <button type="button" class="botao botao-claro" id="aviso-bau-cancelar">Deixar desligado</button>
+      <button type="button" class="caca-fechar" id="aviso-bau-ligar">Ligar mesmo assim</button>
+    </div>
+  </dialog>
+
+  <dialog class="caca aviso-dialogo" id="aviso-conta-lives" aria-labelledby="aviso-conta-lives-titulo">
+    <div class="caca-cabeca"><h2 id="aviso-conta-lives-titulo">Ligar as lives de <span id="acl-nick"></span>?</h2></div>
+    <div class="caca-corpo">
+      <p>Esta conta ganha 4 lugares próprios (2 Twitch e 2 Kick), com o login dela na Twitch e na Kick. Você entra em cada plataforma por aqui, uma vez.</p>
+      <p><b>Memória:</b> <span id="acl-memoria"></span></p>
+      <p>O mesmo risco das lives da principal vale para cada conta da Twitch e da Kick que você usar aqui.</p>
+    </div>
+    <div class="aviso-botoes">
+      <button type="button" class="botao botao-claro" id="acl-cancelar">Deixar desligadas</button>
+      <button type="button" class="caca-fechar" id="acl-ligar">Ligar nesta conta</button>
+    </div>
+  </dialog>
+
+  <dialog class="caca aviso-dialogo" id="aviso-kick" aria-labelledby="aviso-kick-titulo">
+    <div class="caca-cabeca"><h2 id="aviso-kick-titulo">Entrar na Kick para <span id="ak-nick"></span></h2></div>
+    <div class="caca-corpo">
+      <p><b>Essa Kick fica presa a esta conta do jogo para sempre.</b> O PokeIdle só deixa vincular uma conta da Kick uma vez, e ela não pode ir para outra conta depois.</p>
+      <p>Use aqui a Kick que você vai vincular a <b id="ak-nick2"></b> no jogo.</p>
+    </div>
+    <div class="aviso-botoes">
+      <button type="button" class="botao botao-claro" id="ak-cancelar">Cancelar</button>
+      <button type="button" class="caca-fechar" id="ak-entrar">Entendi, entrar na Kick</button>
+    </div>
+  </dialog>
+
+  <dialog class="caca aviso-dialogo" id="aviso-lives" aria-labelledby="aviso-lives-titulo">
+    <div class="caca-cabeca"><h2 id="aviso-lives-titulo">Ligar as lives da Twitch e da Kick?</h2></div>
+    <div class="caca-corpo">
+      <p>Com as lives ligadas, o hub abre as lives aqui dentro, sem som e com a sua conta da Twitch e da Kick, para juntar pontos de canal e você resgatar os bônus do PokeIdle.</p>
+      <p>Com a telinha em Automático, o hub escolhe sozinho entre as lives oficiais do PokeIdle que estiverem no ar. Na Kick, ele espera um tempo sorteado, de 30 s a 2 min, antes de abrir ou trocar cada live. Essa espera não esconde nada da Kick: o risco abaixo continua o mesmo.</p>
+      <p><b>Risco para as suas contas da Twitch e da Kick</b> (não para a do PokeIdle): os termos das duas plataformas proíbem acessar o site por meios automatizados, e a Kick também proíbe inflar métricas. Assistir pelo hub pode ser visto assim, e os pontos ou a conta podem ser punidos. Não encontramos caso de punição por assistir sem som com a própria conta, mas a decisão e o risco são seus.</p>
+      <p>Dá para desligar a qualquer momento no botão "Lives" no alto da coluna. Prefere escolher cada live? Troque Automático pelo canal em cada telinha.</p>
+    </div>
+    <div class="aviso-botoes">
+      <button type="button" class="botao botao-claro" id="aviso-lives-cancelar">Deixar desligadas</button>
+      <button type="button" class="caca-fechar" id="aviso-lives-ligar">Ligar mesmo assim</button>
+    </div>
+  </dialog>
+
+  <dialog class="caca mercado-dialogo" id="mercado" aria-labelledby="mercado-titulo">
+    <div class="caca-cabeca">
+      <h2 id="mercado-titulo">Monitor do mercado</h2>
+      <button type="button" class="modo-leve" id="mercado-ativo" aria-pressed="false"><span class="modo-leve-chave" aria-hidden="true"></span><span>Desligado</span></button>
+      <label class="caca-campo">Ler a cada <select id="mercado-intervalo"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option></select></label>
+      <button type="button" class="caca-fechar" id="mercado-ler">Ler agora</button>
+      <button type="button" class="caca-fechar" id="mercado-fechar">Fechar</button>
+    </div>
+    <p class="caca-status" id="mercado-status" role="status" aria-live="polite"></p>
+    <div class="abas-linha mercado-abas-linha">
+      <div class="abas" role="tablist" aria-label="Seções do mercado" id="mercado-abas">
+        <button type="button" role="tab" data-mk-aba="itens" aria-selected="true">Itens observados</button>
+        <button type="button" role="tab" data-mk-aba="pokemon" aria-selected="false">Pokémon à venda</button>
+      </div>
+    </div>
+    <div class="caca-corpo" id="mercado-corpo"></div>
+  </dialog>
+
+  <dialog class="caca apoie-dialogo" id="apoie" aria-labelledby="apoie-titulo">
+    <div class="caca-cabeca">
+      <h2 id="apoie-titulo">Apoie o PokeHubIdle</h2>
+      <button type="button" class="caca-fechar" id="apoie-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo apoie-corpo">
+      <div class="apoie-texto">
+        <p>O PokeHubIdle é gratuito e feito por um jogador, nas horas vagas. Se ele te poupa tempo no jogo, considere apoiar o projeto: <b>qualquer doação é bem-vinda</b> e ajuda a manter as atualizações.</p>
+        <p>Aponte a câmera do app do seu banco para o QR Code ou copie o código. Você escolhe o valor.</p>
+        <dl class="apoie-dados">
+          <div><dt>Recebe</dt><dd>Anderson Lucas Moreira</dd></div>
+          <div><dt>Chave Pix (e-mail)</dt><dd class="apoie-chave" id="apoie-chave"></dd></div>
+        </dl>
+        <div class="apoie-botoes">
+          <button type="button" class="botao botao-claro" id="apoie-copiar-codigo">Copiar Pix copia e cola</button>
+          <button type="button" class="botao" id="apoie-copiar-chave">Copiar a chave</button>
+        </div>
+        <p class="caca-nota fica" id="apoie-status" role="status" aria-live="polite"></p>
+        <p class="caca-nota">Confira o nome de quem recebe antes de confirmar. Doar não libera nada a mais.</p>
+      </div>
+      <img class="apoie-qr" src="apoie-pix.png" width="220" height="220" alt="QR Code do Pix para apoiar o PokeHubIdle">
+      <section class="apoie-indicacao" aria-labelledby="apoie-indicacao-titulo">
+        <h3 id="apoie-indicacao-titulo">Ainda não joga o PokeIdle?</h3>
+        <p>Crie a sua conta pelo link de indicação do autor do hub. É outra forma de apoiar, sem gastar nada.</p>
+        <div class="apoie-link"><span class="apoie-link-url" translate="no">https://pokeidle.io/?ref=HAJ4EJQ</span>
+          <button type="button" class="botao" id="apoie-copiar-ref">Copiar o link</button>
+          <button type="button" class="botao botao-claro" id="apoie-abrir-ref">Abrir no navegador</button></div>
+        <p class="caca-nota fica" id="apoie-ref-status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog class="caca auto-dialogo" id="automacoes" aria-labelledby="auto-titulo">
+    <div class="caca-cabeca">
+      <h2 id="auto-titulo">Automações do jogo</h2>
+      <span class="selo-vip" id="auto-vip" hidden></span>
+      <button type="button" class="caca-fechar" id="auto-fechar">Fechar</button>
+    </div>
+    <p class="caca-status" id="auto-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo" id="auto-corpo"></div>
+  </dialog>
+
+  <dialog class="caca online-dialogo" id="online" aria-labelledby="online-titulo">
+    <div class="caca-cabeca">
+      <h2 id="online-titulo">Treinadores online</h2>
+      <button type="button" class="caca-fechar" id="online-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="online-corpo"></div>
+  </dialog>
+
+  <dialog class="caca prefs-dialogo" id="prefs" aria-labelledby="prefs-titulo">
+    <div class="caca-cabeca">
+      <h2 id="prefs-titulo">Preferências</h2>
+      <input type="search" class="prefs-busca" id="prefs-busca" placeholder="Procurar uma opção" aria-label="Procurar nas Preferências" autocomplete="off" spellcheck="false">
+      <button type="button" class="caca-fechar" id="prefs-testar">Testar aviso</button>
+      <button type="button" class="caca-fechar" id="prefs-fechar">Fechar</button>
+    </div>
+    <p class="caca-status" id="prefs-status" role="status" aria-live="polite"></p>
+    <div class="prefs-layout">
+      <nav class="prefs-nav" id="prefs-nav" aria-label="Seções das Preferências"></nav>
+      <div class="caca-corpo prefs-conteudo" id="prefs-conteudo">
+      <section class="reab prefs-secao" id="ps-aparencia" data-secao="aparencia">
+        <h3 class="conta-sub">Aparência</h3>
+        <label class="prefs-linha prefs-idioma">Idioma <span translate="no">· Language · Idioma</span>
+          <select id="prefs-idioma" translate="no"><option value="pt">Português (Brasil)</option><option value="en">English</option><option value="es">Español</option></select>
+        </label>
+        <div class="temas-grade" role="radiogroup" aria-label="Tema" id="prefs-tema">
+          <button type="button" class="tema-op" data-tema="atual" aria-pressed="false">Clássico<span class="tema-cores tc-atual"><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" data-tema="pokeidle" aria-pressed="false">PokeIdle<span class="tema-cores tc-pokeidle"><i></i><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" data-tema="pokeidle-escuro" aria-pressed="false">PokeIdle escuro<span class="tema-cores tc-pokeidle-escuro"><i></i><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" data-tema="campeonato" aria-pressed="false">Campeonato<span class="tema-cores tc-campeonato"><i></i><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" data-tema="mistica" aria-pressed="false">Mística<span class="tema-cores tc-mistica"><i></i><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" data-tema="pokebola" aria-pressed="false">Pokébola<span class="tema-cores tc-pokebola"><i></i><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" data-tema="rotom-neon" aria-pressed="false"><span translate="no">Rotom Neon</span><span class="tema-cores tc-rotom-neon"><i></i><i></i><i></i><i></i><i></i></span></button>
+        </div>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-icones-reserva"> Ícones de reserva quando o ícone do jogo não carrega</label>
+        <p class="caca-nota">Quando um ícone do jogo não carrega, usa o sprite da PokeAPI.</p><p class="caca-nota">Megas e formas ficam com a pokébola. Cada sprite é baixado uma vez e fica no seu PC.</p>
+        <p class="caca-nota">Só muda as cores, sempre com bom contraste.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-avisos" data-secao="avisos">
+        <h3 class="conta-sub">Avisos do Windows</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-avisos"> Avisos ligados</label>
+        <div class="prefs-tipos" id="prefs-tipos"></div>
+        <label class="prefs-linha prefs-venda-moeda">Avisar venda no mercado de
+          <select id="prefs-venda-moeda"><option value="ambas">gemas e ouro</option><option value="gemas">só gemas</option><option value="ouro">só ouro</option></select>
+        </label>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-na-tela"> Avisar também com o hub na tela</label>
+        <p class="caca-nota">Cada aviso sai uma vez por situação. Queda de conexão só avisa depois de 3 min.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-drops" data-secao="drops">
+        <h3 class="conta-sub">Drops raros</h3>
+        <p class="caca-nota fica">Desmarque os que não quer como aviso.</p><p class="caca-nota">A lista é a do jogo. O tipo Drop raro em Avisos precisa estar ligado.</p>
+        <div class="prefs-drops" id="prefs-drops"></div>
+        <div class="prefs-acoes"><button type="button" class="botao-pequeno" id="prefs-drops-todos">Marcar todos</button><button type="button" class="botao-pequeno" id="prefs-drops-nenhum">Desmarcar todos</button></div>
+      </section>
+      <section class="reab prefs-secao" id="ps-discord" data-secao="discord">
+        <h3 class="conta-sub">Discord (avisos no celular)</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-discord"> Mandar os avisos do Celular para o Discord</label>
+        <div class="prefs-discord">
+          <input type="password" id="prefs-discord-url" autocomplete="off" spellcheck="false" placeholder="Cole aqui o URL do webhook do canal" aria-label="URL do webhook do Discord">
+          <button type="button" class="botao-pequeno" id="prefs-discord-salvar">Salvar</button>
+          <button type="button" class="botao-pequeno" id="prefs-discord-testar">Testar</button>
+          <button type="button" class="botao-pequeno" id="prefs-discord-apagar">Apagar</button>
+        </div>
+        <p class="caca-nota fica" id="prefs-discord-status"></p>
+        <p class="caca-nota">Cole o endereço do webhook de um canal seu.</p><p class="caca-nota">Canal &gt; Integrações &gt; Webhooks &gt; Novo webhook &gt; Copiar URL. Fica cifrado no seu PC.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-telegram" data-secao="telegram">
+        <h3 class="conta-sub">Telegram</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-telegram"> Mandar os avisos do Celular para o Telegram</label>
+        <div class="prefs-discord">
+          <input type="password" id="prefs-telegram-token" autocomplete="off" spellcheck="false" placeholder="Cole aqui o token do seu bot" aria-label="Token do bot do Telegram">
+          <button type="button" class="botao-pequeno" id="prefs-telegram-salvar">Salvar</button>
+          <button type="button" class="botao-pequeno" id="prefs-telegram-descobrir">Descobrir o chat</button>
+          <button type="button" class="botao-pequeno" id="prefs-telegram-testar">Testar</button>
+          <button type="button" class="botao-pequeno" id="prefs-telegram-apagar">Apagar</button>
+        </div>
+        <p class="caca-nota fica" id="prefs-telegram-status"></p>
+        <p class="caca-nota">Crie um bot no @BotFather e cole o token.</p><p class="caca-nota">Mande /newbot e copie o token. Salve, mande um oi ao bot e aperte Descobrir o chat. O token fica cifrado no seu PC.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-cartao" data-secao="cartao">
+        <h3 class="conta-sub">Cartão da conta</h3>
+        <div class="prefs-campos" id="prefs-campos"></div>
+      </section>
+      <section class="reab prefs-secao" id="ps-relatorio" data-secao="relatorio">
+        <h3 class="conta-sub">Relatório flutuante</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-fl-area"> Separar por área (Outland/Torre, Boss, Hunt)</label>
+        <p class="caca-nota fica">Colunas que aparecem em cada conta:</p>
+        <div class="prefs-campos" id="prefs-fl-colunas"></div>
+        <p class="caca-nota">Boss: derrubou um boss nos últimos 10 min. Outland/Torre: hunt da Outland.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-lives" data-secao="lives">
+        <h3 class="conta-sub">Lives</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-lives-mesmo"> Duas contas no mesmo canal</label>
+        <p class="caca-nota fica">Desligado: cada canal fica com uma conta só.</p>
+        <div class="prefs-prioridade" id="prefs-prioridade"></div>
+        <p class="caca-nota">Ordem dos canais de cada conta: sub primeiro, depois esta lista, depois a do jogo.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-caca" data-secao="caca">
+        <h3 class="conta-sub">Caça</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-chocadeira"> Chocar ovos quando houver chocadeira livre</label>
+        <p class="caca-nota">O melhor ovo primeiro (Shiny, P4, P3, P2), em todas as contas.</p><p class="caca-nota">Usa o botão Chocar aqui do jogo. Nunca compra chocadeira nem lâmpada. Não roda com o jogo aberto no hub.</p>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-passe"> Resgatar o prêmio do dia do Passe</label>
+        <p class="caca-nota">Nível 10 ou mais, de 1 a 10 min depois da virada do dia.</p><p class="caca-nota">Usa o botão Resgatar do Passe. Nunca compra o Premium. Não roda com o jogo daquela conta aberto no hub.</p>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-venda-npc"> Vender ao NPC os pokémon do Depot</label>
+        <label class="chave prefs-linha">Só os com nota abaixo de <input type="text" inputmode="decimal" maxlength="4" id="prefs-venda-nota" class="vt-nota" value="3,5"></label>
+        <p class="caca-nota">Um pokémon por vez, pelo botão Vender do Market. Não se desfaz.</p><p class="caca-nota">Nunca vende a equipe, o ativo, o inicial, a Coleção, quem segura item nem os que o jogo pede confirmação (shiny, lendário, Mega, nível 100+, P5, TM, refino).</p>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-volta-hunt"> Depois do nocaute, curar e voltar à hunt</label>
+        <p class="caca-nota">Só depois de um nocaute. Para com 3 nocautes em 30 min.</p><p class="caca-nota">Espera 20 s a volta do próprio jogo; se ele não voltar, cura na Joy e manda de volta. Não roda com o jogo aberto no hub.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-compras" data-secao="compras">
+        <h3 class="conta-sub">Compras</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-compras-gemas"> Permitir comprar em Gemas no Mercado (RMT)</label>
+        <p class="caca-nota">Desligado: Gemas valem dinheiro. Cada compra é um clique seu.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-leveza" data-secao="leveza">
+        <h3 class="conta-sub">Desempenho</h3>
+        <div class="prefs-linha prefs-fps"><span>Ver o jogo abre em</span>
+          <div class="caca-ordem" role="radiogroup" aria-label="Ver o jogo abre em" id="prefs-modo-jogo">
+            <button type="button" data-modo="ultra" aria-pressed="false">ULTRA</button><button type="button" data-modo="economia" aria-pressed="false">Economia</button><button type="button" data-modo="jogo" aria-pressed="false">Normal</button>
+          </div>
+        </div>
+        <div class="prefs-linha prefs-fps"><span>Quadros por segundo</span>
+          <div class="caca-ordem" role="radiogroup" aria-label="Quadros por segundo" id="prefs-fps">
+            <button type="button" data-fps="15" aria-pressed="false">15</button><button type="button" data-fps="30" aria-pressed="false">30</button><button type="button" data-fps="60" aria-pressed="false">60</button><button type="button" data-fps="0" aria-pressed="false">Sem limite</button>
+          </div>
+        </div>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-eco-servidor"> Economia na conexão leve</label>
+        <label class="prefs-linha prefs-recarga">Recarregar as lives
+          <select id="prefs-recarga"><option value="0">nunca</option><option value="1">a cada 1 h</option><option value="2">a cada 2 h</option><option value="4">a cada 4 h</option><option value="8">a cada 8 h</option><option value="12">a cada 12 h</option><option value="24">a cada 24 h</option></select>
+        </label>
+        <p class="caca-nota">ULTRA e Economia são os modos do próprio jogo. O tráfego de cada conta aparece no Monitor.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-bandeja" data-secao="bandeja">
+        <h3 class="conta-sub">Bandeja e Windows</h3>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-bandeja"> Fechar a janela deixa o hub perto do relógio</label>
+        <label class="chave prefs-linha"><input type="checkbox" id="prefs-windows"> Abrir com o Windows (minimizado)</label>
+        <p class="caca-nota">Para fechar o hub de vez: botão direito no ícone perto do relógio e Sair do hub.</p>
+      </section>
+      <section class="reab prefs-secao" id="ps-regras" data-secao="regras">
+        <h3 class="conta-sub">Regras do jogo</h3>
+        <ul class="prefs-regras" id="prefs-regras"></ul>
+        <p class="caca-nota fica" id="prefs-regras-status"></p>
+        <button type="button" class="botao-pequeno" id="prefs-regras-ver">Ver a tela das regras</button>
+      </section>
+      <p class="prefs-nada" id="prefs-nada" hidden>Nenhuma opção com esse nome. Tente outra palavra.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="caca regras-dialogo" id="regras" aria-labelledby="regras-titulo">
+    <div class="caca-cabeca">
+      <h2 id="regras-titulo">Antes de começar: as regras do jogo</h2>
+    </div>
+    <div class="caca-corpo">
+      <p class="caca-nota fica">Resumo dos Termos do jogo (vale o que está nos Termos):</p>
+      <ul class="prefs-regras" id="regras-lista"></ul>
+      <label class="chave prefs-linha"><input type="checkbox" id="regras-li"> Li e entendi</label>
+      <div class="prefs-acoes"><button type="button" class="botao" id="regras-ok" disabled>Continuar</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="caca regras-dialogo" id="vinculo" aria-labelledby="vinculo-titulo">
+    <div class="caca-cabeca">
+      <h2 id="vinculo-titulo">Adicionar conta</h2>
+      <button type="button" class="caca-fechar" id="vinculo-cancelar">Cancelar</button>
+    </div>
+    <div class="caca-corpo">
+      <p class="caca-nota fica">Antes de entrar com outra conta, confira:</p>
+      <ul class="prefs-regras">
+        <li><b>Grupo de Vínculo</b><span>As suas contas estão declaradas no Grupo de Vínculo do jogo (com o código do e-mail)?</span></li>
+        <li><b>Até 4 contas no total</b><span id="vinculo-total">Somando o PC e o celular.</span></li>
+      </ul>
+      <label class="chave prefs-linha"><input type="checkbox" id="vinculo-sim"> Sim, as minhas contas estão no Grupo de Vínculo</label>
+      <div class="prefs-acoes"><button type="button" class="botao" id="vinculo-ok" disabled>Entrar com a conta</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="caca lista-dialogo" id="atividade" aria-labelledby="atividade-titulo">
+    <div class="caca-cabeca">
+      <h2 id="atividade-titulo">Atividade</h2>
+      <button type="button" class="caca-fechar" id="atividade-limpar">Limpar</button>
+      <button type="button" class="caca-fechar" id="atividade-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo">
+      <p class="caca-nota">Os últimos 60 avisos. Clique num para abrir a parte do hub.</p>
+      <p class="atividade-filtro" id="atividade-filtro" hidden>Só os avisos de <b id="atividade-filtro-nick"></b> <button type="button" class="botao-pequeno" id="atividade-todas">Ver todos</button></p>
+      <ol class="atividade-lista" id="atividade-lista"></ol>
+    </div>
+  </dialog>
+
+  <dialog class="caca pontos-dialogo" id="pontos" aria-labelledby="pontos-titulo">
+    <div class="caca-cabeca">
+      <h2 id="pontos-titulo">Pontos das lives</h2>
+      <div class="caca-ordem" role="radiogroup" aria-label="Plataforma" id="pontos-plataforma">
+        <button type="button" data-plataforma="todas" aria-pressed="true">Todas</button><button type="button" data-plataforma="twitch" aria-pressed="false">Twitch</button><button type="button" data-plataforma="kick" aria-pressed="false">Kick</button>
+      </div>
+      <div class="caca-ordem" role="radiogroup" aria-label="Período" id="pontos-dias">
+        <button type="button" data-dias="7" aria-pressed="false">7 dias</button><button type="button" data-dias="30" aria-pressed="true">30 dias</button><button type="button" data-dias="90" aria-pressed="false">90 dias</button>
+      </div>
+      <button type="button" class="caca-fechar" id="pontos-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="pontos-corpo"></div>
+  </dialog>
+
+  <dialog class="caca objetivos-dialogo" id="objetivos" aria-labelledby="objetivos-titulo">
+    <div class="caca-cabeca">
+      <h2 id="objetivos-titulo">Objetivos</h2>
+      <button type="button" class="caca-fechar" id="objetivos-editar" aria-pressed="false">Editar a lista</button>
+      <button type="button" class="caca-fechar" id="objetivos-fechar">Fechar</button>
+    </div>
+    <p class="caca-status" id="objetivos-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo" id="objetivos-corpo"></div>
+  </dialog>
+
+  <dialog class="caca voto-dialogo" id="voto" aria-labelledby="voto-titulo">
+    <div class="caca-cabeca">
+      <h2 id="voto-titulo">Votar no IdleHub</h2>
+      <button type="button" class="caca-fechar" id="voto-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="voto-corpo"></div>
+  </dialog>
+
+  <dialog class="caca passe-dialogo" id="passe" aria-labelledby="passe-titulo">
+    <div class="caca-cabeca">
+      <h2 id="passe-titulo">Passe de Batalha</h2>
+      <label class="chave passe-chave"><input type="checkbox" id="passe-auto"> Resgatar sozinho</label>
+      <button type="button" class="caca-fechar" id="passe-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="passe-corpo"></div>
+  </dialog>
+
+  <dialog class="caca monitor-dialogo" id="monitor" aria-labelledby="monitor-titulo">
+    <div class="caca-cabeca">
+      <h2 id="monitor-titulo">Monitor</h2>
+      <span class="monitor-ao-vivo">ao vivo · a cada 5 s</span>
+      <button type="button" class="caca-fechar" id="monitor-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="monitor-corpo"></div>
+  </dialog>
+
+  <dialog class="caca novidades-dialogo" id="novidades" aria-labelledby="novidades-titulo">
+    <div class="caca-cabeca">
+      <h2 id="novidades-titulo">Novidades desta versão</h2>
+      <button type="button" class="caca-fechar" id="novidades-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="novidades-corpo"></div>
+  </dialog>
+
+  <dialog class="caca problema-dialogo" id="problema" aria-labelledby="problema-titulo">
+    <div class="caca-cabeca">
+      <h2 id="problema-titulo">Relatar um problema</h2>
+      <button type="button" class="caca-fechar" id="problema-fechar">Fechar</button>
+    </div>
+    <div class="caca-corpo" id="problema-corpo">
+      <ol class="problema-passos">
+        <li><span>Salve o relatório de erro: um arquivo de texto com a versão do hub, o sistema e as últimas linhas do registro.</span>
+          <div class="problema-acoes"><button type="button" class="botao-pequeno" id="problema-salvar">Salvar o relatório</button><button type="button" class="botao-pequeno" id="problema-pasta" hidden>Mostrar na pasta</button></div>
+          <p class="problema-status" id="problema-status" role="status" aria-live="polite"></p></li>
+        <li><span>Abra a página de problemas do hub no GitHub, conte o que aconteceu e anexe o arquivo.</span>
+          <div class="problema-acoes"><button type="button" class="botao-pequeno" id="problema-github">Abrir a página de problemas</button></div></li>
+      </ol>
+      <p class="caca-nota">Sessões, senhas, cookies, webhook e nicks nunca entram no arquivo.</p>
+      <details class="problema-previa">
+        <summary>Ver o que vai no arquivo</summary>
+        <pre id="problema-texto" translate="no"></pre>
+      </details>
+    </div>
+  </dialog>
+
+  <dialog class="caca financas-dialogo" id="financas" aria-labelledby="financas-titulo">
+    <div class="caca-cabeca">
+      <h2 id="financas-titulo">Finanças</h2>
+      <label class="caca-campo">Conta <select id="financas-conta"><option value="">Todas</option></select></label>
+      <div class="caca-ordem" role="group" aria-label="Período" id="financas-periodo"><button type="button" data-dias="7" aria-pressed="false">7 dias</button><button type="button" data-dias="30" aria-pressed="true">30 dias</button><button type="button" data-dias="90" aria-pressed="false">90 dias</button></div>
+      <button type="button" class="caca-fechar" id="financas-fechar">Fechar</button>
+    </div>
+    <div class="abas-linha">
+      <div class="abas" role="tablist" aria-label="Seções das finanças" id="financas-abas">
+        <button type="button" role="tab" data-fin-aba="extrato" aria-selected="true">Extrato</button>
+        <button type="button" role="tab" data-fin-aba="lucro" aria-selected="false">Lucro realizado</button>
+        <button type="button" role="tab" data-fin-aba="comparar" aria-selected="false">Comparar contas</button>
+      </div>
+    </div>
+    <p class="caca-status" id="financas-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo" id="financas-corpo"></div>
+  </dialog>
+
+  <dialog class="caca precos-dialogo" id="precos" aria-labelledby="precos-titulo">
+    <div class="caca-cabeca">
+      <h2 id="precos-titulo">Preços dos pokémon</h2>
+      <label class="caca-campo" id="precos-conta-campo">Conta <select id="precos-conta"></select></label>
+      <div class="caca-ordem" role="group" aria-label="Moeda" id="precos-moeda" hidden><button type="button" data-moeda="gold" aria-pressed="true">Ouro</button><button type="button" data-moeda="orb" aria-pressed="false">Gemas</button></div>
+      <button type="button" class="caca-fechar" id="precos-fechar">Fechar</button>
+    </div>
+    <div class="abas-linha">
+      <div class="abas" role="tablist" aria-label="Seções dos preços" id="precos-abas">
+        <button type="button" role="tab" data-pr-aba="meus" aria-selected="true">Meus pokémon</button>
+        <button type="button" role="tab" data-pr-aba="tendencias" aria-selected="false">Tendências</button>
+        <button type="button" role="tab" data-pr-aba="simular" aria-selected="false">Simular anúncio</button>
+      </div>
+    </div>
+    <p class="caca-status" id="precos-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo" id="precos-corpo"></div>
+  </dialog>
+
+  <dialog class="caca galeria-dialogo" id="galeria" aria-labelledby="galeria-titulo">
+    <div class="caca-cabeca">
+      <h2 id="galeria-titulo">Shiny e drops raros</h2>
+      <button type="button" class="caca-fechar" id="galeria-fechar">Fechar</button>
+    </div>
+    <div class="galeria-filtros">
+      <div class="caca-ordem" role="group" aria-label="O que mostrar" id="galeria-tipo"><button type="button" data-tipo="" aria-pressed="true">Tudo</button><button type="button" data-tipo="shiny" aria-pressed="false">Shiny capturados</button><button type="button" data-tipo="ovo" aria-pressed="false">Shiny de ovo</button><button type="button" data-tipo="drop" aria-pressed="false">Drops raros</button></div>
+      <label class="caca-campo">Conta <select id="galeria-conta"><option value="">Todas</option></select></label>
+      <label class="caca-campo">Período <select id="galeria-dias"><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option><option value="365">1 ano</option><option value="" selected>tudo</option></select></label>
+      <input type="search" id="galeria-busca" placeholder="Procurar pelo nome" autocomplete="off" aria-label="Procurar pelo nome">
+    </div>
+    <div class="caca-corpo" id="galeria-corpo"></div>
+  </dialog>
+
+  <dialog class="caca compra-dialogo" id="compra" aria-labelledby="compra-titulo">
+    <div class="caca-cabeca">
+      <h2 id="compra-titulo">Comprar no Mercado</h2>
+      <button type="button" class="caca-fechar" id="compra-fechar">Fechar</button>
+    </div>
+    <p class="caca-status" id="compra-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo" id="compra-corpo"></div>
+  </dialog>
+
+  <dialog class="caca ranking-dialogo" id="ranking" aria-labelledby="ranking-titulo">
+    <div class="caca-cabeca">
+      <h2 id="ranking-titulo">Meus pokémons para farm</h2>
+      <label class="caca-campo">Elemento <select id="ranking-tipo"><option value="">todos</option></select></label>
+      <div class="caca-ordem" role="radiogroup" aria-label="Ordenar por" id="ranking-ordem">
+        <button type="button" data-rk="xp" aria-pressed="true">XP/h</button>
+        <button type="button" data-rk="ouro" aria-pressed="false">Ouro/h</button>
+      </div>
+      <button type="button" class="caca-fechar" id="ranking-recalcular">Calcular de novo</button>
+      <button type="button" class="caca-fechar" id="ranking-fechar">Fechar</button>
+    </div>
+    <p class="caca-status" id="ranking-status" role="status" aria-live="polite"></p>
+    <div class="caca-corpo" id="ranking-corpo"></div>
+  </dialog>
+
+  <dialog class="info-popup" id="info-popup" aria-labelledby="info-popup-titulo">
+    <div class="info-popup-cabeca">
+      <span class="info-popup-i" aria-hidden="true">i</span>
+      <h2 id="info-popup-titulo">Como funciona</h2>
+      <button type="button" class="caca-fechar" id="info-popup-fechar">Fechar</button>
+    </div>
+    <div class="info-popup-corpo" id="info-popup-corpo"></div>
+  </dialog>
+
+  <script src="i18n-dicionario.js"></script>
+  <script src="i18n.js"></script>
+  <script src="paginas.js"></script>
+  <script src="tela.js"></script>
+</body>
+</html>

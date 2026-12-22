@@ -1,0 +1,20 @@
+{
+  "id": "C09",
+  "descricao": "ganho = valor de mercado já sem a taxa − preço do anúncio, só na moeda do anúncio.",
+  "unidade": "moeda do anúncio (sem conversão)",
+  "tolerancia": 0,
+  "funcao": "ganhoDoAnuncio",
+  "plataformas": [
+    "desktop:src/mercado-potencial.js"
+  ],
+  "casos": [
+    {"nota":"850 − 600","entrada":[{"moeda":"gold","preco":600},{"gold":{"valor":1000,"liquido":850,"parecidas":4,"poucas":false},"orb":{"valor":0,"liquido":0,"parecidas":1,"poucas":true}}],"esperado":{"ganho":250,"mercado":{"valor":1000,"liquido":850}}},
+    {"nota":"prejuízo","entrada":[{"moeda":"gold","preco":900},{"gold":{"valor":1000,"liquido":850,"parecidas":4,"poucas":false},"orb":{"valor":0,"liquido":0,"parecidas":1,"poucas":true}}],"esperado":{"ganho":-50}},
+    {"nota":"empate","entrada":[{"moeda":"gold","preco":850},{"gold":{"valor":1000,"liquido":850,"parecidas":4,"poucas":false},"orb":{"valor":0,"liquido":0,"parecidas":1,"poucas":true}}],"esperado":{"ganho":0}},
+    {"nota":"mercado zero em gemas","entrada":[{"moeda":"orb","preco":5},{"gold":{"valor":1000,"liquido":850,"parecidas":4,"poucas":false},"orb":{"valor":0,"liquido":0,"parecidas":1,"poucas":true}}],"esperado":{"ganho":-5}},
+    {"nota":"preço vazio vale 0","entrada":[{"moeda":"gold","preco":null},{"gold":{"valor":1000,"liquido":850,"parecidas":4,"poucas":false},"orb":{"valor":0,"liquido":0,"parecidas":1,"poucas":true}}],"esperado":{"ganho":850}},
+    {"nota":"preço NaN vale 0","entrada":[{"moeda":"gold","preco":"@NaN"},{"gold":{"valor":1000,"liquido":850,"parecidas":4,"poucas":false},"orb":{"valor":0,"liquido":0,"parecidas":1,"poucas":true}}],"esperado":{"ganho":850}},
+    {"nota":"sem vendas lidas","entrada":[{"moeda":"gold","preco":1},null],"esperado":{"ganho":null,"mercado":null}},
+    {"nota":"anúncio vazio","entrada":[null,null],"esperado":{"ganho":null,"mercado":null}}
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "pokehubidle-monorepo",
+  "private": true,
+  "description": "PokeHubIdle: hub não oficial do PokeIdle para PC (apps/desktop) e celular Android (apps/mobile).",
+  "license": "MIT",
+  "scripts": {
+    "desktop:install": "npm ci --prefix apps/desktop --no-audit --no-fund",
+    "desktop:test": "npm --prefix apps/desktop test",
+    "desktop:start": "npm --prefix apps/desktop start",
+    "empacotar:install": "npm ci --prefix tools/empacotar --no-audit --no-fund",
+    "desktop:build:windows": "npm --prefix apps/desktop run pacote:windows",
+    "desktop:build:linux": "npm --prefix apps/desktop run pacote:linux",
+    "mobile:install": "npm ci --prefix apps/mobile --no-audit --no-fund",
+    "mobile:test": "npm --prefix apps/mobile test",
+    "mobile:web": "npm --prefix apps/mobile run web",
+    "mobile:android:sync": "npm --prefix apps/mobile run android:sync",
+    "nucleo:verificar": "node tools/verificar-nucleo.mjs",
+    "lint:install": "npm ci --prefix tools/qualidade --no-audit --no-fund",
+    "lint": "npm --prefix tools/qualidade run lint",
+    "calculos:testar": "node --test tools/testes/calculos.test.mjs",
+    "all:test": "npm run desktop:test && npm run mobile:test && npm run calculos:testar && npm run publicacao:testar",
+    "all:validate": "npm run nucleo:verificar && npm run changelog:conferir && npm run all:test && npm run lint",
+    "publicar:desktop": "node tools/publicar.mjs desktop",
+    "publicar:mobile": "node tools/publicar.mjs mobile",
+    "publicacao:testar": "node --test tools/testes/publicacao.test.mjs",
+    "changelog": "node tools/gerar-changelog.mjs",
+    "changelog:conferir": "node tools/gerar-changelog.mjs --conferir"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

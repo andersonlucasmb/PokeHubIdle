@@ -1,0 +1,24 @@
+{
+  "id": "C03",
+  "descricao": "Hunt sintética de nível 1: todo selvagem tem 24 × 5 = 120 de HP. Abates/h = 3600 ÷ (tempo do mapa + luta); XP/h e ouro/h = abates/h × média ponderada pelos pontos; captura/h = abates/h × chance; Shiny/h = captura/h × chance de Shiny. Espécies: 2 (XP 100, ouro 10), 3 (XP 500, ouro 30), 4 (tipo Fantasma, imune a Normal), jogador 1 (Água, golpe Normal de poder 60, recarga 0,5 s) e 5 (Normal).",
+  "unidade": "por hora (float)",
+  "tolerancia": 1e-07,
+  "funcao": "ranquear",
+  "adaptador": "hunt",
+  "plataformas": [
+    "desktop:src/hunt/motor.js",
+    "mobile:nucleo/hunt/motor.js"
+  ],
+  "casos": [
+    {"nota":"mata com 1 golpe, 3,6 s medidos → 1.000/h","entrada":[{"pokemon":{"speciesId":1,"level":50,"stats":{"hp":100,"atk":100,"def":100,"spAtk":100,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":1000},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":2,"pontos":1}]},"ritmoMedido":{"teste":3.6}}],"esperado":{"lutaS":0,"abatesH":1000,"xpH":100000,"ouroH":10000,"mortesH":0,"ritmo":"medido","inviavel":false}},
+    {"nota":"mistura 3:1 → XP 200 e ouro 15 por abate","entrada":[{"pokemon":{"speciesId":1,"level":50,"stats":{"hp":100,"atk":100,"def":100,"spAtk":100,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":1000},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":2,"pontos":3},{"pokeId":3,"pontos":1}]},"ritmoMedido":{"teste":3.6}}],"esperado":{"xpAbate":200,"ouroAbate":15,"xpH":200000,"ouroH":15000}},
+    {"nota":"sem medida: típico 3,41 s","entrada":[{"pokemon":{"speciesId":1,"level":50,"stats":{"hp":100,"atk":100,"def":100,"spAtk":100,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":1000},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":2,"pontos":1}]}}],"esperado":{"abatesH":1055.7184750733138,"ritmo":"tipico"}},
+    {"nota":"Ao2 do inicial dobra","entrada":[{"pokemon":{"speciesId":1,"level":50,"stats":{"hp":100,"atk":100,"def":100,"spAtk":100,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":1000},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":2,"pontos":1}]},"ritmoMedido":{"teste":3.6},"ao2":{"alvos":2}}],"esperado":{"abatesH":2000,"xpH":200000}},
+    {"nota":"captura 4,2% e Shiny 1/24.000","entrada":[{"pokemon":{"speciesId":1,"level":50,"stats":{"hp":100,"atk":100,"def":100,"spAtk":100,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":1000},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":2,"pontos":1}]},"ritmoMedido":{"teste":3.6},"captura":true}],"esperado":{"capturasH":42,"shinyH":0.00175,"horasPorShiny":571.4285714285714}},
+    {"nota":"Prey de Spawn +4 numa onda de 4: 3,41 − 2,6/4 + 2,6/8 = 3,085 s","entrada":[{"pokemon":{"speciesId":1,"level":50,"stats":{"hp":100,"atk":100,"def":100,"spAtk":100,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":1000},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":2,"pontos":4}]},"prey":[{"pk":2,"bonus":"spawn","valor":4}]}],"esperado":{"sMapa":3.085,"abatesH":1166.936790923825}},
+    {"nota":"morre de um golpe: pior = 2,0144·1,5·1,8 = 5,43888; HP pela metade → 0,5 abate por vida; 13,506 s para voltar","entrada":[{"pokemon":{"speciesId":1,"level":50,"stats":{"hp":100,"atk":100,"def":100,"spAtk":100,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":2.71944},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":2,"pontos":1}]},"ritmoMedido":{"teste":3.6}}],"esperado":{"umHit":true,"riscoPct":2,"mortesH":235.20188161505294,"abatesH":117.60094080752647}},
+    {"nota":"não causa dano (imune): inviável, sem dividir por zero","entrada":[{"pokemon":{"speciesId":5,"level":50,"stats":{"hp":100,"atk":100,"def":100,"spAtk":100,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":1000},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":4,"pontos":1}]}}],"esperado":{"inviavel":true,"abatesH":0,"xpH":0,"lutaS":null}},
+    {"nota":"hunt com pontos zero sai do ranking","entrada":[{"pokemon":{"speciesId":1,"level":50,"stats":{"hp":100,"atk":100,"def":100,"spAtk":100,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":1000},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":2,"pontos":0}]}}],"esperado":null},
+    {"nota":"hunt só com espécie desconhecida sai do ranking","entrada":[{"pokemon":{"speciesId":1,"level":50,"stats":{"hp":100,"atk":100,"def":100,"spAtk":100,"spDef":100,"speed":50},"ivs":{"speed":10},"maxHp":1000},"hunt":{"slug":"teste","nome":"Teste","nivel":1,"especies":[{"pokeId":999,"pontos":5}]}}],"esperado":null}
+  ]
+}

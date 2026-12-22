@@ -1,0 +1,13 @@
+# Cada aplicação tem o próprio .gitignore em apps/<app>/.gitignore.
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+!.env.example
+# Dados locais e sessões nunca entram no Git
+dados/
+# Pastas de trabalho temporárias
+_to_delete/
+.tmp/

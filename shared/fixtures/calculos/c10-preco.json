@@ -1,0 +1,20 @@
+{
+  "id": "C10",
+  "descricao": "O maior entre catálogo e Wiki, para o limite do dia nunca ficar curto.",
+  "unidade": "ouro por unidade",
+  "tolerancia": 0,
+  "funcao": "precoDe",
+  "plataformas": [
+    "desktop:src/reabastecer.js",
+    "mobile:nucleo/reabastecer.js"
+  ],
+  "casos": [
+    {"nota":"igual nos dois","entrada":[{"kind":"item","id":200},{"catalogoBolas":[{"id":4,"nome":"Ultra Ball","priceGold":130,"compravel":true},{"id":5,"nome":"Beast Ball","priceGold":null,"compravel":false}],"itens":{"l":[{"id":200,"name":"Small Potion","category":"heal","npcPrice":50},{"id":220,"name":"Max Revive","category":"revive","npcPrice":4000}]}}],"esperado":50},
+    {"nota":"Max Revive: 4.000 no catálogo, 5.000 na Wiki","entrada":[{"kind":"item","id":220},{"catalogoBolas":[{"id":4,"nome":"Ultra Ball","priceGold":130,"compravel":true},{"id":5,"nome":"Beast Ball","priceGold":null,"compravel":false}],"itens":{"l":[{"id":200,"name":"Small Potion","category":"heal","npcPrice":50},{"id":220,"name":"Max Revive","category":"revive","npcPrice":4000}]}}],"esperado":5000},
+    {"nota":"só na Wiki, pelo nome","entrada":[{"kind":"item","id":999,"nome":"Golden Potion"},{"catalogoBolas":[{"id":4,"nome":"Ultra Ball","priceGold":130,"compravel":true},{"id":5,"nome":"Beast Ball","priceGold":null,"compravel":false}],"itens":{"l":[{"id":200,"name":"Small Potion","category":"heal","npcPrice":50},{"id":220,"name":"Max Revive","category":"revive","npcPrice":4000}]}}],"esperado":2500},
+    {"nota":"bola","entrada":[{"kind":"ball","id":4},{"catalogoBolas":[{"id":4,"nome":"Ultra Ball","priceGold":130,"compravel":true},{"id":5,"nome":"Beast Ball","priceGold":null,"compravel":false}],"itens":{"l":[{"id":200,"name":"Small Potion","category":"heal","npcPrice":50},{"id":220,"name":"Max Revive","category":"revive","npcPrice":4000}]}}],"esperado":130},
+    {"nota":"não vendida por ouro","entrada":[{"kind":"ball","id":5},{"catalogoBolas":[{"id":4,"nome":"Ultra Ball","priceGold":130,"compravel":true},{"id":5,"nome":"Beast Ball","priceGold":null,"compravel":false}],"itens":{"l":[{"id":200,"name":"Small Potion","category":"heal","npcPrice":50},{"id":220,"name":"Max Revive","category":"revive","npcPrice":4000}]}}],"esperado":null},
+    {"nota":"desconhecido","entrada":[{"kind":"item","id":1},{"catalogoBolas":[{"id":4,"nome":"Ultra Ball","priceGold":130,"compravel":true},{"id":5,"nome":"Beast Ball","priceGold":null,"compravel":false}],"itens":{"l":[{"id":200,"name":"Small Potion","category":"heal","npcPrice":50},{"id":220,"name":"Max Revive","category":"revive","npcPrice":4000}]}}],"esperado":null},
+    {"nota":"sem catálogo","entrada":[{"kind":"ball","id":4},{}],"esperado":null}
+  ]
+}

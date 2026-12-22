@@ -1,0 +1,7 @@
+# Achados da varredura de segredos já conferidos à mão: valores FALSOS usados em testes (formato válido, conteúdo
+# inventado, ex.: webhooks/123.../abcd...). Formato: tipo | caminho (com ou sem apps/<app>/). Conferido em 2026-12-21.
+token bot Telegram | tests/historico.test.js
+webhook Discord | tests/historico.test.js
+webhook Discord | app/teste-ui.js
+webhook Discord | tests/extras.test.js
+webhook Discord | tests/mais.test.js

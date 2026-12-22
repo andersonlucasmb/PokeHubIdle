@@ -1,0 +1,21 @@
+{
+  "id": "livro-caixa",
+  "descricao": "lucro = recebido − custo; custo = preço pago × quantidade vendida ÷ quantidade comprada. `ligar`: pares [venda, compra] na mão (posições a partir de 1).",
+  "unidade": "moeda inteira (Math.round no custo)",
+  "tolerancia": 0,
+  "funcao": "lucroRealizado",
+  "adaptador": "livroLucro",
+  "plataformas": [
+    "desktop:src/livro-caixa.js"
+  ],
+  "casos": [
+    {"nota":"10 por 100.000; vende 3 por 45.000","entrada":[{"lancamentos":[{"cat":"compraMercado","valor":-100000,"qtd":10,"desc":"Key Fragment","moeda":"ouro","em":1000},{"cat":"vendaMercado","valor":45000,"desc":"Key Fragment ×3","moeda":"ouro","em":2000}]}],"esperado":{"totais":{"ouro":15000,"gemas":0},"pares":[{"custo":30000,"lucro":15000}]}},
+    {"nota":"3 por 100; vende 1 por 50: custo 33,3 → 33","entrada":[{"lancamentos":[{"cat":"compraMercado","valor":-100,"qtd":3,"desc":"Osso","moeda":"ouro","em":1000},{"cat":"vendaMercado","valor":50,"desc":"Osso","moeda":"ouro","em":2000}]}],"esperado":{"pares":[{"custo":33,"lucro":17}]}},
+    {"nota":"prejuízo","entrada":[{"lancamentos":[{"cat":"compraMercado","valor":-100,"qtd":1,"desc":"Dratini","moeda":"ouro","em":1000},{"cat":"vendaMercado","valor":60,"desc":"Dratini Nv5","moeda":"ouro","em":2000}]}],"esperado":{"totais":{"ouro":-40},"pares":[{"lucro":-40}]}},
+    {"nota":"moedas diferentes: sem lucro","entrada":[{"lancamentos":[{"cat":"compraMercado","valor":-100,"qtd":1,"desc":"Dratini","moeda":"gemas","em":1000},{"cat":"vendaMercado","valor":60,"desc":"Dratini","moeda":"ouro","em":2000}]}],"esperado":{"totais":{"ouro":0,"gemas":0},"pares":[{"custo":100,"lucro":null}]}},
+    {"nota":"compra sem quantidade vale 1","entrada":[{"lancamentos":[{"cat":"compraMercado","valor":-100,"qtd":null,"desc":"Eevee","moeda":"ouro","em":1000},{"cat":"vendaMercado","valor":150,"desc":"Eevee","moeda":"ouro","em":2000}]}],"esperado":{"totais":{"ouro":50}}},
+    {"nota":"duas vendas dentro do comprado: 4 + 6 de 10","entrada":[{"lancamentos":[{"cat":"compraMercado","valor":-100000,"qtd":10,"desc":"Osso","moeda":"ouro","em":1000},{"cat":"vendaMercado","valor":50000,"desc":"Osso ×4","moeda":"ouro","em":2000},{"cat":"vendaMercado","valor":80000,"desc":"Osso ×6","moeda":"ouro","em":2000}]}],"esperado":{"totais":{"ouro":30000}}},
+    {"nota":"sem lançamentos","entrada":[{"lancamentos":[]}],"esperado":{"totais":{"ouro":0,"gemas":0},"pares":[],"semLigar":[]}},
+    {"nota":"10 por 100.000; vende 7 e 7 por 100.000 cada: o custo total não passa dos 100.000 pagos","entrada":[{"lancamentos":[{"cat":"compraMercado","valor":-100000,"qtd":10,"desc":"Osso","moeda":"ouro","em":1000},{"cat":"vendaMercado","valor":100000,"desc":"Osso ×7","moeda":"ouro","em":2000},{"cat":"vendaMercado","valor":100000,"desc":"Osso ×7","moeda":"ouro","em":2000}]}],"esperado":{"totais":{"ouro":100000}}}
+  ]
+}

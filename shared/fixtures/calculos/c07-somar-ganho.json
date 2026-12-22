@@ -1,0 +1,24 @@
+{
+  "id": "C07",
+  "descricao": "Soma no dia e no canal; ignora ≤ 0, NaN, > 1.000.000 e canal fora do formato.",
+  "unidade": "pontos inteiros (Math.round) e baús",
+  "tolerancia": 0,
+  "funcao": "somarGanho",
+  "plataformas": [
+    "desktop:src/pontos-dia.js",
+    "mobile:nucleo/pontos-dia.js"
+  ],
+  "casos": [
+    {"nota":"com baú","entrada":[{},{"dia":"2026-12-21","canal":"twitch:canal_a","pts":50,"bau":true}],"esperado":{"2026-12-21":{"twitch:canal_a":[50,1]}}},
+    {"nota":"acumula","entrada":[{"2026-12-21":{"twitch:canal_a":[50,1]}},{"dia":"2026-12-21","canal":"twitch:canal_a","pts":10}],"esperado":{"2026-12-21":{"twitch:canal_a":[60,1]}}},
+    {"nota":"10,5 → 11","entrada":[{},{"dia":"2026-12-21","canal":"twitch:canal_a","pts":10.5}],"esperado":{"2026-12-21":{"twitch:canal_a":[11,0]}}},
+    {"nota":"0,4 → 0: não entra","entrada":[{},{"dia":"2026-12-21","canal":"twitch:canal_a","pts":0.4}],"esperado":{}},
+    {"nota":"zero","entrada":[{},{"dia":"2026-12-21","canal":"twitch:canal_a","pts":0}],"esperado":{}},
+    {"nota":"negativo","entrada":[{},{"dia":"2026-12-21","canal":"twitch:canal_a","pts":-5}],"esperado":{}},
+    {"nota":"NaN","entrada":[{},{"dia":"2026-12-21","canal":"twitch:canal_a","pts":"@NaN"}],"esperado":{}},
+    {"nota":"vazio","entrada":[{},{"dia":"2026-12-21","canal":"twitch:canal_a","pts":null}],"esperado":{}},
+    {"nota":"limite 1.000.000 entra","entrada":[{},{"dia":"2026-12-21","canal":"twitch:canal_a","pts":1000000}],"esperado":{"2026-12-21":{"twitch:canal_a":[1000000,0]}}},
+    {"nota":"1.000.001 não","entrada":[{},{"dia":"2026-12-21","canal":"twitch:canal_a","pts":1000001}],"esperado":{}},
+    {"nota":"canal inválido","entrada":[{},{"dia":"2026-12-21","canal":"youtube:x","pts":5}],"esperado":{}}
+  ]
+}

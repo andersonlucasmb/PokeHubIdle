@@ -1,0 +1,23 @@
+{
+  "id": "C13",
+  "descricao": "Média dos minutos completos dos últimos 10 min; o minuto atual fica fora. mensagens: { min, n, bytes }.",
+  "unidade": "mensagens/min (Math.round); KB/min com 1 casa (1 KB = 1.024)",
+  "tolerancia": 0,
+  "funcao": "resumoDoTrafego",
+  "adaptador": "trafego",
+  "plataformas": [
+    "desktop:src/trafego.js",
+    "mobile:nucleo/trafego.js"
+  ],
+  "casos": [
+    {"nota":"3 mensagens de 1.024","entrada":[{"mensagens":[{"min":0,"n":3,"bytes":1024,"tipo":"batalha"}],"minutoAgora":1}],"esperado":{"minutos":1,"porMin":3,"kbPorMin":3,"tipos":[{"t":"batalha","porMin":3}]}},
+    {"nota":"5 em 2 min: 2,5 → 3; 500 B/1024/2 = 0,24 → 0,2","entrada":[{"mensagens":[{"min":0,"n":2,"bytes":100,"tipo":"batalha"},{"min":1,"n":3,"bytes":100,"tipo":"batalha"}],"minutoAgora":2}],"esperado":{"minutos":2,"porMin":3,"kbPorMin":0.2}},
+    {"nota":"só o minuto atual","entrada":[{"mensagens":[{"min":5,"n":9,"bytes":100,"tipo":"batalha"}],"minutoAgora":5}],"esperado":null},
+    {"nota":"sem mensagens","entrada":[{"mensagens":[],"minutoAgora":5}],"esperado":null},
+    {"nota":"minuto velho sai da conta (11 min atrás)","entrada":[{"mensagens":[{"min":0,"n":9,"bytes":100,"tipo":"batalha"}],"minutoAgora":11}],"esperado":null},
+    {"nota":"10 min atrás ainda conta","entrada":[{"mensagens":[{"min":0,"n":9,"bytes":1024,"tipo":"batalha"}],"minutoAgora":10}],"esperado":{"minutos":1,"porMin":9}},
+    {"nota":"tamanho vazio ou NaN vale 0; tipo ausente vira ?","entrada":[{"mensagens":[{"min":0,"n":1,"bytes":null,"tipo":null},{"min":0,"n":1,"bytes":"@NaN","tipo":null}],"minutoAgora":1}],"esperado":{"porMin":2,"kbPorMin":0,"tipos":[{"t":"?","porMin":2}]}},
+    {"nota":"1 mensagem por minuto nos minutos 0 a 10; agora = minuto 10: são 10 minutos completos (0 a 9)","entrada":[{"mensagens":[{"min":0,"n":1,"bytes":1024,"tipo":"batalha"},{"min":1,"n":1,"bytes":1024,"tipo":"batalha"},{"min":2,"n":1,"bytes":1024,"tipo":"batalha"},{"min":3,"n":1,"bytes":1024,"tipo":"batalha"},{"min":4,"n":1,"bytes":1024,"tipo":"batalha"},{"min":5,"n":1,"bytes":1024,"tipo":"batalha"},{"min":6,"n":1,"bytes":1024,"tipo":"batalha"},{"min":7,"n":1,"bytes":1024,"tipo":"batalha"},{"min":8,"n":1,"bytes":1024,"tipo":"batalha"},{"min":9,"n":1,"bytes":1024,"tipo":"batalha"},{"min":10,"n":1,"bytes":1024,"tipo":"batalha"}],"minutoAgora":10}],"esperado":{"minutos":10,"porMin":1}},
+    {"nota":"o mesmo, com 100 mensagens no minuto 0: (100 + 9)/10 = 10,9 → 11","entrada":[{"mensagens":[{"min":0,"n":99,"bytes":1024,"tipo":"batalha"},{"min":0,"n":1,"bytes":1024,"tipo":"batalha"},{"min":1,"n":1,"bytes":1024,"tipo":"batalha"},{"min":2,"n":1,"bytes":1024,"tipo":"batalha"},{"min":3,"n":1,"bytes":1024,"tipo":"batalha"},{"min":4,"n":1,"bytes":1024,"tipo":"batalha"},{"min":5,"n":1,"bytes":1024,"tipo":"batalha"},{"min":6,"n":1,"bytes":1024,"tipo":"batalha"},{"min":7,"n":1,"bytes":1024,"tipo":"batalha"},{"min":8,"n":1,"bytes":1024,"tipo":"batalha"},{"min":9,"n":1,"bytes":1024,"tipo":"batalha"},{"min":10,"n":1,"bytes":1024,"tipo":"batalha"}],"minutoAgora":10}],"esperado":{"minutos":10,"porMin":11}}
+  ]
+}

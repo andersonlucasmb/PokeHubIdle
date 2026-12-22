@@ -1,0 +1,17 @@
+{
+  "id": "livro-caixa",
+  "descricao": "Entradas, saídas e saldo por moeda no período que termina em hoje (2026-12-21).",
+  "unidade": "moeda inteira; média por dia COM movimento (Math.round)",
+  "tolerancia": 0,
+  "funcao": "extrato",
+  "adaptador": "livroExtrato",
+  "plataformas": [
+    "desktop:src/livro-caixa.js"
+  ],
+  "casos": [
+    {"nota":"3 dias: +300 −101 e caça 50 → saldo 249; média 249/2 = 124,5 → 125","entrada":[{"lancamentos":[{"em":"@local:2026-12-19T10:00:00","valor":300,"cat":"vendaNpc","moeda":"ouro","nick":"A"},{"em":"@local:2026-12-21T10:00:00","valor":-101,"cat":"lojaOuro","moeda":"ouro","nick":"A"},{"em":"@local:2026-12-18T10:00:00","valor":999,"cat":"vendaNpc","moeda":"ouro","nick":"A"}],"ouroDaCaca":{"2026-12-21":{"A":50},"2026-12-18":{"A":7}},"dias":3}],"esperado":{"desde":"2026-12-19","porMoeda":{"ouro":{"entradas":350,"saidas":101,"saldo":249}},"mediaOuroPorDia":125,"diasComMovimento":2,"porDia":[{"dia":"2026-12-19","entradas":300,"saidas":0},{"dia":"2026-12-20","entradas":0,"saidas":0},{"dia":"2026-12-21","entradas":50,"saidas":101}]}},
+    {"nota":"gemas não entram na média de ouro","entrada":[{"lancamentos":[{"em":"@local:2026-12-21T10:00:00","valor":9,"cat":"vendaMercado","moeda":"gemas","nick":"A"}],"dias":1}],"esperado":{"porMoeda":{"gemas":{"saldo":9},"ouro":{"saldo":0}},"mediaOuroPorDia":null}},
+    {"nota":"caça zero, negativa ou NaN não entra","entrada":[{"lancamentos":[],"ouroDaCaca":{"2026-12-21":{"A":0,"B":-5,"C":"@NaN"}},"dias":1}],"esperado":{"porMoeda":{"ouro":{"entradas":0,"saidas":0,"saldo":0}},"mediaOuroPorDia":null}},
+    {"nota":"valor 0, 0,4 e NaN não viram lançamento; 0,5 vira 1","entrada":[{"lancamentos":[{"em":"@local:2026-12-21T10:00:00","valor":0,"cat":"vendaNpc","moeda":"ouro","nick":"A"},{"em":"@local:2026-12-21T10:00:00","valor":0.4,"cat":"vendaNpc","moeda":"ouro","nick":"A"},{"em":"@local:2026-12-21T10:00:00","valor":"@NaN","cat":"vendaNpc","moeda":"ouro","nick":"A"},{"em":"@local:2026-12-21T10:00:00","valor":0.5,"cat":"vendaNpc","moeda":"ouro","nick":"A"}],"dias":1}],"esperado":{"porMoeda":{"ouro":{"saldo":1}},"mediaOuroPorDia":1}}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "C09",
+  "descricao": "A nota vem da fórmula do jogo; aqui, uma de mentira: soma dos IVs/192 × 10 × fator da espécie, até 10. Linha 1 (×1) → 2 (×1,1) → 3 (×1,2); 10 já é final; 99 é lendário; 20 dá NaN.",
+  "unidade": "nota N= de 0 a 10 (sem arredondar)",
+  "tolerancia": 1e-09,
+  "funcao": "notaNaEvolucaoFinal",
+  "adaptador": "notaFinal",
+  "plataformas": [
+    "desktop:src/mercado-potencial.js"
+  ],
+  "casos": [
+    {"nota":"IV 16: agora 5, final 6","entrada":[{"speciesId":1,"ivs":[16,16,16,16,16,16]}],"esperado":{"atual":5,"final":{"speciesId":3,"nota":6},"mega":null,"jaFinal":false}},
+    {"nota":"IV 32: agora 10; final presa no topo 10","entrada":[{"speciesId":1,"ivs":[32,32,32,32,32,32]}],"esperado":{"atual":10,"final":{"nota":10}}},
+    {"nota":"IV 0","entrada":[{"speciesId":1,"ivs":[0,0,0,0,0,0]}],"esperado":{"atual":0,"final":{"nota":0}}},
+    {"nota":"já é final","entrada":[{"speciesId":10,"ivs":[16,16,16,16,16,16]}],"esperado":{"atual":5,"final":{"speciesId":10,"nota":5},"jaFinal":true}},
+    {"nota":"lendário não tem nota","entrada":[{"speciesId":99,"ivs":[16,16,16,16,16,16]}],"esperado":null},
+    {"nota":"espécie desconhecida","entrada":[{"speciesId":777,"ivs":[16,16,16,16,16,16]}],"esperado":null},
+    {"nota":"nota NaN","entrada":[{"speciesId":20,"ivs":[16,16,16,16,16,16]}],"esperado":null},
+    {"nota":"sem IVs (a fórmula falha)","entrada":[{"speciesId":1}],"esperado":null},
+    {"nota":"ficha vazia","entrada":[null],"esperado":null}
+  ]
+}

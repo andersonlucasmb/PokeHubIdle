@@ -1,0 +1,18 @@
+{
+  "id": "C04",
+  "descricao": "Média ponderada pelos pontos. Espécie 1: fator 1 (4,2%), com arte Shiny; espécie 2: fator 17 (piso 0,3%), sem arte Shiny.",
+  "unidade": "probabilidade 0–1 por arremesso",
+  "tolerancia": 1e-12,
+  "funcao": "chancesDaHunt",
+  "adaptador": "capturaHunt",
+  "plataformas": [
+    "desktop:src/hunt/motor.js",
+    "mobile:nucleo/hunt/motor.js"
+  ],
+  "casos": [
+    {"nota":"3:1 sem boost: 0,75·0,042 + 0,25·0,003","entrada":[{"pontos":[3,1],"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":4,"multCaptura":1,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":{"captura":0.03225,"capturaSemBoost":0.03225,"shiny":3.125e-05,"shinyCapturado":1.3125e-06}},
+    {"nota":"boost de captura ×2 e de Shiny ×2","entrada":[{"pontos":[3,1],"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":4,"multCaptura":2,"chanceShiny":4.1666666666666665e-05,"multShiny":2}}],"esperado":{"captura":0.0645,"capturaSemBoost":0.03225,"shiny":6.25e-05,"shinySemBoost":3.125e-05,"shinyCapturado":5.25e-06}},
+    {"nota":"pontos zero","entrada":[{"pontos":[0,0],"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":4,"multCaptura":1,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":null},
+    {"nota":"sem dados de captura","entrada":[{"pontos":[3,1],"cap":null}],"esperado":null}
+  ]
+}

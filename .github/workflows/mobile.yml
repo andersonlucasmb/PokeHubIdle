@@ -1,0 +1,47 @@
+# Valida o PokeHubIdle Mobile (apps/mobile) quando ele, o núcleo compartilhado ou as ferramentas mudam:
+# testes do núcleo, montagem da página (www/) e compilação do APK de teste (debug), sem chave e sem publicar.
+# O APK assinado e a Release saem do versao-mobile.yml, pela tag mobile-v.
+name: Mobile
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', 'shared/**', 'tools/**', '.github/workflows/mobile.yml']
+  pull_request:
+    paths: ['apps/mobile/**', 'shared/**', 'tools/**', '.github/workflows/mobile.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Página do app (www/) e sincronização com o Android
+        run: npm run android:sync
+      - name: Compila o APK de teste (debug)
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug

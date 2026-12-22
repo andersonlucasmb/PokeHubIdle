@@ -1,0 +1,25 @@
+{
+  "id": "C04",
+  "descricao": "mín(teto; entre piso e teto(0,0075·(bola ÷ fator)·1,4) × boosts × Prey). `fator` da espécie vem do módulo do jogo (aqui, o valor da fixture).",
+  "unidade": "probabilidade 0–1 (sem arredondar)",
+  "tolerancia": 1e-12,
+  "funcao": "chanceDeCaptura",
+  "adaptador": "captura",
+  "plataformas": [
+    "desktop:src/hunt/motor.js",
+    "mobile:nucleo/hunt/motor.js"
+  ],
+  "casos": [
+    {"nota":"Ultra (4), fator 1","entrada":[{"fator":1,"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":4,"multCaptura":1,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":0.042},
+    {"nota":"Poke (1), fator 2,8669: 0,0105/2,8669","entrada":[{"fator":2.8669,"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":1,"multCaptura":1,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":0.0036624925878126205},
+    {"nota":"piso: fator 17 daria 0,0006","entrada":[{"fator":17,"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":1,"multCaptura":1,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":0.003},
+    {"nota":"teto","entrada":[{"fator":0.1,"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":4,"multCaptura":1,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":0.1},
+    {"nota":"boost ×2 sobre o piso","entrada":[{"fator":17,"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":1,"multCaptura":2,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":0.006},
+    {"nota":"boost ×2 e Prey +10%","entrada":[{"fator":1,"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":4,"multCaptura":2,"chanceShiny":4.1666666666666665e-05,"multShiny":1,"prey":[{"pk":7,"bonus":"captura","valor":10}]}}],"esperado":0.0924},
+    {"nota":"boost e Prey passam do teto: fica no teto","entrada":[{"fator":1,"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":4,"multCaptura":2.3,"chanceShiny":4.1666666666666665e-05,"multShiny":1,"prey":[{"pk":7,"bonus":"captura","valor":10}]}}],"esperado":0.1},
+    {"nota":"bola 255 captura sempre","entrada":[{"fator":17,"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":255,"multCaptura":1,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":1},
+    {"nota":"fator zero: teto, não infinito","entrada":[{"fator":0,"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":4,"multCaptura":1,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":0.1},
+    {"nota":"bola zero: piso","entrada":[{"fator":1,"cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":0,"multCaptura":1,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":0.003},
+    {"nota":"fator NaN contamina (fora do domínio)","entrada":[{"fator":"@NaN","cap":{"base":0.0075,"piso":0.003,"teto":0.1,"catchRate":4,"multCaptura":1,"chanceShiny":4.1666666666666665e-05,"multShiny":1}}],"esperado":"@NaN"}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "C05",
+  "descricao": "chance = base × multiplicador do degrau × Loot Boost. Boss Token 1/10.000; fragmentos e osso 1/250.000.",
+  "unidade": "multiplicador e probabilidade por abate",
+  "tolerancia": 1e-12,
+  "funcao": "infoOutland",
+  "plataformas": [
+    "desktop:src/hunt/outland.js",
+    "mobile:nucleo/hunt/outland.js"
+  ],
+  "casos": [
+    {"nota":"nível 1.000 na Outland 4 (×1,25)","entrada":[{"agora":1000,"conta":{"level":1000,"outlandTier":104}}],"esperado":{"mult":1.25,"podeSubir":false,"chances":{"bossToken":0.000125,"fragChave":5e-06,"osso":5e-06},"proximo":{"nivel":1250}}},
+    {"nota":"nível 999: a 4 ainda não vale, cai na 3 (×1,15)","entrada":[{"agora":1000,"conta":{"level":999,"outlandTier":104}}],"esperado":{"mult":1.15,"escolhido":{"nivel":750},"proximo":{"nivel":1000}}},
+    {"nota":"Loot ×2 na Outland 1; a máxima seria 2,2","entrada":[{"agora":1000,"conta":{"level":500,"outlandTier":101,"loja":{"boosts":{"loot":1001}}}}],"esperado":{"mult":2,"multMax":2.2,"podeSubir":true,"chances":{"bossToken":0.0002}}},
+    {"nota":"Loot que acaba agora já não vale","entrada":[{"agora":1000,"conta":{"level":500,"outlandTier":101,"loja":{"boosts":{"loot":1000}}}}],"esperado":{"mult":1,"loot":null}},
+    {"nota":"degrau antigo 3 (nível 2.000)","entrada":[{"agora":1000,"conta":{"level":2500,"outlandTier":3}}],"esperado":{"mult":1.85,"escolhido":{"nivel":2000}}},
+    {"nota":"topo: ×20 e sem próxima","entrada":[{"agora":1000,"conta":{"level":999999}}],"esperado":{"mult":20,"proximo":null}},
+    {"nota":"nível zero: ×1, próxima no 150","entrada":[{"agora":1000,"conta":{"level":0}}],"esperado":{"mult":1,"podeSubir":false,"proximo":{"nivel":150}}},
+    {"nota":"conta vazia","entrada":[{"agora":1000,"conta":null}],"esperado":{"nivel":0,"mult":1}},
+    {"nota":"nível texto ou negativo","entrada":[{"agora":1000,"conta":{"level":"x"}}],"esperado":{"nivel":0,"mult":1}}
+  ]
+}

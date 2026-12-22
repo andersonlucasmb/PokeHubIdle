@@ -1,0 +1,17 @@
+{
+  "id": "C14",
+  "descricao": "Uma conta: total, por hora e quantas vezes caiu no período. `quedas`: quantas vezes caiu e voltou, uma por minuto.",
+  "unidade": "por hora online (a partir de 0,25 h); quedas em contagem",
+  "tolerancia": 1e-09,
+  "funcao": "comparativoDasContas",
+  "adaptador": "comparativo",
+  "plataformas": [
+    "desktop:src/historico.js"
+  ],
+  "casos": [
+    {"nota":"15 min exatos: 100 XP → 400/h","entrada":[{"anotacoes":[{"nick":"A","dia":"2026-12-21","hunt":null,"delta":{"xpTr":100,"ms":900000}}],"dias":7,"quedas":2}],"esperado":{"horas":0.25,"xpH":400,"quedas":2}},
+    {"nota":"sem tempo online: não divide por zero","entrada":[{"anotacoes":[],"dias":7,"quedas":0}],"esperado":{"horas":0,"xpH":null,"ouroH":null,"quedas":0}},
+    {"nota":"30 quedas ainda cabem","entrada":[{"anotacoes":[],"dias":7,"quedas":30}],"esperado":{"quedas":30}},
+    {"nota":"40 quedas (com volta) no período","entrada":[{"anotacoes":[],"dias":7,"quedas":40}],"esperado":{"quedas":40}}
+  ]
+}

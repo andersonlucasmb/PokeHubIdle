@@ -1,0 +1,15 @@
+{
+  "id": "C02",
+  "descricao": "Montagem de app/principal.js (planejarConta): bonusDeXp → bônus com fim → planejarNivel. O Boost dos Atrasados acaba num nível do treinador (ateNivel), não numa hora.",
+  "unidade": "horas",
+  "tolerancia": 1e-09,
+  "funcao": "planejarNivel",
+  "adaptador": "planoDaConta",
+  "plataformas": [
+    "desktop:src/planejador.js"
+  ],
+  "casos": [
+    {"nota":"alvo antes do fim dos Atrasados: 100 → 110 a 1 mi/h = 5,3095 h","entrada":[{"conta":{"level":100,"loja":{"atrasados":{"mult":2,"alvo":110}}},"xpAtual":15694800,"nivelAlvo":110,"xpHSemBonus":500000}],"esperado":{"horas":5.3095}},
+    {"nota":"100 → 120 com Atrasados ×2 até o 110: 5.309.500 a 1 mi/h + 6.389.500 a 0,5 mi/h = 5,3095 + 12,779","entrada":[{"conta":{"level":100,"loja":{"atrasados":{"mult":2,"alvo":110}}},"xpAtual":15694800,"nivelAlvo":120,"xpHSemBonus":500000}],"esperado":{"horas":18.0885}}
+  ]
+}

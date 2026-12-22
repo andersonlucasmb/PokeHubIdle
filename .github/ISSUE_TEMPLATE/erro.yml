@@ -1,0 +1,49 @@
+name: Problema (erro)
+description: Algo não funcionou como deveria no PokeHubIdle.
+title: "[Erro] "
+labels: [erro]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por avisar! Antes de enviar: no app, abra **Relatar um problema** (no PC, em **Hub**; no celular, em **Ajustes**), salve o relatório de erro e anexe o arquivo aqui embaixo.
+        O relatório não tem sessões, senhas, cookies, webhook, e-mails nem nicks. **Nunca cole aqui o token da sua conta.**
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do hub
+      description: Aparece no começo do relatório de erro e em Novidades.
+      placeholder: "1.3.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: modo
+    attributes:
+      label: Como você usa o PokeHubIdle
+      options:
+        - Instalado (Windows)
+        - Portátil (Windows)
+        - AppImage ou .deb (Linux)
+        - Pelo iniciar.bat (código-fonte)
+        - Celular (Android)
+    validations:
+      required: true
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu
+      description: Conte o que você fez, o que esperava e o que aconteceu de verdade.
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como repetir (se souber)
+      placeholder: |
+        1. Abri a janela ...
+        2. Cliquei em ...
+  - type: textarea
+    id: relatorio
+    attributes:
+      label: Relatório de erro
+      description: Arraste o arquivo relatorio-pokeidle-hub-....txt para cá. Prints da janela também ajudam.

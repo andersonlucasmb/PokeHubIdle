@@ -1,0 +1,118 @@
+# Publica uma versão do celular a partir da tag mobile-vX.Y.Z. Três jobs separados: montar (roda npm e Gradle, sem
+# nenhum segredo), assinar (só as ferramentas do Android que já vêm no servidor, com a chave) e publicar (sem a chave).
+# Segredos do ambiente "assinatura" (Settings > Environments): POKEHUB_KEYSTORE_BASE64, POKEHUB_KEYSTORE_SENHA, POKEHUB_CHAVE_ALIAS, POKEHUB_CHAVE_SENHA.
+# Têm de ser os mesmos do repositório antigo: com outra chave, o Android não instala por cima.
+name: Versão Mobile
+
+on:
+  push:
+    tags: ['mobile-v[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: versao-mobile
+  cancel-in-progress: false
+
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: A tag é a versão do package.json, está na main e tem Novidades
+        run: |
+          node tools/notas-da-versao.mjs mobile "$GITHUB_REF_NAME" > /dev/null
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - run: node tools/verificar-nucleo.mjs
+      - run: npm ci --prefix apps/mobile --no-audit --no-fund
+      - run: npm --prefix apps/mobile test
+      - run: npm --prefix apps/mobile run android:sync
+      - name: APK sem assinatura
+        working-directory: apps/mobile/android
+        run: |
+          export APP_VERSION_NAME="${GITHUB_REF_NAME#mobile-v}"
+          export APP_VERSION_CODE="$(node ../../../tools/notas-da-versao.mjs --codigo-android)"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+      - uses: actions/upload-artifact@v5
+        with:
+          name: apk-sem-assinatura
+          if-no-files-found: error
+          retention-days: 7
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+
+  assinar:
+    needs: montar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: assinatura # os segredos da chave ficam neste ambiente, com a sua aprovação antes de cada uso
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: apk-sem-assinatura
+      - name: Alinha e assina
+        env:
+          LOJA_BASE64: ${{ secrets.POKEHUB_KEYSTORE_BASE64 }}
+          SENHA_LOJA: ${{ secrets.POKEHUB_KEYSTORE_SENHA }}
+          ALIAS: ${{ secrets.POKEHUB_CHAVE_ALIAS }}
+          SENHA_CHAVE: ${{ secrets.POKEHUB_CHAVE_SENHA }}
+          CERT_SHA256: ${{ vars.POKEHUB_CERT_SHA256 }}
+        run: |
+          test -n "$LOJA_BASE64" || { echo "::error::Faltam os segredos da chave (POKEHUB_*) neste repositório."; exit 1; }
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          LOJA="$RUNNER_TEMP/loja"
+          trap 'rm -f "$LOJA"' EXIT
+          (umask 077; printf '%s' "$LOJA_BASE64" | base64 -d > "$LOJA")
+          V="${GITHUB_REF_NAME#mobile-v}"
+          mkdir -p saida
+          "$BT/zipalign" -p -f 4 app-release-unsigned.apk "saida/PokeHubIdle-$V.apk"
+          "$BT/apksigner" sign --ks "$LOJA" --ks-key-alias "$ALIAS" --ks-pass env:SENHA_LOJA --key-pass env:SENHA_CHAVE "saida/PokeHubIdle-$V.apk"
+          "$BT/apksigner" verify --print-certs "saida/PokeHubIdle-$V.apk" | tee "$RUNNER_TEMP/certificado.txt"
+          # Com a impressão da chave cadastrada (variável POKEHUB_CERT_SHA256), uma chave trocada para aqui.
+          if [ -n "$CERT_SHA256" ]; then grep -qiF "$(printf '%s' "$CERT_SHA256" | tr -d ': ')" "$RUNNER_TEMP/certificado.txt" || { echo "::error::O APK foi assinado com outra chave."; exit 1; }; fi
+          rm -f saida/*.idsig
+          (cd saida && sha256sum -- *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v5
+        with:
+          name: apk-assinado
+          if-no-files-found: error
+          retention-days: 30
+          path: saida/
+
+  publicar:
+    needs: assinar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v5
+        with:
+          name: apk-assinado
+          path: saida
+      - name: Cria a Release (sem a marca de mais recente, que é do Desktop)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd saida && sha256sum -c SHA256SUMS.txt)
+          node tools/notas-da-versao.mjs mobile "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notas.md"
+          gh release create "$GITHUB_REF_NAME" saida/* --verify-tag --latest=false \
+            --title "PokeHubIdle ${GITHUB_REF_NAME#mobile-v} para celular" --notes-file "$RUNNER_TEMP/notas.md"

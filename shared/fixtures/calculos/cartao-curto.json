@@ -1,0 +1,27 @@
+{
+  "id": "cartão",
+  "descricao": "≥ 1 bi, ≥ 1 mi, ≥ 10 mil; abaixo disso, inteiro com ponto.",
+  "unidade": "texto pt-BR; 1 casa abaixo de 100, inteiro acima",
+  "tolerancia": 0,
+  "funcao": "curto",
+  "plataformas": [
+    "desktop:src/cartao.js",
+    "mobile:nucleo/cartao.js"
+  ],
+  "casos": [
+    {"nota":"0","entrada":[0],"esperado":"0"},
+    {"nota":"9.999","entrada":[9999],"esperado":"9.999"},
+    {"nota":"10 mil","entrada":[10000],"esperado":"10 mil"},
+    {"nota":"12.345","entrada":[12345],"esperado":"12,3 mil"},
+    {"nota":"150.000","entrada":[150000],"esperado":"150 mil"},
+    {"nota":"1 mi","entrada":[1000000],"esperado":"1 mi"},
+    {"nota":"1,5 bi","entrada":[1500000000],"esperado":"1,5 bi"},
+    {"nota":"negativo","entrada":[-20630714],"esperado":"-20,6 mi"},
+    {"nota":"decimal","entrada":[10.4],"esperado":"10"},
+    {"nota":"NaN","entrada":["@NaN"],"esperado":"—"},
+    {"nota":"texto","entrada":["x"],"esperado":"—"},
+    {"nota":"infinito","entrada":["@Infinity"],"esperado":"—"},
+    {"nota":"999.950 arredonda para mil \"mil\"","entrada":[999950],"esperado":"1 mi"},
+    {"nota":"999.950.000","entrada":[999950000],"esperado":"1 bi"}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "pokehubidle-qualidade",
+  "private": true,
+  "description": "Lint das duas aplica\u00e7\u00f5es do monorepo PokeHubIdle (s\u00f3 checagens de erro, sem estilo).",
+  "type": "module",
+  "scripts": {
+    "lint": "node lint.mjs"
+  },
+  "devDependencies": {
+    "eslint": "9.39.5",
+    "globals": "15.15.0"
+  }
+}

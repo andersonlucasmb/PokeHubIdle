@@ -1,0 +1,101 @@
+# Publica uma versão do Desktop a partir da tag desktop-vX.Y.Z: testes, instaladores (Windows e Linux) e a Release.
+# O hub instalado se atualiza pela Release marcada como "mais recente" deste repositório: por isso só o Desktop
+# recebe essa marca (a do celular sai sem ela). Cada job tem só a permissão de que precisa.
+name: Versão Desktop
+
+on:
+  push:
+    tags: ['desktop-v[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: versao-desktop
+  cancel-in-progress: false
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: A tag é a versão do package.json, está na main e tem Novidades
+        run: |
+          node tools/notas-da-versao.mjs desktop "$GITHUB_REF_NAME" > /dev/null
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - run: node tools/verificar-nucleo.mjs
+      - run: npm ci --prefix apps/desktop --no-audit --no-fund
+      - run: npm --prefix apps/desktop test
+
+  pacotes:
+    needs: testes
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            alvo: windows
+          - os: ubuntu-latest
+            alvo: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci --prefix apps/desktop --no-audit --no-fund
+      - run: npm ci --prefix tools/empacotar --no-audit --no-fund
+      - name: Monta os pacotes (sem publicar)
+        run: npm --prefix apps/desktop run pacote:${{ matrix.alvo }}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: pacotes-${{ matrix.alvo }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            apps/desktop/dist/*.exe
+            apps/desktop/dist/*.AppImage
+            apps/desktop/dist/*.deb
+            apps/desktop/dist/*.blockmap
+            apps/desktop/dist/latest*.yml
+
+  publicar:
+    needs: pacotes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v5
+        with:
+          path: saida
+          merge-multiple: true
+      - name: Confere os arquivos que a atualização automática usa
+        run: |
+          for f in latest.yml latest-linux.yml; do test -s "saida/$f"; done
+          (cd saida && sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS.txt")
+          mv "$RUNNER_TEMP/SHA256SUMS.txt" saida/
+          node tools/notas-da-versao.mjs desktop "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notas.md"
+      - name: Cria a Release (a mais recente)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" saida/* --verify-tag --latest \
+            --title "PokeHubIdle ${GITHUB_REF_NAME#desktop-v} para PC" --notes-file "$RUNNER_TEMP/notas.md"

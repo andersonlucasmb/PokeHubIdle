@@ -1,0 +1,18 @@
+{
+  "descricao": "Pontos de canal por hora (app/pontos.js · ritmoDaLive/pontosPorHora, par do núcleo). Janela: as leituras da última 1 h; soma só as subidas (um resgate derruba o saldo, mas não apaga o ganho); exige pelo menos 5 min de janela.",
+  "unidade": "pontos por hora (inteiro, Math.round)",
+  "tolerancia": 0,
+  "funcao": "pontosPorHora",
+  "plataformas": ["desktop:app/pontos.js", "mobile:nucleo/pontos.js"],
+  "casos": [
+    { "nota": "sem leituras", "entrada": [], "esperado": null },
+    { "nota": "uma leitura só", "entrada": [{ "em": 0, "saldo": 1000 }], "esperado": null },
+    { "nota": "1 h, +200", "entrada": [{ "em": 0, "saldo": 1000 }, { "em": 1800000, "saldo": 1100 }, { "em": 3600000, "saldo": 1200 }], "esperado": 200 },
+    { "nota": "resgate no meio não apaga o ganho: +300, -1000, +100 em 1 h", "entrada": [{ "em": 0, "saldo": 1000 }, { "em": 1200000, "saldo": 1300 }, { "em": 2400000, "saldo": 300 }, { "em": 3600000, "saldo": 400 }], "esperado": 400 },
+    { "nota": "janela de 4 min (< 5 min) ainda não mede", "entrada": [{ "em": 0, "saldo": 1000 }, { "em": 240000, "saldo": 1100 }], "esperado": null },
+    { "nota": "exatamente 5 min mede: +50 em 1/12 h", "entrada": [{ "em": 0, "saldo": 0 }, { "em": 300000, "saldo": 50 }], "esperado": 600 },
+    { "nota": "leitura com mais de 1 h fica de fora: base = 3.600.000; +150 em 0,5 h", "entrada": [{ "em": 0, "saldo": 0 }, { "em": 3600000, "saldo": 100 }, { "em": 5400000, "saldo": 250 }], "esperado": 300 },
+    { "nota": "sem ganho", "entrada": [{ "em": 0, "saldo": 500 }, { "em": 3600000, "saldo": 500 }], "esperado": 0 },
+    { "nota": "arredonda: +1 em 0,75 h = 1,33 → 1", "entrada": [{ "em": 0, "saldo": 0 }, { "em": 2700000, "saldo": 1 }], "esperado": 1 }
+  ]
+}

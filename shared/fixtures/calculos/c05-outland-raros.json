@@ -1,0 +1,16 @@
+{
+  "id": "C05",
+  "descricao": "abates/h × chance. raroH soma os três fragmentos e o osso.",
+  "unidade": "drops por hora",
+  "tolerancia": 1e-12,
+  "funcao": "rarosPorHora",
+  "plataformas": [
+    "desktop:src/hunt/outland.js",
+    "mobile:nucleo/hunt/outland.js"
+  ],
+  "casos": [
+    {"nota":"1.000/h","entrada":[1000,{"chances":{"bossToken":0.0001,"fragChave":4e-06,"fragShiny":4e-06,"fragBicicleta":4e-06,"osso":4e-06}}],"esperado":{"bossH":0.1,"fragmentoH":0.004,"raroH":0.016}},
+    {"nota":"zero","entrada":[0,{"chances":{"bossToken":0.0001,"fragChave":4e-06,"fragShiny":4e-06,"fragBicicleta":4e-06,"osso":4e-06}}],"esperado":{"bossH":0,"fragmentoH":0,"raroH":0}},
+    {"nota":"NaN contamina (fora do domínio)","entrada":["@NaN",{"chances":{"bossToken":0.0001,"fragChave":4e-06,"fragShiny":4e-06,"fragBicicleta":4e-06,"osso":4e-06}}],"esperado":{"bossH":"@NaN","fragmentoH":"@NaN","raroH":"@NaN"}}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "C07",
+  "descricao": "Soma só as subidas; ignora intervalos de mais de 6 h; o ganho vai para o dia da 2ª leitura. (Horários ao meio-dia UTC: mesmo dia em qualquer fuso do Brasil.)",
+  "unidade": "pontos por dia local",
+  "tolerancia": 0,
+  "funcao": "porDiaDoHistorico",
+  "plataformas": [
+    "desktop:src/pontos-dia.js",
+    "mobile:nucleo/pontos-dia.js"
+  ],
+  "casos": [
+    {"nota":"100 → 150 → 20 (resgate) → 60: 50 + 40","entrada":[{"kick:a":[["@utc:2026-12-20T12:00:00Z",100],["@utc:2026-12-20T13:00:00Z",150],["@utc:2026-12-20T14:00:00Z",20],["@utc:2026-12-20T15:00:00Z",60]]}],"esperado":{"2026-12-20":{"kick:a":[90,0]}}},
+    {"nota":"exatamente 6 h conta","entrada":[{"kick:a":[["@utc:2026-12-20T12:00:00Z",100],["@utc:2026-12-20T18:00:00Z",130]]}],"esperado":{"2026-12-20":{"kick:a":[30,0]}}},
+    {"nota":"6 h e 1 s não conta","entrada":[{"kick:a":[["@utc:2026-12-20T12:00:00Z",100],["@utc:2026-12-20T18:00:01Z",130]]}],"esperado":{}},
+    {"nota":"uma leitura, vazio e lixo","entrada":[{"kick:a":[["@utc:2026-12-20T12:00:00Z",100]],"kick:b":[],"kick:c":[[1,"x"],[2,5]]}],"esperado":{}},
+    {"nota":"nulo","entrada":[null],"esperado":{}}
+  ]
+}

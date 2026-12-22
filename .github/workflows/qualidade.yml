@@ -1,0 +1,41 @@
+# Checagens que valem para as duas aplicações: núcleo compartilhado idêntico, lint de erros e varredura de
+# segredos no histórico. Só leitura.
+name: Qualidade
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualidade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # a varredura de segredos lê o histórico inteiro
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Núcleo compartilhado igual nas duas aplicações
+        run: node tools/verificar-nucleo.mjs
+      - name: Lint (erros)
+        run: |
+          npm ci --prefix tools/qualidade --no-audit --no-fund
+          npm --prefix tools/qualidade run lint
+      - name: Cálculos de referência e publicação
+        run: |
+          npm ci --prefix apps/desktop --no-audit --no-fund
+          npm ci --prefix apps/mobile --no-audit --no-fund
+          npm run calculos:testar
+          npm run publicacao:testar
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Segredos no histórico
+        run: python3 tools/varrer-segredos.py . --falhar

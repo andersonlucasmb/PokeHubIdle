@@ -1,0 +1,24 @@
+{
+  "id": "C15",
+  "descricao": "Horas com um boost de XP de +pct%. Os bônus de XP multiplicam entre si, então o tempo cai para 1/(1 + pct/100) com qualquer bônus já ligado.",
+  "unidade": "horas (float, sem arredondar)",
+  "tolerancia": 1e-09,
+  "funcao": "horasComBoost",
+  "plataformas": [
+    "desktop:src/planejador.js"
+  ],
+  "casos": [
+    {"nota":"sem bônus, +100% → metade","entrada":[10,100],"esperado":5},
+    {"nota":"sem bônus, +50% → 10/1,5","entrada":[10,50],"esperado":6.666666666666667},
+    {"nota":"extremo +1000%","entrada":[1000000,1000],"esperado":90909.09090909091},
+    {"nota":"boost zero","entrada":[10,0],"esperado":null},
+    {"nota":"boost negativo","entrada":[10,-5],"esperado":null},
+    {"nota":"boost vazio","entrada":[10,null],"esperado":null},
+    {"nota":"boost NaN","entrada":[10,"@NaN"],"esperado":null},
+    {"nota":"horas zero","entrada":[0,50],"esperado":null},
+    {"nota":"horas negativas","entrada":[-1,50],"esperado":null},
+    {"nota":"horas vazias","entrada":[null,50],"esperado":null},
+    {"nota":"horas texto","entrada":["x",50],"esperado":null},
+    {"nota":"VIP × guild × boost da guild (×1,70775, número do servidor) e +50%: os bônus multiplicam → 10/1,5","entrada":[10,50],"esperado":6.666666666666667}
+  ]
+}

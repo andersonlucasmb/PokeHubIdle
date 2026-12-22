@@ -1,0 +1,23 @@
+{
+  "id": "C12",
+  "descricao": "Os bônus multiplicam. Com as partes do servidor, vale o total dele; lives, Evento e Atrasados entram por cima só quando ele não os lista.",
+  "unidade": "multiplicador (float)",
+  "tolerancia": 1e-09,
+  "funcao": "bonusDeXp",
+  "plataformas": [
+    "desktop:src/conta-extras.js",
+    "mobile:nucleo/conta-extras.js"
+  ],
+  "casos": [
+    {"nota":"só o servidor: 1,5 × 1,035 × 1,1","entrada":[{"bonusXp":{"tr":1.70775,"pk":1.70775,"partes":[{"id":"vip","tr":1.5,"pk":1.5,"ate":9000},{"id":"guild","tr":1.035,"pk":1.035},{"id":"guildBoost","tr":1.1,"pk":1.1,"ate":9000}]}},{"analyser":null,"tiposBoost":[{"chave":"xp","mult":1.5}]},1000],"esperado":{"treinador":1.70775,"pokemon":1.70775,"doServidor":true}},
+    {"nota":"servidor sem total: produto das partes","entrada":[{"bonusXp":{"partes":[{"id":"vip","tr":1.5,"pk":1.5,"ate":9000},{"id":"guild","tr":1.035,"pk":1.035},{"id":"guildBoost","tr":1.1,"pk":1.1,"ate":9000}]}},{"analyser":null,"tiposBoost":[{"chave":"xp","mult":1.5}]},1000],"esperado":{"treinador":1.70775,"pokemon":1.70775}},
+    {"nota":"servidor × Twitch 15%","entrada":[{"bonusXp":{"tr":1.70775,"pk":1.70775,"partes":[{"id":"vip","tr":1.5,"pk":1.5,"ate":9000},{"id":"guild","tr":1.035,"pk":1.035},{"id":"guildBoost","tr":1.1,"pk":1.1,"ate":9000}]},"twitch":{"pct":15,"bonus":{"xp":1001}}},{"analyser":null,"tiposBoost":[{"chave":"xp","mult":1.5}]},1000],"esperado":{"treinador":1.9639125,"pokemon":1.9639125}},
+    {"nota":"Twitch que acaba agora não vale","entrada":[{"twitch":{"pct":15,"bonus":{"xp":1000}}},{"analyser":null,"tiposBoost":[{"chave":"xp","mult":1.5}]},1000],"esperado":{"treinador":1,"pokemon":1}},
+    {"nota":"sem o servidor: VIP 1,5 × XP Boost 1,5 (só treinador)","entrada":[{"loja":{"vip":true,"boosts":{"xp":1001}}},{"analyser":null,"tiposBoost":[{"chave":"xp","mult":1.5}]},1000],"esperado":{"treinador":2.25,"pokemon":1.5,"doServidor":false}},
+    {"nota":"evento só do treinador","entrada":[{"evento":{"terminaEm":2000,"xpTreinadorPct":20}},{"analyser":null,"tiposBoost":[{"chave":"xp","mult":1.5}]},1000],"esperado":{"treinador":1.2,"pokemon":1}},
+    {"nota":"Atrasados abaixo do alvo","entrada":[{"level":109,"loja":{"atrasados":{"mult":2,"alvo":110}}},{"analyser":null,"tiposBoost":[{"chave":"xp","mult":1.5}]},1000],"esperado":{"treinador":2,"pokemon":2}},
+    {"nota":"Atrasados no alvo já não vale","entrada":[{"level":110,"loja":{"atrasados":{"mult":2,"alvo":110}}},{"analyser":null,"tiposBoost":[{"chave":"xp","mult":1.5}]},1000],"esperado":{"treinador":1,"pokemon":1}},
+    {"nota":"percentual negativo ou NaN nas lives não entra","entrada":[{"twitch":{"pct":-15,"bonus":{"xp":1001}},"kick":{"pct":"@NaN","bonus":{"xp":1001}}},{"analyser":null,"tiposBoost":[{"chave":"xp","mult":1.5}]},1000],"esperado":{"treinador":1,"pokemon":1}},
+    {"nota":"conta vazia","entrada":[null,{"analyser":null,"tiposBoost":[{"chave":"xp","mult":1.5}]},1000],"esperado":{"treinador":1,"pokemon":1,"itens":[]}}
+  ]
+}
