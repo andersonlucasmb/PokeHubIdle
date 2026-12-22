@@ -28,7 +28,7 @@ export function entrarNoPokeIdle(pai) {
   return new Promise((resolve, reject) => {
     const janela = new BrowserWindow({
       parent: pai, modal: false, width: 1100, height: 780, title: 'Entrar no PokeIdle',
-      autoHideMenuBar: true, backgroundColor: '#16292C',
+      autoHideMenuBar: true, backgroundColor: '#0f1326',
       webPreferences: { partition: 'persist:pokeidle-entrada', sandbox: true, contextIsolation: true },
     });
     let terminou = false;

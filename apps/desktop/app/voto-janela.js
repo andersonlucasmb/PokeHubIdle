@@ -41,7 +41,7 @@ export const tituloDoVoto = (nick) => `Voto no IdleHub — ${String(nick ?? '').
 /** Opções da janela: isolada (sandbox, sem Node, sem preload) e com a partição da conta. */
 export function opcoesDaJanela(nick, pai = null) {
   return {
-    parent: pai ?? undefined, width: 1000, height: 760, title: tituloDoVoto(nick), autoHideMenuBar: true, backgroundColor: '#16292C',
+    parent: pai ?? undefined, width: 1000, height: 760, title: tituloDoVoto(nick), autoHideMenuBar: true, backgroundColor: '#0f1326',
     webPreferences: { partition: particaoDoVoto(nick), sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true },
   };
 }

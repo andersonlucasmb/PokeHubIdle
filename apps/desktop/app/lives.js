@@ -525,7 +525,7 @@ export class Lives {
 
   entrar(plataforma, dono = null) {
     const janela = new BrowserWindow({
-      parent: this.janela, width: 1000, height: 760, autoHideMenuBar: true, backgroundColor: '#16292C',
+      parent: this.janela, width: 1000, height: 760, autoHideMenuBar: true, backgroundColor: '#0f1326',
       title: `${plataforma === 'twitch' ? 'Entrar na Twitch' : 'Entrar na Kick'}${dono ? ` (lives de ${dono})` : ''}`,
       webPreferences: { partition: this.particao(plataforma, dono), sandbox: true, contextIsolation: true },
     });
@@ -547,7 +547,7 @@ export class Lives {
     const l = this.lugares[indice];
     if (!l?.canal) return false;
     const janela = new BrowserWindow({
-      parent: this.janela, width: 440, height: 760, autoHideMenuBar: true, backgroundColor: '#16292C',
+      parent: this.janela, width: 440, height: 760, autoHideMenuBar: true, backgroundColor: '#0f1326',
       title: `Resgatar pontos: ${l.plataforma === 'twitch' ? 'Twitch' : 'Kick'} ${l.canal}`,
       webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true, backgroundThrottling: false },
     });
@@ -567,7 +567,7 @@ export class Lives {
     if (!l?.canal) return false;
     if (l.assistindo) { l.assistindo.focus(); return true; }
     const janela = new BrowserWindow({
-      width: 1280, height: 800, autoHideMenuBar: true, backgroundColor: '#0F1E20',
+      width: 1280, height: 800, autoHideMenuBar: true, backgroundColor: '#0a0d1b',
       title: `${l.plataforma === 'twitch' ? 'Twitch' : 'Kick'}: ${l.canal}`,
       webPreferences: { partition: this.particao(l.plataforma, l.dono), sandbox: true, contextIsolation: true },
     });

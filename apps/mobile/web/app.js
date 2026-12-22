@@ -42,7 +42,9 @@ function curto(v) {
   if (a >= 1e4) return `${(x / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} mil`;
   return inteiro(x);
 }
-const lerNumero = (t) => Number(String(t ?? '').replace(/\D/g, '')) || 0;
+// Inteiro digitado (numeros.js, o mesmo do PC). O que não dá para ler mantém o valor de antes: nunca vira 0.
+const lerNumero = (t, antes) => globalThis.lerInteiroDigitado(t) ?? antes;
+const NUMERO_ILEGIVEL = 'Confira os números: o campo que não deu para ler ficou como estava.';
 function duracao(ms) {
   const min = Math.floor((Number(ms) || 0) / 60_000);
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
@@ -326,7 +328,7 @@ async function retomar(nick) {
 }
 
 async function remover(nick) {
-  if (!confirmar(`Tirar ${nick} do app? A conta no jogo não muda; para voltar, é só entrar de novo.`)) return;
+  if (!confirmar(`Remover ${nick} do app? A conta no jogo não muda.`)) return;
   nicksVistos.add(nick);
   // A sessão sai do cofre antes de tudo: se o app fechar no meio, a conta não volta sozinha.
   await cofre.apagarConta(nick).catch((erro) => anotar(`Cofre: ${erro.message}`));
@@ -426,7 +428,7 @@ function bonusDaLive(l) {
     const ativo = r.ativoAte ? [' · ', `ativo até ${new Date(r.ativoAte).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`] : [];
     if (r.pronto) return chip('pronto', '✓ ', nome, ...(r.maiorPronto ? [' · ', `dá ${tempo(r.maiorPronto.vezes)}`] : []), ...ativo);
     return chip(r.ativoAte ? 'pronto' : null, nome, ' ', r.horas == null ? `faltam ${curto(r.custo - (l.saldo ?? 0))}` : `em ~${horasTexto(r.horas)}`, ...ativo);
-  }), el('small', { class: 'discreto' }, ' ', 'O resgate é sempre você, no chat da live.'));
+  }));
 }
 
 // Celular: as lives só continuam contando com o app minimizado se o Android deixar as telinhas numa janela
@@ -437,9 +439,9 @@ async function desenharFundoDasLives(ligado) {
   box.hidden = !ligado || !f?.disponivel;
   if (box.hidden) return;
   if (f.permitido) {
-    box.replaceChildren('Contando com o app minimizado: ligado.', ' ', el('small', { class: 'discreto', texto: 'No Redmi (MIUI), deixe o PokeHubIdle "Sem restrições" na economia de bateria e com Início automático.' }));
+    box.replaceChildren('Contando com o app minimizado: ligado.');
   } else {
-    box.replaceChildren('Para as lives continuarem contando com o app minimizado, permita "Sobrepor a outros apps" (as telinhas ficam numa janela de 2 pontos, invisível).', ' ',
+    box.replaceChildren('Para contar com o app minimizado, permita "Sobrepor a outros apps".', ' ',
       botao('Permitir', async () => { await ctl.lives.pedirFundo(); }, { class: 'pequeno principal' }));
   }
 }
@@ -470,7 +472,7 @@ function desenharLives() {
     const situacao = [!r.ligado ? 'desligado' : l.canal === 'off' ? 'lugar desligado'
       : l.espera ? [fixo(l.espera.canal), ' ', 'abre em instantes']
         : l.problema ? l.problema
-          : comPontos([l.saldo != null ? `saldo ${inteiro(l.saldo)}` : null, l.ganho ? `+${inteiro(l.ganho)} nesta abertura` : null, l.porH != null ? `${inteiro(l.porH)} pontos/h` : null, l.baus ? `${l.baus} baú${l.baus === 1 ? '' : 's'}` : null,
+          : comPontos([l.saldo != null ? `saldo ${inteiro(l.saldo)}` : null, l.porH != null ? `${inteiro(l.porH)} pontos/h` : null,
             l.meta?.falta != null ? (l.meta.falta === 0 ? 'meta batida' : `faltam ${curto(l.meta.falta)} para a meta`) : null])].flat();
     if (!situacao.length) situacao.push('sem live oficial livre agora');
     const estrela = l.tocando ? botao(l.sub ? '★ sou sub' : '☆ sou sub?', async () => { await ctl.lives.marcarSub(l.plataforma, l.tocando, !l.sub, l.dono ?? ''); desenharLives(); }, { class: `pequeno sub${l.sub ? ' ligado' : ''}`, title: 'Canais em que você é inscrito vêm primeiro no Automático' }) : null;
@@ -506,13 +508,13 @@ function desenharPontos() {
     const m = c.meta;
     const metaTexto = !m ? null : m.falta == null ? `meta ${curto(m.meta)}` : m.falta === 0 ? `meta ${curto(m.meta)} batida` : m.dias != null ? `meta ${curto(m.meta)}: faltam ${curto(m.falta)} (~${Math.ceil(m.dias)} dias)` : `meta ${curto(m.meta)}: faltam ${curto(m.falta)}`;
     const campo = el('input', { type: 'text', inputmode: 'numeric', placeholder: 'meta', value: m?.meta ? String(m.meta) : '', 'aria-label': `Meta de pontos em ${c.nome}`, class: 'meta-campo' });
-    campo.addEventListener('change', async () => { await ctl.lives.definirMeta(c.canal, lerNumero(campo.value)); desenharPontos(); desenharLives(); });
+    campo.addEventListener('change', async () => { if (campo.value.trim() && lerNumero(campo.value, null) == null) avisar(NUMERO_ILEGIVEL, 4000); else await ctl.lives.definirMeta(c.canal, lerNumero(campo.value, 0)); desenharPontos(); desenharLives(); });
     return el('li', { class: 'pontos-canal' },
       el('span', {}, el('b', {}, fixo(c.nome)), ' · ', fixo(c.plataforma === 'twitch' ? 'Twitch' : 'Kick')),
       el('span', {}, ...comPontos([`+${curto(c.pts)}`, c.plataforma === 'twitch' && c.baus ? `${inteiro(c.baus)} baús` : null, c.saldo != null ? `saldo ${curto(c.saldo)}` : null, metaTexto])),
       m?.pct != null ? el('span', { class: 'barra-meta' }, largura(el('i'), m.pct)) : null,
       el('label', { class: 'linha' }, 'Meta de pontos', ' ', campo));
-  }) : [el('li', { class: 'discreto', texto: 'Nenhum ponto anotado no período ainda.' })]));
+  }) : [el('li', { class: 'discreto', texto: 'Nenhum ponto neste período.' })]));
 }
 
 // ---------- trocar hunt ----------
@@ -524,7 +526,7 @@ function abrirTrocaDeHunt(nick) {
   $('dialogo-hunt-lista').replaceChildren(...(hunts.length
     ? hunts.map((h) => el('li', {}, el('button', { type: 'button', 'aria-current': h.atual ? 'true' : null, onclick: () => { d.close(); irPara(nick, h.slug, h.nome); } },
       el('span', { texto: h.nome }), el('span', { class: 'discreto', texto: h.atual ? 'aqui' : `nv ${inteiro(h.nivel)}` }))))
-    : [el('li', { class: 'discreto', texto: 'A lista de hunts chega quando a conta conecta.' })]));
+    : [el('li', { class: 'discreto', texto: 'Conecte a conta para ver as hunts.' })]));
   d.showModal();
 }
 
@@ -578,7 +580,7 @@ function desenharDetalhes() {
   const pp = d.painel.pokemon?.progresso;
   const prox = [pt?.horas != null ? `treinador em ${horasTexto(pt.horas)}` : null, pp?.horas != null ? `pokémon em ${horasTexto(pp.horas)}` : null].filter(Boolean);
   if (prox.length) linhas.push(el('li', {}, 'Próximo nível:', ' ', ...comPontos(prox)));
-  if (k.desmaios) linhas.push(el('li', { class: 'texto-alerta' }, `${k.desmaios} desmaio${k.desmaios === 1 ? '' : 's'} nesta abertura`));
+  if (k.desmaios) linhas.push(el('li', { class: 'texto-alerta' }, `${k.desmaios} desmaio${k.desmaios === 1 ? '' : 's'}`));
   linhas.push(el('li', {}, `Gasto da caça: ${curto(d.custos.custo)} de ouro`, ' · ', `online ${duracao(d.horas * 3_600_000)}`));
   $('conta-linhas').replaceChildren(...linhas);
   $('conta-capturas').replaceChildren(...d.capturas.map((c) => el('li', {},
@@ -605,19 +607,17 @@ async function desenharChances() {
 
 function desenharAusencia() {
   if (!contaAberta) return;
-  const r = ctl.extras.ausencia(contaAberta, lerNumero($('ausencia-horas').value) || 8);
+  const r = ctl.extras.ausencia(contaAberta, lerNumero($('ausencia-horas').value, 8) || 8);
   if (!r.ok) { $('ausencia-lista').replaceChildren(); $('ausencia-nota').textContent = r.motivo; return; }
   if (!r.linhas.length) {
     $('ausencia-lista').replaceChildren();
-    $('ausencia-nota').textContent = 'O gasto por hora aparece depois de alguns minutos caçando nesta abertura.';
+    $('ausencia-nota').textContent = 'Cace por alguns minutos para ver o gasto por hora.';
     return;
   }
   $('ausencia-lista').replaceChildren(...r.linhas.map((l) => el('li', { class: l.falta ? 'falta' : null },
     fixo(l.nome), ': ', `gasta ${inteiro(l.precisa)}`, ' · ', `tem ${inteiro(l.tem)}`, ' · ', l.falta ? el('b', { texto: `falta ${inteiro(l.falta)}` }) : 'dá')));
   $('ausencia-nota').replaceChildren(...comPontos([
-    `No gasto por hora medido nesta abertura, para ${r.horas} h.`,
-    r.custo ? `Comprar o que falta sai por ~${curto(r.custo)} de ouro na loja.` : null,
-    'Comprar é com você (ou com o Reabastecer, se estiver ligado).',
+    r.custo ? `Repor: ~${curto(r.custo)} de ouro.` : null,
   ]));
 }
 
@@ -625,7 +625,7 @@ function desenharAutomacoes(r = ctl.extras.automacoes(contaAberta)) {
   const sem = !r.ok;
   for (const id of ['auto-bola', 'auto-pocao', 'auto-revive']) $(id).disabled = sem || !r.online;
   if (sem) { $('auto-vip').textContent = r.motivo; return; }
-  $('auto-vip').textContent = r.vip.ativo ? (r.vip.permanente ? 'VIP permanente' : r.vip.ate ? `VIP até ${new Date(r.vip.ate).toLocaleDateString('pt-BR')}` : 'VIP ativo') : 'Sem VIP: a bola automática só liga com VIP.';
+  $('auto-vip').textContent = r.vip.ativo ? (r.vip.permanente ? 'VIP permanente' : r.vip.ate ? `VIP até ${new Date(r.vip.ate).toLocaleDateString('pt-BR')}` : 'VIP ativo') : 'Sem VIP, a bola automática não liga.';
   $('auto-bola').value = r.bola.modo;
   $('auto-bola').disabled = !r.online || !r.vip.ativo;
   $('auto-pocao').checked = r.pocao.ligada;
@@ -856,7 +856,7 @@ function desenharOutland(r) {
     ['Loot Boost', o.loot ? x(o.loot.mult) : 'desligado'],
     ['Na melhor: Boss Token', melhor ? aCada(melhor.raros?.bossH) : '—', 'ganho'],
   ]).childNodes);
-  if (o.podeSubir) $('cacar-estado').append(' · ', `o nível ${inteiro(o.nivel)} já libera a ${o.maximo.rotulo} ${x(o.maximo.mult)}: troque no seletor da Outland, no Mapa`);
+  if (o.podeSubir) $('cacar-estado').append(' · ', `já libera a ${o.maximo.rotulo} ${x(o.maximo.mult)}: troque no Mapa`);
 }
 
 async function calcularCacar() {
@@ -864,7 +864,7 @@ async function calcularCacar() {
   if (!nick) { $('cacar-estado').textContent = 'Nenhuma conta no app.'; return; }
   const bt = $('cacar-calcular');
   bt.disabled = true;
-  $('cacar-estado').textContent = 'Calculando (na primeira vez baixa os dados do jogo)…';
+  $('cacar-estado').textContent = 'Calculando…';
   $('cacar-lista').replaceChildren();
   const r = await ctl.ondeCacar(nick, ordemCacar, (f) => { $('cacar-estado').textContent = `Calculando… ${Math.round(f * 100)}%`; });
   bt.disabled = false;
@@ -872,13 +872,12 @@ async function calcularCacar() {
   const partes = [`${r.liberadas} hunts liberadas`, r.pokemon?.nome ? `com ${r.pokemon.nome}` : null];
   if (r.sazonal?.tipo) partes.push(`Tipo do dia: ${r.sazonal.tipo}`);
   if (r.prey?.length) partes.push(`Prey: ${r.prey.map((p) => `${p.nome}${p.texto ? ` (${p.texto})` : ''}`).join(', ')}`);
-  if (r.ajuste?.aplicado) partes.push(`ajustado pelo ritmo medido (${Math.round(r.ajuste.fator * 100)}%)`);
   $('cacar-estado').textContent = partes.filter(Boolean).join(' · ');
   const campo = ordemCacar === 'ouro' ? 'ouroH' : ordemCacar === 'shiny' ? 'shinyH' : ordemCacar === 'outland' ? 'outland' : 'xpH';
   desenharOutland(r);
   const linhas = [...r.linhas];
   if (r.atual && !linhas.some((l) => l.slug === r.atual.slug)) linhas.push(r.atual);
-  if (!linhas.length && campo === 'outland') $('cacar-estado').textContent = r.outland?.semHunts ? 'O jogo não mandou nenhuma hunt da Outland nesta conexão.' : 'O pokémon não consegue matar em nenhuma hunt da Outland liberada.';
+  if (!linhas.length && campo === 'outland') $('cacar-estado').textContent = r.outland?.semHunts ? 'Nenhuma hunt da Outland nesta conexão.' : 'Seu pokémon não vence nenhuma hunt da Outland liberada.';
   $('cacar-lista').replaceChildren(...linhas.map((l, i) => {
     const atual = r.atual?.slug === l.slug;
     const alvo = principalDaHunt(l);
@@ -917,7 +916,7 @@ function desenharReab() {
   const todas = [...e.opcoes.pocoes, ...e.opcoes.bolas, ...e.opcoes.revives].filter((o) => !reabRegras.some((r) => r.kind === o.kind && r.id === o.id));
   $('reab-novo').replaceChildren(el('option', { value: '', texto: todas.length ? 'Escolha…' : (e.online ? 'Nada mais para incluir' : 'A lista chega com a conta online') }),
     ...todas.map((o) => el('option', { value: `${o.kind}:${o.id}`, texto: `${o.nome} — ${inteiro(o.preco)} de ouro` })));
-  const sit = [`Gasto hoje nesta conta: ${curto(e.gastoHoje)} de ouro`, `ouro na conta: ${curto(e.ouro)}`];
+  const sit = [`Gasto hoje: ${curto(e.gastoHoje)} de ouro`];
   if (e.projecao) sit.push(`no ritmo de agora: ${curto(e.projecao.porDia)}/dia${e.projecao.passa ? ' (passa do limite)' : ''}`);
   if (e.avisos.length) sit.push(e.avisos.join('; '));
   $('reab-situacao').replaceChildren(...comPontos(sit));
@@ -927,6 +926,12 @@ function desenharReab() {
   )));
 }
 
+// Campo de uma regra: se não der para ler, volta o número de antes e avisa.
+function lerDaRegra(campo, antes) {
+  const n = lerNumero(campo.value, null);
+  if (n == null) { campo.value = inteiro(antes); avisar(NUMERO_ILEGIVEL, 4000); }
+  return n ?? antes;
+}
 function desenharRegras(e) {
   $('reab-regras').replaceChildren(...reabRegras.map((r, i) => el('li', {},
     el('div', { class: 'regra-topo' },
@@ -935,8 +940,8 @@ function desenharRegras(e) {
       botao('Tirar', () => { reabRegras.splice(i, 1); desenharRegras(e); }, { class: 'discreto-btn' }),
     ),
     el('div', { class: 'regra-campos' },
-      el('label', {}, 'Comprar quando tiver menos de', el('input', { type: 'text', inputmode: 'numeric', value: inteiro(r.abaixoDe), onchange: (ev) => { reabRegras[i].abaixoDe = lerNumero(ev.target.value); } })),
-      el('label', {}, 'Quantidade', el('input', { type: 'text', inputmode: 'numeric', value: inteiro(r.comprar), onchange: (ev) => { reabRegras[i].comprar = lerNumero(ev.target.value); } })),
+      el('label', {}, 'Comprar quando tiver menos de', el('input', { type: 'text', inputmode: 'numeric', value: inteiro(r.abaixoDe), onchange: (ev) => { reabRegras[i].abaixoDe = lerDaRegra(ev.target, reabRegras[i].abaixoDe); } })),
+      el('label', {}, 'Quantidade', el('input', { type: 'text', inputmode: 'numeric', value: inteiro(r.comprar), onchange: (ev) => { reabRegras[i].comprar = lerDaRegra(ev.target, reabRegras[i].comprar); } })),
     ),
   )));
 }
@@ -951,13 +956,15 @@ async function salvarReab() {
     reabRegras.push({ kind, id: Number(id), nome, ligado: true, abaixoDe: kind === 'ball' ? 1000 : 100, comprar: kind === 'ball' ? 2000 : 1000 });
   }
   if (reabRegras.length > 6) { avisar('No máximo 6 itens no reabastecer.', 5000); return; }
+  const c = ctl.reab.config;
+  const errado = ['reab-max', 'reab-reserva'].some((id) => lerNumero($(id).value, null) == null);
   await ctl.salvarReabastecer(nick, {
     ligado: $('reab-ligado').checked,
-    ouroMaxPorDia: lerNumero($('reab-max').value),
-    reservaOuro: lerNumero($('reab-reserva').value),
+    ouroMaxPorDia: lerNumero($('reab-max').value, c.ouroMaxPorDia),
+    reservaOuro: lerNumero($('reab-reserva').value, c.reservaOuro),
     regras: reabRegras.map(({ kind, id, nome, ligado, abaixoDe, comprar }) => ({ kind, id, nome, ligado, abaixoDe, comprar })),
   });
-  avisar('Reabastecer salvo.', 3000);
+  avisar(errado ? NUMERO_ILEGIVEL : 'Reabastecer salvo.', errado ? 5000 : 3000);
   desenharReab();
 }
 
@@ -986,13 +993,13 @@ async function desenharAjustes() {
   try { b = await android.bateria(); } catch { return; }
   const xiaomi = /xiaomi|redmi|poco/i.test(`${b.fabricante} ${b.modelo}`);
   const itens = [
-    itemDeAjuste('Notificações liberadas (a fixa mostra as contas online; os avisos chegam por elas)', b.notificacoes, 'Liberar', () => android.pedirNotificacoes()),
+    itemDeAjuste('Notificações liberadas', b.notificacoes, 'Liberar', () => android.pedirNotificacoes()),
     itemDeAjuste('Bateria sem restrição para o PokeHubIdle', b.semOtimizacao, 'Ajustar', () => android.pedirSemOtimizacao()),
   ];
   if (xiaomi) {
     itens.push(
       itemDeAjuste('Xiaomi: início automático ligado', false, 'Abrir', () => android.abrirInicioAutomatico()),
-      itemDeAjuste('Xiaomi: Economia de bateria em "Sem restrições" (Ajustes do app > Bateria)', false, 'Abrir', () => android.abrirAjustesDoApp()),
+      itemDeAjuste('Xiaomi: bateria em "Sem restrições"', false, 'Abrir', () => android.abrirAjustesDoApp()),
       itemDeAjuste('Xiaomi: trave o app nos recentes (segure o cartão do app e toque no cadeado)', false, null, null),
     );
   }
@@ -1007,6 +1014,8 @@ async function conferirVpn() {
     ultimaVpn = r;
     ctl.informarVpn(r);
     $('vpn-estado').textContent = r.vpn ? `Atenção: ${r.motivos.join('; ')}. O PokeIdle bloqueia conexão por VPN ou proxy.` : 'Sem VPN nem proxy no aparelho.';
+    if (r.vpn) $('bloco-tela').open = true; // o motivo fica à vista em Ajustes
+    resumirAjustes();
   } catch { /* sem a ponte */ }
 }
 
@@ -1027,7 +1036,7 @@ async function anotarMedicao() {
   ultimaTemperatura = a?.temperatura ?? ultimaTemperatura;
   if (a?.temperatura >= TEMPERATURA_ALTA && Date.now() - avisouCalorEm > 30 * 60_000) {
     avisouCalorEm = Date.now();
-    const aviso = { titulo: `Celular quente: ${Math.round(a.temperatura)} °C`, texto: 'Feche lives que não precisa e deixe o celular fora da capa ou do carregador por um tempo.' };
+    const aviso = { titulo: `Celular quente: ${Math.round(a.temperatura)} °C`, texto: 'Feche lives e tire o celular do carregador por um tempo.' };
     anotar(aviso.titulo);
     if (document.hidden) android.notificar(aviso).catch(() => {});
     else avisar(`${aviso.titulo}. ${aviso.texto}`, 15_000);
@@ -1067,7 +1076,7 @@ function desenharMedicao() {
   const partes = [
     el('span', {}, r.medindo ? 'Medindo há' : 'Mediu', ' ', duracao(r.horas * 3_600_000)),
     el('span', {}, `bateria ${dec(r.bateria.inicio, 0)}% → ${dec(r.bateria.agora, 0)}%`, ' (', `${dec(r.bateria.horasFora)} h fora da tomada`, r.bateria.carregou ? ['; ', 'carregou no meio'] : null, ')'),
-    `dados ${dec(r.dados.totalMB)} MB (4G ${dec(r.dados.celularMB)} MB, Wi-Fi ${dec(r.dados.wifiMB)} MB)`,
+    `dados ${dec(r.dados.totalMB)} MB`,
     quedas ? el('span', {}, 'quedas no período:', ' ', fixo(quedas)) : null,
   ];
   if (r.bateria.porHora == null) partes.push('o número por hora aparece com 30 min fora da tomada');
@@ -1147,7 +1156,7 @@ function ligarTela() {
   $('versao-baixar').addEventListener('click', async () => {
     const u = versoes.ultima;
     if (!u?.apk) return;
-    try { await android.abrirPagina(u.apk); avisar('O download do APK abriu no navegador. Quando terminar, toque na notificação para instalar por cima (o login continua).', 9000); } catch (erro) { avisar(`Não abriu o download: ${erro.message}`, 6000); }
+    try { await android.abrirPagina(u.apk); avisar('Baixando no navegador. Quando terminar, toque na notificação para instalar (o login continua).', 9000); } catch (erro) { avisar(`Não abriu o download: ${erro.message}`, 6000); }
   });
   for (const id of ['bloco-cartao', 'bloco-drops', 'bloco-regras']) $(id).addEventListener('toggle', () => { if (!$(id).open || !ctl) return; if (id === 'bloco-cartao') desenharCartaoCampos(); if (id === 'bloco-drops') desenharDrops(); if (id === 'bloco-regras') desenharRegrasDoJogo(); });
   $('cacar-calcular').addEventListener('click', calcularCacar);
@@ -1202,11 +1211,14 @@ function ligarTela() {
   $('auto-revive').addEventListener('change', (ev) => mudarAutomacao({ autoRevive: ev.target.checked }));
   $('dialogo-conta').addEventListener('close', () => { contaAberta = null; clearInterval(timerDetalhes); });
   $('lives-ligado').addEventListener('change', async (ev) => {
-    if (ev.target.checked && !confirmar('Ligar as lives? Cada live tocando gasta dados e bateria (no 4G, prefira 1 lugar e 160p).')) { ev.target.checked = false; return; }
+    if (ev.target.checked && !confirmar('Ligar as lives? Os termos da Twitch e da Kick proíbem acesso automatizado: os pontos ou a sua conta lá podem ser punidos. Cada live também gasta dados e bateria (no 4G, prefira 1 lugar e 160p).')) { ev.target.checked = false; return; }
     await ctl.lives.mudar({ ligado: ev.target.checked });
     desenharLives();
   });
-  $('lives-bau').addEventListener('change', async (ev) => { await ctl.lives.mudar({ pegarBau: ev.target.checked }); });
+  $('lives-bau').addEventListener('change', async (ev) => {
+    if (ev.target.checked && !confirmar('Pegar o baú de bônus por você? A Twitch pode ver isso como trapaça e punir os pontos ou a sua conta lá.')) { ev.target.checked = false; return; }
+    await ctl.lives.mudar({ pegarBau: ev.target.checked });
+  });
   $('lives-fechar-chat').addEventListener('change', async (ev) => { await ctl.lives.mudar({ fecharChat: ev.target.checked }); });
   $('lives-entrar-twitch').addEventListener('click', async () => { await ctl.lives.entrar('twitch'); anotar('Twitch: tela de entrar fechada'); });
   $('lives-entrar-kick').addEventListener('click', async () => { await ctl.lives.entrar('kick'); anotar('Kick: tela de entrar fechada'); });
@@ -1313,12 +1325,12 @@ function desenharLivesDasContas(r) {
   const ligadas = r.contas.filter((x) => x.ligada).length;
   $('lives-contas-resumo').textContent = `${ligadas} de ${r.contas.length}`;
   $('lives-perfis').hidden = r.perfis !== false;
-  $('lives-perfis').textContent = tr('Este celular ainda não separa o login da Twitch e da Kick por conta (é preciso o Android System WebView atualizado, pela Play Store). Até lá, as lives ficam todas na principal.');
+  $('lives-perfis').textContent = tr('Para ter lives em outras contas, atualize o Android System WebView na Play Store.');
   $('lives-mesmo-canal').checked = !!r.permitirMesmoCanal;
   $('lives-contas').replaceChildren(...r.contas.map((x) => el('li', {},
     el('div', { class: 'regra-topo' }, el('strong', { translate: 'no', texto: x.nick }),
       el('label', { class: 'linha alternar lives-conta-chave' }, el('input', { type: 'checkbox', checked: x.ligada, onchange: async (ev) => {
-        if (ev.target.checked && !confirmar(`Ligar as lives em ${x.nick}? Ela entra com a Twitch e a Kick dela (login separado). No celular são 4 lives no total: escolha em cada lugar de qual conta é a live. Cada live gasta dados e bateria.`)) { ev.target.checked = false; return; }
+        if (ev.target.checked && !confirmar(`Ligar as lives em ${x.nick}? Ela usa a própria Twitch e Kick, com o mesmo risco: os termos proíbem acesso automatizado e os pontos ou a conta lá podem ser punidos. Cada live gasta dados e bateria.`)) { ev.target.checked = false; return; }
         await ctl.lives.mudar({ conta: x.nick, contaLigada: ev.target.checked });
         desenharLives();
       } }), x.ligada ? 'ligadas' : 'desligadas')),
@@ -1369,7 +1381,7 @@ function resumirAjustes() {
     versao: VERSAO,
     regras: ctl.regras().aceitas ? 'confirmadas' : 'falta confirmar',
     medicao: medidor?.ativa?.() ? 'medindo' : '',
-    tela: '',
+    tela: ultimaVpn?.vpn ? 'VPN ligada' : '',
   };
   for (const x of document.querySelectorAll('[data-resumo]')) x.textContent = resumos[x.dataset.resumo] ?? '';
 }
@@ -1380,7 +1392,7 @@ function desenharEconomia() {
 }
 function desenharCartaoCampos() {
   const campos = ctl.prefs.cartao?.campos ?? {};
-  const nomes = [['emCampo', 'Pokémon em campo (com quem desmaiou)'], ['nivel', 'Nível do treinador e do pokémon'], ['sessao', 'Sessão (tempo online e ritmo por hora)'], ['custos', 'Custos e lucro por hora'], ['depot', 'Depot e Coleção']];
+  const nomes = [['emCampo', 'Pokémon em campo'], ['nivel', 'Nível do treinador e do pokémon'], ['sessao', 'Tempo e ritmo por hora'], ['custos', 'Custos e lucro por hora'], ['depot', 'Depot e Coleção']];
   $('cartao-campos').replaceChildren(...nomes.map(([k, nome]) => el('li', {}, el('label', { class: 'linha alternar' },
     el('input', { type: 'checkbox', checked: campos[k] !== false, onchange: async (ev) => { await ctl.mudarPrefs({ campo: k, campoLigado: ev.target.checked }); resumirAjustes(); desenharContas(); } }), nome))));
 }

@@ -258,7 +258,7 @@ async function conferirHuntMelhor(nick, s) {
 function criarJanela() {
   janela = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1024, minHeight: 720,
-    title: 'PokeHubIdle', backgroundColor: '#16292C', autoHideMenuBar: true, show: false,
+    title: 'PokeHubIdle', backgroundColor: '#1c2a72', autoHideMenuBar: true, show: false,
     webPreferences: { preload: join(AQUI, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
   janela.once('ready-to-show', () => {
@@ -2100,7 +2100,7 @@ function abrirFlutuante() {
   flutuante = new BrowserWindow({
     ...tam, x: prefs.flutuante.x ?? undefined, y: prefs.flutuante.y ?? undefined,
     frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, show: false,
-    title: 'Relatório do PokeHubIdle', backgroundColor: '#16292C',
+    title: 'Relatório do PokeHubIdle', backgroundColor: '#1c2a72',
     webPreferences: { preload: join(AQUI, 'preload-flutuante.cjs'), sandbox: true, contextIsolation: true },
   });
   flutuante.setAlwaysOnTop(true, 'floating');
@@ -2764,10 +2764,11 @@ function registrarAcoes() {
     return estadoReab(nick);
   });
   ipcMain.handle('reabastecer:salvar', async (_e, nick, config) => {
-    if (modoDemo) return (await import('./demo.js')).reabDemo();
+    if (modoDemo) return (await import('./demo.js')).reabDemo(config);
     // O botão Ligado vale só para esta conta; regras e limites valem para todas.
     const antes = reabLigadoPara(nick);
-    const nova = normalizarConfig(config);
+    // Sem uma lista de regras, valem as salvas: nunca as de fábrica no lugar das suas.
+    const nova = normalizarConfig({ ...config, regras: Array.isArray(config?.regras) ? config.regras : reab.config.regras });
     // Só itens que a loja de ouro vende; o nome vem do catálogo do jogo, não da tela.
     nova.regras = validarRegras(nova.regras, opcoesDeCompra(hub.sessoes.get(nick)?.conta ?? {}, caca.catalogos(nick)), reab.config.regras);
     const contas = new Set([...hub.sessoes.keys()].filter(reabLigadoPara));

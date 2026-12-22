@@ -77,7 +77,7 @@ function acenderVisor() {
 
 function desenharFeed() {
   const f = feeds.get(contaAtual) ?? [];
-  $('visor-alvo').textContent = f.alvo ?? (f.length ? '—' : 'esperando a primeira luta');
+  porTexto($('visor-alvo'), f.alvo ?? (f.length ? '—' : 'esperando a primeira luta'));
   trocarHTML($('visor-alvo-ic'), f.alvo ? icPk(ltDoNome(f.alvo), 52) : '');
   const agora = Date.now();
   trocarHTML($('feed'), f.slice(0, 12).map((l) => {
@@ -92,6 +92,20 @@ function trocarHTML(el, html) {
   if (el.__html === html) return;
   el.__html = html;
   el.innerHTML = html;
+}
+
+// Texto, atributo e hidden só quando mudam: escrever o mesmo valor de novo também acorda quem observa a página
+// (páginas, ícones, tradução) e refaz as medidas. Em inglês e espanhol, compara com o texto já traduzido.
+const jaEsta = (atual, novo) => atual === novo || (window.I18N?.idioma !== 'pt' && atual != null && atual === window.I18N?.t(novo));
+function porTexto(el, v) {
+  const t = String(v ?? '');
+  if (el.childElementCount || !jaEsta(el.textContent, t)) el.textContent = t;
+}
+function porAtributo(el, nome, v) {
+  if (!jaEsta(el.getAttribute(nome), String(v))) el.setAttribute(nome, v);
+}
+function porOculto(el, sim) {
+  if (el.hidden !== !!sim) el.hidden = !!sim;
 }
 
 // ---------- textos explicativos: um ícone ⓘ que abre um popup ----------
@@ -161,8 +175,11 @@ document.addEventListener('click', (e) => {
   if (b) { e.preventDefault(); e.stopPropagation(); abrirInfo(b); }
 }, true);
 let arrumarPendente = false;
-new MutationObserver(() => {
-  if (arrumarPendente) return;
+// Só o que pode mudar um ícone: algo dentro de uma janela, ou um parágrafo que explica posto na página. O resto
+// da tela (telinha, lives, rodapé) muda a cada segundo e não tem ícone para arrumar.
+const mexeNosInfos = (m) => !!m.target.closest?.('dialog') || [...m.addedNodes].some((n) => n.nodeType === 1 && (n.matches('p.caca-nota, dialog') || n.querySelector('p.caca-nota, dialog')));
+new MutationObserver((lista) => {
+  if (arrumarPendente || !lista.some(mexeNosInfos)) return;
   arrumarPendente = true;
   queueMicrotask(() => { arrumarPendente = false; arrumarInfos(); });
 }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
@@ -367,29 +384,29 @@ function desenharAtualizacao() {
   const a = dados.atualizacao;
   const b = $('atualizar');
   const sit = a?.situacao;
-  b.hidden = !['pronta', 'disponivel', 'baixando-portatil', 'portatil-pronta'].includes(sit);
+  porOculto(b, !['pronta', 'disponivel', 'baixando-portatil', 'portatil-pronta'].includes(sit));
   if (b.hidden) return;
   const portatil = a.modo === 'portatil';
   b.disabled = sit === 'baixando-portatil';
   if (sit === 'pronta') {
     b.dataset.acao = 'instalar';
-    b.textContent = `Atualizar para ${a.versaoNova}`;
-    b.title = `Versão ${a.versaoNova} baixada e conferida. Clique para reiniciar e instalar.`;
+    porTexto(b, `Atualizar para ${a.versaoNova}`);
+    porAtributo(b, 'title', `Versão ${a.versaoNova} baixada e conferida. Clique para reiniciar e instalar.`);
   } else if (sit === 'baixando-portatil') {
     b.dataset.acao = '';
-    b.textContent = `Baixando ${a.versaoNova}… ${a.progresso ?? 0}%`;
-    b.title = 'Baixando do GitHub para a mesma pasta.';
+    porTexto(b, `Baixando ${a.versaoNova}… ${a.progresso ?? 0}%`);
+    porAtributo(b, 'title', 'Baixando do GitHub para a mesma pasta.');
   } else if (sit === 'portatil-pronta') {
     b.dataset.acao = 'abrir-portatil';
-    b.textContent = `Abrir a versão ${a.versaoNova}`;
-    b.title = `${a.arquivo ?? 'Portátil novo'} baixado e conferido. Clique para abrir o novo.`;
+    porTexto(b, `Abrir a versão ${a.versaoNova}`);
+    porAtributo(b, 'title', `${a.arquivo ?? 'Portátil novo'} baixado e conferido. Clique para abrir o novo.`);
   } else if (portatil) {
     b.dataset.acao = 'baixar-portatil';
-    b.textContent = `Baixar a versão ${a.versaoNova}`;
-    b.title = `Você está na ${a.versao}. Clique para baixar a nova.${a.erro ? ` Da última vez: ${a.erro}.` : ''}`;
+    porTexto(b, `Baixar a versão ${a.versaoNova}`);
+    porAtributo(b, 'title', `Você está na ${a.versao}. Clique para baixar a nova.${a.erro ? ` Da última vez: ${a.erro}.` : ''}`);
   } else {
     b.dataset.acao = 'pagina';
-    b.textContent = `Versão ${a.versaoNova} no GitHub`;
+    porTexto(b, `Versão ${a.versaoNova} no GitHub`);
     b.title = a.modo === 'bat' ? `Você está na ${a.versao}. Pelo código: git pull e rode de novo.`
       : `Você está na ${a.versao}.`;
   }
@@ -405,12 +422,12 @@ $('atualizar').addEventListener('click', async (ev) => {
 function desenharVpn() {
   const v = dados.vpn;
   const b = $('rodape-vpn');
-  b.hidden = !v;
+  porOculto(b, !v);
   if (!v) return;
   const proxy = v.nomes?.length === 1 && v.nomes[0] === 'proxy';
   const texto = proxy ? 'Proxy ligado? Desligue para jogar' : 'VPN ligada? Desligue para jogar';
-  if (b.textContent !== texto) b.textContent = texto;
-  b.title = `${(v.motivos ?? []).join('; ')}. O jogo bloqueia VPN, VPS e proxy. Clique para conferir de novo.`;
+  porTexto(b, texto);
+  porAtributo(b, 'title', `${(v.motivos ?? []).join('; ')}. O jogo bloqueia VPN, VPS e proxy. Clique para conferir de novo.`);
 }
 $('rodape-vpn').addEventListener('click', async (ev) => {
   const b = ev.currentTarget;
@@ -425,21 +442,21 @@ function desenharTopo() {
   desenharVpn();
   const pt = dados.monitor?.partes;
   const livesMb = pt && (pt.twitch?.mb || pt.kick?.mb) ? ` (Twitch ${num(pt.twitch?.mb ?? 0)} · Kick ${num(pt.kick?.mb ?? 0)})` : '';
-  $('memoria').textContent = `${dados.monitor?.cpuPc != null ? `CPU ${Math.round(dados.monitor.cpuPc)}% · ` : ''}${num(dados.memoriaMB)} MB${livesMb} · ${(dados.contas ?? []).filter((c) => c.status === 'online').length}/${(dados.contas ?? []).length} online`;
+  porTexto($('memoria'), `${dados.monitor?.cpuPc != null ? `CPU ${Math.round(dados.monitor.cpuPc)}% · ` : ''}${num(dados.memoriaMB)} MB${livesMb} · ${(dados.contas ?? []).filter((c) => c.status === 'online').length}/${(dados.contas ?? []).length} online`);
   // "Todas na conexão leve": aparece quando há conta pausada ou a tela do jogo aberta.
   const precisaLeve = !!dados.visor || (dados.contas ?? []).some((c) => ['pausada', 'parada'].includes(c.status));
-  $('todas-leves').hidden = !precisaLeve;
+  porOculto($('todas-leves'), !precisaLeve);
   // Treinadores online (o mesmo número do canto da tela do jogo).
   const on = dados.online?.online;
-  $('rodape-online').hidden = on == null;
-  if (on != null) $('rodape-online').textContent = `${num(on)} treinadores online`;
+  porOculto($('rodape-online'), on == null);
+  if (on != null) porTexto($('rodape-online'), `${num(on)} treinadores online`);
   const novos = dados.atividadeNova ?? 0;
-  $('lat-atividade-selo').hidden = !novos;
-  $('lat-atividade-selo').textContent = novos > 9 ? '9+' : String(novos);
-  for (const id of ['lat-flutuante', 'rodape-flutuante']) $(id).setAttribute('aria-pressed', String(!!dados.flutuanteAberto));
+  porOculto($('lat-atividade-selo'), !novos);
+  porTexto($('lat-atividade-selo'), novos > 9 ? '9+' : String(novos));
+  for (const id of ['lat-flutuante', 'rodape-flutuante']) porAtributo($(id), 'aria-pressed', String(!!dados.flutuanteAberto));
   const parar = $('parar');
-  parar.setAttribute('aria-pressed', String(dados.parado));
-  parar.textContent = dados.parado ? 'Comandos parados: liberar' : 'Parar tudo';
+  porAtributo(parar, 'aria-pressed', String(dados.parado));
+  porTexto(parar, dados.parado ? 'Comandos parados: liberar' : 'Parar tudo');
   const varias = dados.contas.length > 1; // com uma conta só, não há o que destacar
   trocarHTML($('contas'), dados.contas.map((c) => {
     const p = varias && c.principal;
@@ -452,7 +469,7 @@ function desenharTopo() {
   // Até 4 contas (Termos do PokeIdle): com 4, o botão explica em vez de abrir o login.
   const cheio = dados.contas.length >= 4;
   $('adicionar').disabled = cheio;
-  $('adicionar').title = cheio ? 'Já há 4 contas: os Termos do PokeIdle permitem até 4 por pessoa' : 'Entrar com mais uma conta do PokeIdle (até 4)';
+  porAtributo($('adicionar'), 'title', cheio ? 'Já há 4 contas: os Termos do PokeIdle permitem até 4 por pessoa' : 'Entrar com mais uma conta do PokeIdle (até 4)');
   trocarHTML($('adicionar'), `Adicionar<span class="so-largo"> conta</span>${dados.contas.length ? `<span class="contador">${dados.contas.length}/4</span>` : ''}`);
   const principal = dados.contas.find((c) => c.principal);
   // Só a principal pode estar vinculada à Twitch/Kick no jogo; uma secundária vinculada aparece em alerta.
@@ -463,70 +480,70 @@ function desenharTopo() {
     ? `bônus para ${principal.nick}${vinculadas.length ? ` · atenção: ${vinculadas.join(', ')} também vinculada` : ''}`
     : '';
   const textoDono = [dono, resgate].filter(Boolean).join(' · ');
-  if ($('lives-dono').textContent !== textoDono) $('lives-dono').textContent = textoDono;
+  porTexto($('lives-dono'), textoDono);
   $('lives-dono').classList.toggle('lives-dono-alerta', vinculadas.length > 0);
 }
 
 function desenharConta() {
   const c = dados.contas.find((x) => x.nick === contaAtual);
   const semConta = !c;
-  $('visor-vazio').hidden = !semConta;
-  for (const id of ['visor-destaque', 'feed']) $(id).hidden = semConta;
+  porOculto($('visor-vazio'), !semConta);
+  for (const id of ['visor-destaque', 'feed']) porOculto($(id), semConta);
   $('ver-jogo').disabled = semConta;
   $('pausar').disabled = semConta;
   if (semConta) {
-    $('cabeca-niveis').hidden = true;
+    porOculto($('cabeca-niveis'), true);
     $('titulo-conta').removeAttribute('translate'); // o texto é do hub, não um nick
-    $('titulo-conta').textContent = 'Nenhuma conta';
-    $('situacao').textContent = '';
+    porTexto($('titulo-conta'), 'Nenhuma conta');
+    porTexto($('situacao'), '');
     $('luz').className = 'luz';
-    $('visor-mapa').textContent = 'sem hunt';
+    porTexto($('visor-mapa'), 'sem hunt');
     return;
   }
-  $('titulo-conta').setAttribute('translate', 'no'); // nick não se traduz
-  $('titulo-conta').textContent = c.nick;
-  $('selo-principal').hidden = !(c.principal && dados.contas.length > 1);
+  porAtributo($('titulo-conta'), 'translate', 'no'); // nick não se traduz
+  porTexto($('titulo-conta'), c.nick);
+  porOculto($('selo-principal'), !(c.principal && dados.contas.length > 1));
   desenharSeloVip(c);
-  $('situacao').textContent = c.rotulo + (c.motivo && c.status !== 'online' ? `: ${c.motivo}` : '');
+  porTexto($('situacao'), c.rotulo + (c.motivo && c.status !== 'online' ? `: ${c.motivo}` : ''));
   desenharNiveisDoCabecalho(c);
   $('luz').className = `luz ${classeDe(c.status)}`;
-  $('visor-mapa').textContent = c.mapa ? c.mapa.replace(/-/g, ' ') : 'escolha uma hunt no jogo';
-  $('visor-relogio').textContent = new Date(dados.agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  porTexto($('visor-mapa'), c.mapa ? c.mapa.replace(/-/g, ' ') : 'escolha uma hunt no jogo');
+  porTexto($('visor-relogio'), new Date(dados.agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
 
   const jogoAberto = dados.visor === c.nick;
-  $('zoom-jogo').hidden = !jogoAberto;
+  porOculto($('zoom-jogo'), !jogoAberto);
   if (!jogoAberto && document.body.classList.contains('jogo-expandido')) expandirJogo(false);
   $('visor').classList.toggle('jogo-aberto', jogoAberto);
-  $('ver-jogo').textContent = jogoAberto ? 'Voltar à telinha' : 'Ver o jogo';
+  porTexto($('ver-jogo'), jogoAberto ? 'Voltar à telinha' : 'Ver o jogo');
   const pausada = ['pausada', 'aberta-em-outro-lugar', 'parada'].includes(c.status);
-  $('pausar').textContent = pausada ? 'Retomar' : 'Pausar';
+  porTexto($('pausar'), pausada ? 'Retomar' : 'Pausar');
   $('pausar').disabled = jogoAberto;
-  $('dica').textContent = jogoAberto
-    ? 'Tela oficial aberta: a conexão leve fica pausada até você voltar.'
+  porTexto($('dica'), jogoAberto
+    ? 'Jogo aberto: conexão leve pausada até você voltar.'
     : c.status === 'aberta-em-outro-lugar' ? 'Feche o jogo no navegador e aperte Retomar.'
     : c.status === 'sem-nick' ? 'Sem personagem: crie o nick em Ver o jogo.'
     : c.status === 'excluida' ? 'Conta excluída no jogo. Remova em Menu › Conta.'
     : c.status === 'sessao-invalida' ? 'Sessão vencida: entre de novo em Adicionar.'
     : (c.extras?.semAbatesMin ?? 0) >= 10 && c.status === 'online' ? `Sem abates há ${inteiro(c.extras.semAbatesMin)} min: confira em Ver o jogo.`
     : c.termosPendentes ? 'Termos de Uso novos: aceite em Ver o jogo.'
-    : c.avisoGuerra ?? '';
+    : c.avisoGuerra ?? '');
   $('dica').classList.toggle('dica-alerta', !jogoAberto && !!(c.termosPendentes || c.avisoGuerra || ((c.extras?.semAbatesMin ?? 0) >= 10 && c.status === 'online')) && !['aberta-em-outro-lugar', 'sem-nick', 'excluida', 'sessao-invalida'].includes(c.status));
 
   const r = c.ritmo ?? {};
-  $('r-xpt').textContent = num(r.xpTreinadorH);
-  $('r-xpp').textContent = num(r.xpPokemonH);
-  $('r-ouro').textContent = num(r.ouroH);
+  porTexto($('r-xpt'), num(r.xpTreinadorH));
+  porTexto($('r-xpp'), num(r.xpPokemonH));
+  porTexto($('r-ouro'), num(r.ouroH));
   const cu = c.extras?.custos;
-  const unOuro = cu?.lucroH != null && cu.custo > 0 ? `por hora · líquido ${num(cu.lucroH)}` : 'por hora';
-  if ($('r-ouro-un').textContent !== unOuro) $('r-ouro-un').textContent = unOuro;
-  $('r-ouro-un').title = cu?.custo > 0 ? `Custo: ${num(cu.custoH)} por hora em bolas, poções e revives` : '';
-  $('r-abates').textContent = num(r.abatesH);
+  const unOuro = cu?.lucroH != null && cu.custo > 0 ? `${num(cu.lucroH)} de lucro` : '';
+  porTexto($('r-ouro-un'), unOuro);
+  porAtributo($('r-ouro-un'), 'title', cu?.custo > 0 ? `Custo: ${num(cu.custoH)} por hora em bolas, poções e revives` : '');
+  porTexto($('r-abates'), num(r.abatesH));
   const m = c.metricas ?? {};
-  $('c-capturas').textContent = num(m.capturas ?? 0);
+  porTexto($('c-capturas'), num(m.capturas ?? 0));
   desenharEstoque(c);
-  $('c-shiny').textContent = `${num(m.shiniesVistos ?? 0)} / ${num(m.shinies ?? 0)}`;
-  $('c-desmaios').textContent = num(m.desmaios ?? 0);
-  $('c-quedas').textContent = num(c.quedas ?? 0);
+  porTexto($('c-shiny'), `${num(m.shiniesVistos ?? 0)} / ${num(m.shinies ?? 0)}`);
+  porTexto($('c-desmaios'), num(m.desmaios ?? 0));
+  porTexto($('c-quedas'), num(c.quedas ?? 0));
   desenharBonus(c);
   desenharContaExtra(c);
   if (jogoAberto) enviarLimitesDoVisor();
@@ -540,9 +557,9 @@ function desenharContaExtra(c) {
   const partes = [];
   const b = e.bonusXp;
   if (b && (b.treinador > 0 || b.itens.length)) {
-    const itens = b.itens.map((i) => `<span class="bonus-parte" title="${esc(i.quem === 'pokemon' ? 'Só o XP do pokémon' : i.quem === 'treinador' ? 'Só o XP do treinador' : 'Treinador e pokémon')}">${esc(i.nome)} ${pctBonus(i.pct)}</span>`).join('');
-    const pk = b.pokemon !== b.treinador ? `<span class="bonus-soma">pokémon ${pctBonus(b.pokemon)}</span>` : '';
-    partes.push(`<div class="bonus-total"><span class="bonus-soma">Bônus de XP ${pctBonus(b.treinador)}</span>${pk}${itens}</div>`);
+    // O total fica à vista; de onde vem cada parte, no título e na aba XP.
+    const itens = b.itens.map((i) => `${i.nome} ${pctBonus(i.pct)}`).join('\n');
+    partes.push(`<button type="button" class="bonus-total" data-aba="xp" title="${esc(itens)}"><b>${pctBonus(b.treinador)}</b> de XP${b.pokemon !== b.treinador ? ` <b>${pctBonus(b.pokemon)}</b> no pokémon` : ''}</button>`);
   }
   const r = e.ritmoConta;
   if (r) {
@@ -550,15 +567,15 @@ function desenharContaExtra(c) {
     if (r.treinador != null) t.push(`Próximo nível em ~${esc(duracao(r.treinador))}`);
     if (r.pokemon != null && r.nomePokemon) t.push(`${esc(r.nomePokemon)} nível ${inteiro(r.nivelPokemon)} em ~${esc(duracao(r.pokemon))}`);
     if (r.proximaHunt) t.push(r.proximaHunt.horas != null ? `Próxima hunt (nível ${inteiro(r.proximaHunt.nivel)}) em ~${esc(duracao(r.proximaHunt.horas))}` : `Próxima hunt (nível ${inteiro(r.proximaHunt.nivel)}) quando subir de nível`);
-    if (t.length) partes.push(`<div class="ritmo-conta">${t.map((x) => `<span>${x}</span>`).join(' · ')}</div>`);
+    if (t.length) partes.push(`<div class="ritmo-conta">${t.slice(0, 2).map((x) => `<span>${x}</span>`).join('')}</div>`);
   }
   const h = e.huntMelhor;
-  if (h) partes.push(`<button type="button" class="hunt-melhor" title="A hunt de agora é ${esc(h.atual)}. A troca é você quem faz, em Onde caçar.">Hunt melhor agora: ${esc(h.nome)} (nível ${inteiro(h.nivel)}), +${inteiro(h.ganho)}% de XP/h · ver em Onde caçar</button>`);
+  if (h) partes.push(`<button type="button" class="hunt-melhor" title="A hunt de agora é ${esc(h.atual)}. A troca é você quem faz, em Onde caçar.">${esc(h.nome)} rende +${inteiro(h.ganho)}% de XP</button>`);
   const el = $('conta-extra');
-  el.hidden = !partes.length;
+  porOculto(el, !partes.length);
   trocarHTML(el, partes.join(''));
 }
-$('conta-extra').addEventListener('click', (ev) => { if (ev.target.closest('.hunt-melhor')) abrirCaca('xp'); });
+$('conta-extra').addEventListener('click', (ev) => { if (ev.target.closest('.hunt-melhor')) abrirCaca('xp'); else if (ev.target.closest('.bonus-total')) abrirConta('xp'); });
 
 const duracao = (h) => {
   if (h == null || !Number.isFinite(h)) return null;
@@ -576,24 +593,26 @@ function nivelDoEstoque(el, horas) {
 // Rótulo com o selo "auto" quando o reabastecer está ligado para aquele item.
 function selo(el, texto, auto, icone = '') {
   const html = `${icone}${esc(texto)}${auto ? '<span class="selo-auto" title="Reabastecer ligado: compra sozinho quando passa do limite">auto</span>' : ''}`;
-  if (el.innerHTML !== html) el.innerHTML = html;
+  trocarHTML(el, html);
 }
 
 function desenharEstoque(c) {
   const e = c.extras?.estoque;
   const pocoes = e?.pocoes;
   const bolas = e?.bolas;
-  $('e-pocoes').textContent = e?.temEstoque ? num(pocoes?.qtd ?? 0) : '—';
-  $('e-pocoes-dura').textContent = pocoes?.horasRestantes != null ? `dura ~${duracao(pocoes.horasRestantes)} (${num(Math.round(pocoes.gastoH))}/h)` : e?.temEstoque ? 'sem gasto medido ainda' : 'esperando o estado do jogo';
+  porTexto($('e-pocoes'), e?.temEstoque ? num(pocoes?.qtd ?? 0) : '—');
+  porTexto($('e-pocoes-dura'), pocoes?.horasRestantes != null ? `dura ~${duracao(pocoes.horasRestantes)}` : '');
+  porAtributo($('estoque-pocoes'), 'title', pocoes?.gastoH > 0 ? `Gasta ${num(Math.round(pocoes.gastoH))} por hora` : '');
   selo($('estoque-pocoes').querySelector('.estoque-rotulo'), 'Poções', e?.autoPocao, e?.pocaoPrincipal ? icItem(e.pocaoPrincipal.id, 18) : '');
   nivelDoEstoque($('estoque-pocoes'), e?.autoPocao ? null : pocoes?.horasRestantes);
   selo($('e-bolas-nome'), e?.bolaPrincipal?.nome ?? 'Pokébolas', e?.autoBola, e?.bolaPrincipal ? icBola(e.bolaPrincipal.id, 18) : '');
-  $('e-bolas').textContent = e?.temEstoque ? num(bolas?.qtd ?? 0) : '—';
-  $('e-bolas-dura').textContent = bolas?.horasRestantes != null ? `dura ~${duracao(bolas.horasRestantes)} (${num(Math.round(bolas.gastoH))}/h)` : e?.temEstoque ? 'sem gasto medido ainda' : '';
+  porTexto($('e-bolas'), e?.temEstoque ? num(bolas?.qtd ?? 0) : '—');
+  porTexto($('e-bolas-dura'), bolas?.horasRestantes != null ? `dura ~${duracao(bolas.horasRestantes)}` : '');
+  porAtributo($('estoque-bolas'), 'title', bolas?.gastoH > 0 ? `Gasta ${num(Math.round(bolas.gastoH))} por hora` : '');
   nivelDoEstoque($('estoque-bolas'), e?.autoBola ? null : bolas?.horasRestantes);
   const o = c.extras?.online;
-  $('e-online').textContent = o ? horasMs(o.hojeMs) : '—';
-  $('e-online-sessao').textContent = o ? `nesta abertura ${horasMs(o.sessaoMs)}` : '';
+  porTexto($('e-online'), o ? horasMs(o.hojeMs) : '—');
+  porTexto($('e-online-sessao'), o ? `agora há ${horasMs(o.sessaoMs)}` : '');
 }
 
 // Níveis no cabeçalho: o treinador e o pokémon que está caçando, com a barra do nível atual.
@@ -605,7 +624,7 @@ function desenharNiveisDoCabecalho(c) {
   const el = $('cabeca-niveis');
   const pk = c.ativo;
   if (c.nivel == null && !pk && c.ouro == null) { el.hidden = true; return; }
-  el.hidden = false;
+  porOculto(el, false);
   const pct = (v) => (v == null ? '' : ` · ${dec(v * 100, 1)}% do nível`);
   const partes = [];
   if (c.nivel != null) partes.push(nivelPill({ classe: 'treinador sem-ic', rotulo: 'Treinador', nivel: c.nivel, pct: c.nivelPct, titulo: `Treinador no nível ${inteiro(c.nivel)}${pct(c.nivelPct)}` }));
@@ -644,25 +663,25 @@ function desenharSeloVip(c) {
   const el = $('selo-vip');
   const v = c.vip;
   if (!v) { el.hidden = true; return; }
-  el.hidden = false;
+  porOculto(el, false);
   el.classList.toggle('ativo', !!v.ativo);
   const passe = v.passe?.ate ? minutosAte(v.passe.ate, dados.agora) : null;
   if (v.ativo) {
-    el.textContent = v.permanente ? 'VIP permanente' : `VIP · ${minutosAte(v.ate, dados.agora) ?? 'ativo'}`;
-    el.title = `Conta VIP${v.permanente ? ' permanente' : v.ate ? ` até ${new Date(v.ate).toLocaleString('pt-BR')}` : ''}: bônus de XP e a bola automática liberados.${passe ? ` Passe Premium por mais ${passe}.` : ''}`;
+    porTexto(el, v.permanente ? 'VIP permanente' : `VIP · ${minutosAte(v.ate, dados.agora) ?? 'ativo'}`);
+    porAtributo(el, 'title', `Conta VIP${v.permanente ? ' permanente' : v.ate ? ` até ${new Date(v.ate).toLocaleString('pt-BR')}` : ''}: bônus de XP e a bola automática liberados.${passe ? ` Passe Premium por mais ${passe}.` : ''}`);
   } else {
-    el.textContent = 'sem VIP';
-    el.title = `Conta sem VIP: a bola automática do jogo fica bloqueada (o jogo só liga com VIP).${passe ? ` Tem o Passe Premium por mais ${passe}, que é outro produto (libera a trilha Premium do Passe, sem bônus de XP).` : ''}`;
+    porTexto(el, 'sem VIP');
+    porAtributo(el, 'title', `Sem VIP: a bola automática fica bloqueada.${passe ? ` Passe Premium por mais ${passe}.` : ''}`);
   }
 }
 
+// Na tela principal, só o bônus das lives e o que já dá para pegar. O resto dos relógios fica a um clique.
 function desenharBonus(c) {
   const agora = dados.agora;
   const chips = [];
-  const vipLoja = c.vip?.ativo ? (c.vip.permanente ? 'permanente' : c.vip.ate ? minutosAte(c.vip.ate, agora) : 'ativo') : null;
-  if (vipLoja) chips.push(`<span class="bonus-chip vip">${vipLoja === 'permanente' ? 'VIP permanente' : vipLoja === 'ativo' ? 'VIP' : `VIP por mais ${vipLoja}`}</span>`);
+  const resto = [];
   const premium = c.premiumAte ? minutosAte(c.premiumAte, agora) : null;
-  if (premium) chips.push(`<span class="bonus-chip vip">Passe Premium por mais ${premium}</span>`);
+  if (premium) resto.push(`Passe Premium: ${premium}`);
   const nomes = { xp: 'XP', captura: 'Captura', shiny: 'Shiny' };
   for (const [plataforma, rotulo] of [['twitch', 'Twitch'], ['kick', 'Kick']]) {
     const l = c.lives?.[plataforma];
@@ -670,17 +689,19 @@ function desenharBonus(c) {
     let algum = false;
     for (const tipo of ['xp', 'captura', 'shiny']) {
       const resta = minutosAte(l.bonusAte[tipo], agora);
-      if (resta) { algum = true; chips.push(`<span class="bonus-chip ${plataforma}">${rotulo}: ${nomes[tipo]} +${l.pct ?? 15}% por mais ${resta}</span>`); }
+      if (resta) { algum = true; chips.push(`<span class="bonus-chip ${plataforma}" title="Bônus da ${rotulo}"><span class="sr">${rotulo}: </span>${nomes[tipo]} +${l.pct ?? 15}%, ${resta}</span>`); }
     }
-    if (!algum) chips.push(`<span class="bonus-chip apagado">${rotulo}: ${l.vinculado ? 'nenhum bônus ativo' : 'conta não vinculada no jogo'}</span>`);
+    if (!algum && !l.vinculado) chips.push(`<span class="bonus-chip apagado">${rotulo} não vinculada no jogo</span>`);
   }
   for (const r of c.extras?.relogios ?? []) {
-    if (['VIP'].includes(r.nome) || r.grupo === 'Lives') continue; // VIP e lives já têm chip acima
+    if (['VIP'].includes(r.nome) || r.grupo === 'Lives') continue; // o VIP está no topo do aparelho e as lives já têm chip
+    const nome = r.grupo === 'Chocadeira' ? r.nome.replace('Mystery Egg', 'Ovo') : r.nome;
     if (r.livre) { chips.push(`<button type="button" class="bonus-chip relogio pronto" data-aba="relogios" title="Chocadeira com vaga: dá para pôr um ovo">Chocadeira: ${esc(r.nome)}</button>`); continue; }
-    const resta = r.pronto ? 'pronto' : r.ate ? minutosAte(r.ate, agora) : null;
-    if (!resta) continue;
-    chips.push(`<button type="button" class="bonus-chip relogio${r.pronto ? ' pronto' : ''}" data-aba="relogios" title="${esc(r.detalhe ?? '')}">${esc(r.grupo === 'Chocadeira' ? r.nome.replace('Mystery Egg', 'Ovo') : r.nome)}: ${r.pronto ? 'pronto' : `${resta}`}</button>`);
+    if (r.pronto) { chips.push(`<button type="button" class="bonus-chip relogio pronto" data-aba="relogios" title="${esc(r.detalhe ?? '')}">${esc(nome.includes(':') ? nome : `${nome}: pronto`)}</button>`); continue; }
+    const resta = r.ate ? minutosAte(r.ate, agora) : null;
+    if (resta) resto.push(`${nome}: ${resta}`);
   }
+  if (resto.length) chips.push(`<button type="button" class="bonus-chip relogio" data-aba="relogios" title="${esc(resto.join('\n'))}">+${resto.length} ${resto.length === 1 ? 'relógio' : 'relógios'}</button>`);
   trocarHTML($('bonus'), chips.join(''));
 }
 
@@ -706,7 +727,7 @@ function opcoesDoCanal(tela, l, oficiais) {
     '<option value="off">Desligada</option>',
   ].join('');
   sel.value = escolha;
-  sel.title = tela.dataset.plataforma === 'kick' && escolha === 'auto' ? 'No Automático da Kick, cada live abre depois de uma espera sorteada de 30 s a 2 min' : '';
+  porAtributo(sel, 'title', tela.dataset.plataforma === 'kick' && escolha === 'auto' ? 'No Automático da Kick, cada live abre depois de uma espera sorteada de 30 s a 2 min' : '');
 }
 
 // "1 min 05 s" / "42 s"
@@ -719,7 +740,7 @@ function opcoesDeQualidade(tela, l) {
   const kick = tela.dataset.plataforma === 'kick';
   if (!sel.options.length) sel.innerHTML = QUALIDADES_TWITCH.map(([v, t]) => `<option value="${v}">${kick && v === 'maxima' ? 'Auto' : t}</option>`).join('');
   sel.value = l?.escolha?.qualidade ?? '160p';
-  sel.title = kick ? (l?.qualidadeKick && l.qualidadeKick !== 'auto' ? `Tocando em ${l.qualidadeKick}` : 'Em Auto, a Kick escolhe a qualidade') : '';
+  porAtributo(sel, 'title', kick ? (l?.qualidadeKick && l.qualidadeKick !== 'auto' ? `Tocando em ${l.qualidadeKick}` : 'Em Auto, a Kick escolhe a qualidade') : '');
 }
 
 const relogio = (ms) => {
@@ -730,7 +751,7 @@ const relogio = (ms) => {
 
 function situacaoDaLive(l, nomePlataforma) {
   const extra = l.substituto ? ` <span class="aviso" title="A live que você escolheu saiu do ar; o hub volta para ela sozinho quando ela voltar">${esc(l.escolha.canal)} fora do ar</span>` : '';
-  if (l.assistindo) return `<b>${esc(l.canal)}</b>${extra} <span class="espera">aberta numa janela, com som</span>`;
+  if (l.assistindo) return `<b>${esc(l.canal)}</b>${extra}`;
   if (l.problema) {
     const curto = l.logado === false ? `entre na ${nomePlataforma} pelo botão acima` : l.problema;
     return `<b>${esc(l.canal)}</b> <span class="aviso" title="${esc(l.problema)}">${esc(curto)}</span>`;
@@ -744,7 +765,7 @@ function situacaoDaLive(l, nomePlataforma) {
 // Os quatro números de cada live: saldo, farmado no hub, baús e quanto falta para os próximos pontos.
 function pontosDaLive(tela, l) {
   const agora = Date.now();
-  const v = (cls, html, titulo = '') => { const e = tela.querySelector(cls); trocarHTML(e, html); if (e.title !== titulo) e.title = titulo; };
+  const v = (cls, html, titulo = '') => { const e = tela.querySelector(cls); trocarHTML(e, html); if (titulo || e.title) porAtributo(e, 'title', titulo); };
   const sub = (t) => (t ? `<small>${t}</small>` : '');
   if (!l?.canal) { ['.v-saldo', '.v-farmado', '.v-baus', '.v-proximos'].forEach((c) => v(c, '—')); return; }
 
@@ -753,22 +774,22 @@ function pontosDaLive(tela, l) {
   v('.v-saldo', l.saldo == null ? '—' : `${l.saldoExato ? '' : '≈'}${num(l.saldo)}${sub(ritmoTxt)}`,
     l.saldo == null ? '' : `${l.saldoExato ? 'Saldo exato desta live.' : 'A página só mostrou o número arredondado nesta leitura.'}${l.pontosH != null ? ` Ritmo da última hora: ${num(l.pontosH)}/h.` : ''}${esperado}${l.abaixo ? ` Está em ${Math.round(l.abaixo.pct * 100)}% do esperado.` : ''}`);
   v('.v-farmado', `+${num(l.farmado)}${sub(`sessão +${num(l.farmadoSessao)}`)}`,
-    'Soma das subidas do saldo enquanto o hub estava aberto (resgates não descontam)');
+    'Pontos ganhos com o hub aberto');
 
   if (l.plataforma === 'twitch') {
     v('.v-baus', `${num(l.baus)}${sub(`sessão ${num(l.bausSessao)}`)}`, 'Baús pegos nesta live, pelo hub ou por você');
     const pontos = relogio(l.proximosPontosEm ? l.proximosPontosEm - agora : null);
     const bau = l.bauPronto ? 'pronto' : l.proximoBauEm ? relogio(l.proximoBauEm - agora) : 'em breve';
-    tela.querySelector('.r-proximos').textContent = 'Próximos';
+    porTexto(tela.querySelector('.r-proximos'), 'Próximos');
     v('.v-proximos', `${l.estimado ? '~' : ''}${pontos ?? '—'}${sub(`baú ${bau}`)}`,
-      l.estimado ? 'Estimativa pelas regras da Twitch (+10 a cada 5 min assistindo, baú a cada 15 min), contando de quando a telinha abriu'
-        : 'Pela hora do último +10 que a Twitch avisou (vem a cada 5 min assistindo); baú a cada 15 min');
+      l.estimado ? 'Estimativa: +10 a cada 5 min, baú a cada 15 min'
+        : '+10 a cada 5 min, baú a cada 15 min');
   } else {
     v('.v-baus', '—', 'A Kick não tem baú de bônus');
     const leitura = relogio(l.proximaLeituraEm ? l.proximaLeituraEm - agora : null);
-    tela.querySelector('.r-proximos').textContent = 'Leitura em';
+    porTexto(tela.querySelector('.r-proximos'), 'Leitura em');
     v('.v-proximos', `${leitura ?? 'em breve'}${sub(l.leve ? 'a cada 3 min' : 'a cada 1 min')}`,
-      `${l.leve ? 'Modo leve: o chat da Kick abre só para ler o saldo, a cada 3 min.' : 'O hub lê o saldo a cada minuto.'} Pela Wiki do jogo, a Kick dá +10 a cada 5 min assistindo logado (120 por hora).`);
+      `A Kick dá +10 a cada 5 min (120 por hora).`);
   }
 }
 
@@ -804,20 +825,20 @@ function desenharLives() {
   const kk = $('entrar-kick');
   tw.dataset.ok = String(!!dados.livesLogado?.twitch);
   kk.dataset.ok = String(!!dados.livesLogado?.kick);
-  tw.textContent = dados.livesLogado?.twitch ? 'Twitch conectada' : 'Entrar na Twitch';
-  kk.textContent = dados.livesLogado?.kick ? 'Kick conectada' : 'Entrar na Kick';
+  porTexto(tw, dados.livesLogado?.twitch ? 'Twitch conectada' : 'Entrar na Twitch');
+  porTexto(kk, dados.livesLogado?.kick ? 'Kick conectada' : 'Entrar na Kick');
   const ligadas = dados.livesLigadas === true;
   // Ponto âmbar no ⚙ quando as lives estão ligadas e falta entrar numa plataforma.
   const falta = ligadas && (dados.livesLogado?.twitch === false || dados.livesLogado?.kick === false);
-  $('lives-opcoes-alerta').hidden = !falta;
-  $('lives-opcoes-botao').title = falta ? 'Falta entrar na Twitch ou na Kick' : '';
+  porOculto($('lives-opcoes-alerta'), !falta);
+  porAtributo($('lives-opcoes-botao'), 'title', falta ? 'Falta entrar na Twitch ou na Kick' : '');
   $('titulo-lives').closest('.coluna-lives').dataset.ligadas = String(ligadas);
-  $('lives-ligadas').setAttribute('aria-pressed', String(ligadas));
-  $('lives-ligadas-rotulo').textContent = ligadas ? 'Lives ligadas' : 'Lives desligadas';
-  $('lives-desligadas').hidden = ligadas;
+  porAtributo($('lives-ligadas'), 'aria-pressed', String(ligadas));
+  porTexto($('lives-ligadas-rotulo'), ligadas ? 'Lives ligadas' : 'Lives desligadas');
+  porOculto($('lives-desligadas'), ligadas);
   if (document.activeElement !== $('bau') && !$('aviso-bau').open) $('bau').checked = dados.pegarBau === true;
-  $('modo-leve').setAttribute('aria-pressed', String(!!dados.modoLeve));
-  $('sem-imagem').setAttribute('aria-pressed', String(dados.mostrarVideo === false));
+  porAtributo($('modo-leve'), 'aria-pressed', String(!!dados.modoLeve));
+  porAtributo($('sem-imagem'), 'aria-pressed', String(dados.mostrarVideo === false));
 
   document.querySelectorAll('.tela').forEach((tela, i) => {
     const l = lives[i];
@@ -829,14 +850,14 @@ function desenharLives() {
     const situacao = tela.querySelector('.tela-situacao');
     tela.querySelector('.resgatar').disabled = !l?.canal;
     tela.querySelector('.assistir').disabled = !l?.canal;
-    tela.querySelector('.assistir').textContent = l?.assistindo ? 'Ver janela' : 'Assistir';
+    porTexto(tela.querySelector('.assistir'), l?.assistindo ? 'Ver janela' : 'Assistir');
     // Lives sem imagem: "Ver vídeo" na faixa da telinha; com o vídeo aberto, "Esconder vídeo" embaixo dele.
     const semImagem = dados.mostrarVideo === false && !!l?.canal && !l?.assistindo;
-    tela.querySelector('.ver-video').hidden = !semImagem || !!l?.verVideo;
-    tela.querySelector('.esconder-video').hidden = !semImagem || !l?.verVideo;
+    porOculto(tela.querySelector('.ver-video'), !semImagem || !!l?.verVideo);
+    porOculto(tela.querySelector('.esconder-video'), !semImagem || !l?.verVideo);
     const sub = tela.querySelector('.sub');
-    sub.setAttribute('aria-pressed', String(!!l?.sub));
-    sub.setAttribute('aria-label', l?.sub ? `Você é sub em ${l?.canal}: clique para desmarcar` : `Marcar: sou sub em ${l?.canal ?? 'este canal'}`);
+    porAtributo(sub, 'aria-pressed', String(!!l?.sub));
+    porAtributo(sub, 'aria-label', l?.sub ? `Você é sub em ${l?.canal}: clique para desmarcar` : `Marcar: sou sub em ${l?.canal ?? 'este canal'}`);
     pontosDaLive(tela, l);
     bonusDaLive(tela, l);
     if (!l?.canal) {
@@ -855,16 +876,15 @@ function desenharLives() {
     tela.dataset.semVideo = String(semVideo);
     tela.dataset.ocupada = l.assistindo || semVideo ? 'false' : 'true';
     const qualidade = l.plataforma === 'kick' ? (l.qualidadeKick && l.qualidadeKick !== 'auto' ? ` · ${l.qualidadeKick.replace(/^(\d+p)\d*$/, '$1')}` : '') : ` · ${(l.escolha?.qualidade ?? '160p').replace('maxima', 'máxima')}`;
-    textoDoVideo(video, l.assistindo ? 'Aberta numa janela com som. A telinha volta quando você fechar a janela.'
+    textoDoVideo(video, l.assistindo ? 'Aberta em outra janela, com som.'
       : semVideo ? `Sem imagem${qualidade}` : '');
-    video.title = semVideo ? 'A live toca escondida e conta pontos do mesmo jeito. Para ver, aperte Ver vídeo.' : '';
     trocarHTML(situacao, situacaoDaLive(l, nomePlataforma));
   });
   const n = lives.filter((l) => l.canal).length;
-  $('lives-nota').textContent = n
-    ? 'Cada plataforma paga pontos em 2 lives por vez. ' + (dados.modoLeve ? 'Modo leve: o chat da Kick abre a cada 3 min.' : 'O saldo da Kick é lido a cada minuto.')
-    : 'Abre sozinho as lives oficiais no ar, ou a que você escolher.';
-  $('lives-nota-video').hidden = !n || dados.mostrarVideo !== false;
+  porTexto($('lives-nota'), n
+    ? 'Cada plataforma paga pontos em 2 lives por vez.'
+    : 'Abre sozinho as lives oficiais no ar, ou a que você escolher.');
+  porOculto($('lives-nota-video'), !n || dados.mostrarVideo !== false);
   ajustarVideos();
   enviarLimitesDasLives();
 }
@@ -872,7 +892,7 @@ function desenharLives() {
 // Texto da área do vídeo (telinha vazia, aberta numa janela ou sem imagem), sem apagar o botão Ver vídeo.
 function textoDoVideo(video, texto) {
   const span = video.querySelector('.tela-video-texto');
-  if (span.textContent !== texto) span.textContent = texto;
+  porTexto(span, texto);
 }
 
 // O vídeo é dimensionado pela altura que sobra na coluna, para as duas fileiras caberem sem rolar:
@@ -948,9 +968,9 @@ function desenharRegistro() {
   if ($('registro').open && digitandoFiltro($('registro'))) return; // não mexe na lista enquanto você digita no filtro
   trocarHTML($('guardiao'), (dados.guardiao ?? []).slice(0, 20).map((g) =>
     `<tr><td>${esc(g.em.slice(11, 19))}</td><td>${esc(g.nick)}</td><td>${esc(g.tipo)}</td><td class="${g.ok ? 'liberado' : 'barrado'}">${g.ok ? 'liberado' : 'barrado'}</td><td>${esc(g.motivo)}</td></tr>`).join('')
-    || '<tr><td colspan="5">Nenhum comando ainda: nesta versão o hub só acompanha.</td></tr>');
+    || '<tr><td colspan="5">Nenhum comando ainda.</td></tr>');
   const ultimo = dados.registros?.[0];
-  $('rodape-ultimo').textContent = ultimo ? `${new Date(ultimo.slice(0, 24)).toLocaleTimeString('pt-BR')} · ${ultimo.slice(25)}` : '';
+  porTexto($('rodape-ultimo'), ultimo ? `${new Date(ultimo.slice(0, 24)).toLocaleTimeString('pt-BR')} · ${ultimo.slice(25)}` : '');
   if (!$('registro').open) return; // a lista longa só é montada com o registro aberto
   trocarHTML($('log'), (dados.registros ?? []).map((l) => `<li><time>${esc(new Date(l.slice(0, 24)).toLocaleTimeString('pt-BR'))}</time> ${esc(l.slice(25))}</li>`).join(''));
   ligarLista($('log'), 'registro:log');
@@ -1186,7 +1206,7 @@ const pct = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100).toLocaleString('pt
 const TIPO_PT = { NORMAL: 'Normal', FIRE: 'Fogo', WATER: 'Água', GRASS: 'Planta', ELECTRIC: 'Elétrico', ICE: 'Gelo', FIGHTING: 'Lutador', POISON: 'Venenoso', GROUND: 'Terrestre', FLYING: 'Voador', PSYCHIC: 'Psíquico', BUG: 'Inseto', ROCK: 'Pedra', GHOST: 'Fantasma', DRAGON: 'Dragão', DARK: 'Sombrio', STEEL: 'Aço', FAIRY: 'Fada' };
 
 function estadoDaCaca(texto, progresso = null) {
-  $('caca-linhas').innerHTML = `<tr><td colspan="12"><div class="caca-estado">${esc(texto)}${progresso != null ? '<div class="caca-barra"><span></span></div>' : ''}</div></td></tr>`;
+  $('caca-linhas').innerHTML = `<tr><td colspan="${cacaOrdem === 'outland' ? 12 : 11}"><div class="caca-estado">${esc(texto)}${progresso != null ? '<div class="caca-barra"><span></span></div>' : ''}</div></td></tr>`;
   const barra = document.querySelector('.caca-barra span');
   if (barra) barra.style.width = `${Math.round((progresso ?? 0) * 100)}%`;
 }
@@ -1212,8 +1232,8 @@ function aCada(porH) {
   return `1 a cada ${inteiro(h / 24)} dias`;
 }
 const porDia = (porH) => (porH > 0 ? `${(porH * 24).toLocaleString('pt-BR', { maximumFractionDigits: porH * 24 < 10 ? 1 : 0 })} por dia` : '');
-const CABECALHO_CACA = '<tr><th scope="col">#</th><th scope="col">Hunt</th><th scope="col" class="n">Nível</th><th scope="col" title="A Outland da conta, como o jogo escreve na hunt; fora da Outland, —">Outland</th><th scope="col" class="n">Abates/h</th><th scope="col" class="n">XP/h</th><th scope="col" class="n">Ouro/h</th><th scope="col" class="n">Shiny</th><th scope="col" class="n">Luta</th><th scope="col">Golpe principal</th><th scope="col">Risco</th><th scope="col"><span class="sr">Ir para a hunt</span></th></tr>';
-const CABECALHO_OUTLAND = '<tr><th scope="col">#</th><th scope="col">Hunt</th><th scope="col" class="n">Nível</th><th scope="col" title="A Outland da conta, como o jogo escreve na hunt; fora da Outland, —">Outland</th><th scope="col" class="n">Abates/h</th><th scope="col" class="n">Bronze Boss Token</th><th scope="col" class="n">Cada fragmento ou osso</th><th scope="col" class="n">Qualquer um dos 4</th><th scope="col" class="n">Luta</th><th scope="col">Golpe principal</th><th scope="col">Risco</th><th scope="col"><span class="sr">Ir para a hunt</span></th></tr>';
+const CABECALHO_CACA = '<tr><th scope="col">#</th><th scope="col">Hunt</th><th scope="col" class="n">Nível</th><th scope="col" class="n">Abates/h</th><th scope="col" class="n">XP/h</th><th scope="col" class="n">Ouro/h</th><th scope="col" class="n">Shiny</th><th scope="col" class="n">Luta</th><th scope="col">Golpe principal</th><th scope="col">Risco</th><th scope="col"><span class="sr">Ir para a hunt</span></th></tr>';
+const CABECALHO_OUTLAND = '<tr><th scope="col">#</th><th scope="col">Hunt</th><th scope="col" class="n">Nível</th><th scope="col" title="A Outland da conta, como o jogo escreve na hunt; fora da Outland, —">Outland</th><th scope="col" class="n">Abates/h</th><th scope="col" class="n">Bronze Boss Token</th><th scope="col" class="n">Fragmento ou osso</th><th scope="col" class="n">Qualquer raro</th><th scope="col" class="n">Luta</th><th scope="col">Golpe principal</th><th scope="col">Risco</th><th scope="col"><span class="sr">Ir para a hunt</span></th></tr>';
 
 let outlandDaConta = null; // { rotulo, mult } da última consulta
 const celulaOutland = (l) => (l.outland
@@ -1253,7 +1273,7 @@ function linhaDaCaca(l, posicao, { atual, primeira }) {
   const golpe = l.golpe ? `${esc(l.golpe.nome)} <small class="espera">${esc(TIPO_PT[l.golpe.tipo] ?? l.golpe.tipo)}${mult && mult !== '×1' ? ` ${mult}` : ''}${efeito}</small>` : '—';
   return `<tr class="${classe}"><td>${posicao ?? '—'}</td>` +
     `<td class="hunt">${icPk([ltDoNome(l.especie), l.pokeId ? 60000 + l.pokeId : null], 26)}<b>${esc(l.nome)}</b><small>${esc(l.especie && l.especie !== l.nome ? l.especie : '')}${atual ? ' · caçando agora' : ''}</small>${marcaDoPrey(l)}</td>` +
-    `<td class="n">${inteiro(l.nivel)}</td>${celulaOutland(l)}<td class="n${forte('outland')}">${inteiro(l.abatesH)}</td>` +
+    `<td class="n">${inteiro(l.nivel)}</td>${cacaOrdem === 'outland' ? celulaOutland(l) : ''}<td class="n">${inteiro(l.abatesH)}</td>` +
     (cacaOrdem === 'outland'
       ? (l.raros
         ? `<td class="n" data-v="${l.raros.bossH}">${aCada(l.raros.bossH)}<br><small>${porDia(l.raros.bossH)}</small></td>` +
@@ -1284,23 +1304,23 @@ function desenharCaca(r) {
   const ganho = melhor && atual && atual[campo] > 0 ? melhor[campo] / atual[campo] - 1 : null;
   const aj = r.ajuste;
   const cartaoMedido = aj?.fator != null
-    ? `<div><span class="rotulo">Abates/h medidos nesta hunt</span><b>${inteiro(aj.abatesHMedido)}</b><span class="rotulo">${aj.aplicado ? `o modelo dava ${inteiro(aj.abatesHModelo)}: números ajustados ×${aj.fator.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}` : `o modelo dava ${inteiro(aj.abatesHModelo)}; diferença grande demais, não ajustei`}</span></div>`
-    : `<div><span class="rotulo">Abates/h medidos nesta hunt</span><b>${aj?.coletando ? '…' : '—'}</b><span class="rotulo">${aj?.coletando ? `medindo: ${inteiro(aj.abates)} abates em ${inteiro(aj.minutos)} min (ajusta com 10 min)` : 'mede com a conta caçando aqui pelo hub'}</span></div>`;
+    ? `<div><span class="rotulo">Abates/h medidos</span><b>${inteiro(aj.abatesHMedido)}</b><span class="rotulo">${aj.aplicado ? `ajuste ×${aj.fator.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}` : 'sem ajuste'}</span></div>`
+    : `<div><span class="rotulo">Abates/h medidos</span><b>${aj?.coletando ? '…' : '—'}</b><span class="rotulo">${aj?.coletando ? `medindo: ${inteiro(aj.minutos)} de 10 min` : 'sem medição ainda'}</span></div>`;
   $('caca-resumo').innerHTML = [
-    `<div><span class="rotulo">Caçando agora</span><span class="destaque">${atual ? esc(atual.nome) : 'hunt fora da lista'}</span>${atual?.posicao ? `<span class="rotulo">${atual.posicao}ª de ${r.liberadas} liberadas para ${esc(r.pokemon.nome)}</span>` : ''}</div>`,
-    `<div><span class="rotulo">Nela, estimado</span><b>${atual ? valor(atual) : '—'}</b><span class="rotulo">${cacaOrdem === 'shiny' ? 'shiny' : nomeCampo}</span></div>`,
+    `<div><span class="rotulo">Caçando agora</span><span class="destaque">${atual ? esc(atual.nome) : 'hunt fora da lista'}</span>${atual?.posicao ? `<span class="rotulo">${atual.posicao}ª de ${r.liberadas} hunts</span>` : ''}</div>`,
+    `<div><span class="rotulo">Na atual</span><b>${atual ? valor(atual) : '—'}</b><span class="rotulo">${cacaOrdem === 'shiny' ? 'shiny' : nomeCampo}</span></div>`,
     `<div><span class="rotulo">Na melhor (${melhor ? esc(melhor.nome) : '—'})</span><b>${melhor ? valor(melhor) : '—'}</b><span class="rotulo ${ganho > 0.005 ? 'ganho' : ''}">${ganho == null ? nomeCampo : ganho > 0.005 ? `${pct(ganho)} que a de agora` : 'você já está na melhor'}</span></div>`,
     cartaoMedido,
   ].join('');
 
   const linhas = r.linhas.map((l, i) => linhaDaCaca(l, i + 1, { atual: atual && l.slug === atual.slug, primeira: i === 0 }));
   if (atual && !r.linhas.some((l) => l.slug === atual.slug)) {
-    linhas.push(`<tr><td colspan="12" class="espera caca-separador">A hunt de agora, para comparar:</td></tr>`);
+    linhas.push(`<tr><td colspan="${cacaOrdem === 'outland' ? 12 : 11}" class="espera caca-separador">Sua hunt agora:</td></tr>`);
     linhas.push(linhaDaCaca(atual, atual.posicao || null, { atual: true, primeira: false }));
   }
-  $('caca-linhas').innerHTML = linhas.join('') || '<tr><td colspan="12"><div class="caca-estado">Nenhuma hunt liberada em que este pokémon consiga matar.</div></td></tr>';
+  $('caca-linhas').innerHTML = linhas.join('') || `<tr><td colspan="${cacaOrdem === 'outland' ? 12 : 11}"><div class="caca-estado">Nenhuma hunt liberada para este pokémon.</div></td></tr>`;
   ligarTabela($('caca-linhas').closest('table'), 'caca', {
-    rotulo: 'Filtrar hunts (nome, espécie, golpe)',
+    rotulo: 'Filtrar hunts',
     chips: [{ id: 'seguro', rotulo: 'Só seguras', teste: (tr) => !!tr.querySelector('.risco-ok') }, { id: 'liberada', rotulo: 'Só onde dá para ir', teste: (tr) => !!tr.querySelector('.ir-hunt') || tr.classList.contains('atual') }],
   });
 
@@ -1308,17 +1328,17 @@ function desenharCaca(r) {
   // À vista: o que muda a escolha agora (próxima hunt, tipo do dia, Prey, ajuste). O resto vai no "Como funciona".
   const prey = r.prey ?? [];
   $('caca-destaques').innerHTML = [
-    proxima ? `<span>Quando o treinador chegar ao nível ${inteiro(proxima.nivel)}, ${esc(proxima.nome)} passa a ser melhor (${valor(proxima)}${cacaOrdem === 'shiny' ? '' : ` ${nomeCampo}`}).</span>` : '',
-    r.sazonal ? `<span>Tipo do dia: ${esc(TIPO_PT[r.sazonal.tipo] ?? r.sazonal.tipo)} (quem é dele bate ×2; o selvagem dele aguenta ×4${r.sazonal.escudo ? ', mas o seu Shield do Novato anula isso' : ''}).</span>` : '',
+    proxima ? `<span>No nível ${inteiro(proxima.nivel)}: ${esc(proxima.nome)} (${valor(proxima)}${cacaOrdem === 'shiny' ? '' : ` ${nomeCampo}`}).</span>` : '',
+    r.sazonal ? `<span>Tipo do dia: ${esc(TIPO_PT[r.sazonal.tipo] ?? r.sazonal.tipo)} (bate ×2, aguenta ×4).</span>` : '',
     prey.length ? `<span class="linha-prey"><span>Prey de hoje:</span>${chipsDoPrey(prey)}</span>` : '',
   ].filter(Boolean).join(' ');
   $('caca-nota').innerHTML = [
-    `${esc(r.pokemon.nome)} nível ${inteiro(r.pokemon.level)} (${esc(r.pokemon.tipos.map((t) => TIPO_PT[t] ?? t).join('/'))}), treinador nível ${inteiro(r.nivelTreinador)}: ${r.liberadas} hunts liberadas.`,
-    'XP e ouro sem bônus (eles não mudam a ordem).',
+    `${esc(r.pokemon.nome)} nível ${inteiro(r.pokemon.level)}: ${r.liberadas} hunts liberadas.`,
+    'XP e ouro sem bônus.',
     prey.length ? 'Prey: dano, defesa e captura valem só contra a espécie da cartela.' : '',
     aj?.aplicado ? `Ajustado pelo ritmo medido na hunt de agora${aj.mesmoPokemon ? '' : ' (com o pokémon que está caçando)'}.` : '',
-    r.captura ? `Shiny/h com ${esc(r.captura.bola.nome)} em todo selvagem caído (arremesso automático)${r.captura.multCaptura > 1 ? `, captura ×${r.captura.multCaptura.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} pelos bônus ativos` : ''}${r.captura.multShiny > 1 ? `, Shiny ×${r.captura.multShiny.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}` : ''}.` : '',
-    r.tempoPorMapa ? `Tempo por abate: tabela do pokeidleguide.io (${inteiro(r.tempoPorMapa.mapas)} mapas).` : 'Sem a tabela de tempo por mapa: 3,4 s por abate.',
+    r.captura ? `Shiny/h: uma ${esc(r.captura.bola.nome)} por selvagem derrotado, com os bônus de agora.` : '',
+    r.tempoPorMapa ? 'Tempo por abate: pokeidleguide.io.' : 'Tempo por abate: 3,4 s em todas.',
     ...(r.avisos ?? []),
   ].filter(Boolean).map((t) => `<span>${t}</span>`).join(' ');
 }
@@ -1329,13 +1349,13 @@ function desenharOutland(r) {
   const multTxt = (m) => `×${Number(m).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`;
   if (!o.escolhido && !o.semHunts) {
     $('caca-resumo').innerHTML = '';
-    estadoDaCaca('Não veio a conta da Outland nesta resposta. Feche e abra o Onde caçar de novo.');
+    estadoDaCaca('A Outland não carregou. Abra o Onde caçar de novo.');
     limparNotasCaca();
     return;
   }
   if (o.semHunts || !r.linhas.length) {
     $('caca-resumo').innerHTML = '';
-    estadoDaCaca(o.semHunts ? 'O jogo não mandou nenhuma hunt da Outland nesta conexão.' : `${r.pokemon.nome} não consegue matar em nenhuma hunt da Outland liberada para a conta.`);
+    estadoDaCaca(o.semHunts ? 'Nenhuma hunt da Outland nesta conexão.' : `${r.pokemon.nome} não vence nenhuma hunt da Outland liberada.`);
     limparNotasCaca();
     return;
   }
@@ -1343,24 +1363,24 @@ function desenharOutland(r) {
   const atual = r.atual;
   const hora = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   $('caca-resumo').innerHTML = [
-    `<div><span class="rotulo">Sua Outland</span><b>${esc(o.escolhido.rotulo)} ${multTxt(o.escolhido.mult)}</b><span class="rotulo ${o.podeSubir ? 'ganho' : ''}">${o.podeSubir ? `o nível ${inteiro(o.nivel)} já libera a ${esc(o.maximo.rotulo)} ${multTxt(o.maximo.mult)}: troque no seletor da Outland, no Mapa` : o.proximo ? `a ${esc(o.proximo.rotulo)} (${multTxt(o.proximo.mult)}) abre no nível ${inteiro(o.proximo.nivel)}` : 'a mais alta'}</span></div>`,
-    `<div><span class="rotulo">Loot Boost</span><b>${o.loot ? multTxt(o.loot.mult) : 'desligado'}</b><span class="rotulo">${o.loot ? `até ${hora(o.loot.ate)}; total ${multTxt(o.mult)} nos drops raros` : `com ele: ${multTxt(o.mult * 2)} nos drops raros`}</span></div>`,
-    `<div><span class="rotulo">Na melhor (${esc(melhor.nome)})</span><b>${aCada(melhor.raros?.bossH)}</b><span class="rotulo">Boss Token; qualquer fragmento ou osso: ${aCada(melhor.raros?.raroH)}</span></div>`,
-    `<div><span class="rotulo">Caçando agora</span><span class="destaque">${atual ? esc(atual.nome) : '—'}</span><span class="rotulo">${atual?.raros ? `Boss Token ${aCada(atual.raros.bossH)}` : atual ? 'fora da Outland: sem os drops raros' : ''}</span></div>`,
+    `<div><span class="rotulo">Sua Outland</span><b>${esc(o.escolhido.rotulo)} ${multTxt(o.escolhido.mult)}</b><span class="rotulo ${o.podeSubir ? 'ganho' : ''}">${o.podeSubir ? `já libera a ${esc(o.maximo.rotulo)} ${multTxt(o.maximo.mult)}: troque no Mapa` : o.proximo ? `a ${esc(o.proximo.rotulo)} (${multTxt(o.proximo.mult)}) abre no nível ${inteiro(o.proximo.nivel)}` : 'a mais alta'}</span></div>`,
+    `<div><span class="rotulo">Loot Boost</span><b>${o.loot ? multTxt(o.loot.mult) : 'desligado'}</b><span class="rotulo">${o.loot ? `até ${hora(o.loot.ate)}` : `com ele: ${multTxt(o.mult * 2)}`}</span></div>`,
+    `<div><span class="rotulo">Na melhor (${esc(melhor.nome)})</span><b>${aCada(melhor.raros?.bossH)}</b><span class="rotulo">Boss Token</span></div>`,
+    `<div><span class="rotulo">Caçando agora</span><span class="destaque">${atual ? esc(atual.nome) : '—'}</span><span class="rotulo">${atual?.raros ? `Boss Token ${aCada(atual.raros.bossH)}` : atual ? 'fora da Outland' : ''}</span></div>`,
   ].join('');
   const linhas = r.linhas.map((l, i) => linhaDaCaca(l, i + 1, { atual: atual && l.slug === atual.slug, primeira: i === 0 }));
   // A hunt de agora, fora da Outland, entra no fim para comparar (marcada "caçando agora").
   if (atual && !r.linhas.some((l) => l.slug === atual.slug)) linhas.push(linhaDaCaca(atual, null, { atual: true, primeira: false }));
   $('caca-linhas').innerHTML = linhas.join('');
   ligarTabela($('caca-linhas').closest('table'), 'caca-outland', {
-    rotulo: 'Filtrar hunts (nome, espécie, golpe)',
+    rotulo: 'Filtrar hunts',
     chips: [{ id: 'seguro', rotulo: 'Só seguras', teste: (tr) => !!tr.querySelector('.risco-ok') }],
   });
   const pctB = (v) => `1 em ${inteiro(Math.round(1 / v))}`;
   $('caca-destaques').textContent = '';
   $('caca-nota').innerHTML = [
-    `${esc(r.pokemon.nome)} nível ${inteiro(r.pokemon.level)}: ${r.linhas.length} hunts da Outland, pelos abates por hora (quem mata mais rápido acha mais drops).`,
-    `Chance por abate, já com a sua Outland${o.loot ? ' e o Loot Boost' : ''} (${multTxt(o.mult)}): Bronze Boss Token ${pctB(o.chances.bossToken)}; Fragmento de Chave, de Shiny Stone e de Bicicleta e Osso do Sacrifício, ${pctB(o.chances.fragChave)} cada. Na Outland 1 e sem bônus: ${pctB(o.base.bossToken)} e ${pctB(o.base.fragChave)}.`,
+    `${esc(r.pokemon.nome)} nível ${inteiro(r.pokemon.level)}: ${r.linhas.length} hunts da Outland. Quem mata mais rápido acha mais drops.`,
+    `Chance por abate: Bronze Boss Token ${pctB(o.chances.bossToken)}; cada fragmento ou osso, ${pctB(o.chances.fragChave)}.`,
     r.ajuste?.aplicado ? 'Abates/h ajustados pelo ritmo medido na hunt de agora.' : '',
     ...(r.avisos ?? []),
   ].filter(Boolean).join(' ');
@@ -1425,7 +1445,7 @@ function valorDaCelula(td, numerica) {
   const m = t.replace(/\s/g, '').match(/-?\d[\d.]*(,\d+)?/);
   return m ? Number(m[0].replace(/\./g, '').replace(',', '.')) : -Infinity;
 }
-function ligarTabela(tabela, chave, { chips = [], minFiltro = 5, rotulo = 'Filtrar' } = {}) {
+function ligarTabela(tabela, chave, { chips = [], minFiltro = 10, rotulo = 'Filtrar' } = {}) {
   const corpo = tabela?.tBodies?.[0];
   if (!corpo) return;
   const st = estadoTabelas.get(chave) ?? { col: null, dir: 1, filtro: '', chips: {} };
@@ -1443,7 +1463,7 @@ function ligarTabela(tabela, chave, { chips = [], minFiltro = 5, rotulo = 'Filtr
     for (const tr of dados) {
       const texto = semAcento(tr.textContent);
       const ok = termos.every((t) => texto.includes(t)) && ativos.every((c) => c.teste(tr));
-      tr.hidden = !ok;
+      porOculto(tr, !ok);
       if (ok) vistos++;
     }
     const ordenadas = [...dados];
@@ -1456,30 +1476,22 @@ function ligarTabela(tabela, chave, { chips = [], minFiltro = 5, rotulo = 'Filtr
         return (r || Number(a.dataset.ordem) - Number(b.dataset.ordem)) * (r ? st.dir : 1);
       });
     } else ordenadas.sort((a, b) => Number(a.dataset.ordem) - Number(b.dataset.ordem));
-    for (const tr of ordenadas) corpo.appendChild(tr);
-    for (const tr of linhas.filter((x) => !ehDado(x))) corpo.appendChild(tr);
+    // Só mexe na tabela quando a ordem muda (a janela da conta passa por aqui a cada 5 s).
+    const ordem = [...ordenadas, ...linhas.filter((x) => !ehDado(x))];
+    if (ordem.some((tr, i) => corpo.rows[i] !== tr)) for (const tr of ordem) corpo.appendChild(tr);
     ths.forEach((th, i) => {
       th.classList.toggle('ord-cima', st.col === i && st.dir > 0);
       th.classList.toggle('ord-baixo', st.col === i && st.dir < 0);
-      if (th.classList.contains('ordenavel')) th.setAttribute('aria-sort', st.col === i ? (st.dir > 0 ? 'ascending' : 'descending') : 'none');
+      if (th.classList.contains('ordenavel')) porAtributo(th, 'aria-sort', st.col === i ? (st.dir > 0 ? 'ascending' : 'descending') : 'none');
     });
     const conta = barra?.querySelector('.tabela-conta');
-    if (conta) conta.textContent = vistos === dados.length ? `${dados.length} ${dados.length === 1 ? 'linha' : 'linhas'}` : `${vistos} de ${dados.length}`;
-    const sel = barra?.querySelector('.ordem-col');
-    if (sel && document.activeElement !== sel) sel.value = st.col == null ? '' : String(st.col);
-    const dir = barra?.querySelector('.ordem-dir');
-    if (dir) {
-      const numerica = ths[st.col]?.classList.contains('n');
-      dir.disabled = st.col == null;
-      dir.textContent = st.col == null ? '↕' : numerica ? (st.dir < 0 ? '↓ maior primeiro' : '↑ menor primeiro') : (st.dir > 0 ? 'A → Z' : 'Z → A');
-      dir.title = st.col == null ? 'Escolha uma coluna para ordenar' : 'Inverter a ordem';
-    }
+    if (conta) conta.textContent = vistos === dados.length ? '' : `${vistos} de ${dados.length}`;
   };
   ths.forEach((th, i) => {
     if (!th.textContent.trim()) return;
     th.classList.add('ordenavel');
     th.tabIndex = 0;
-    th.title = 'Clique para ordenar por esta coluna';
+    porAtributo(th, 'title', 'Ordenar por esta coluna');
     th.onclick = () => {
       const numerica = th.classList.contains('n');
       const primeiro = numerica ? -1 : 1;
@@ -1489,27 +1501,18 @@ function ligarTabela(tabela, chave, { chips = [], minFiltro = 5, rotulo = 'Filtr
     th.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); th.onclick(); } };
   });
   let barra = tabela.previousElementSibling?.classList?.contains('tabela-ferramentas') ? tabela.previousElementSibling : null;
-  const colunas = ths.map((th, i) => ({ i, nome: th.textContent.trim() })).filter((c) => c.nome);
-  const comFiltro = dados.length >= minFiltro || chips.length > 0 || !!st.filtro;
-  const assinatura = `${colunas.map((c) => c.nome).join('|')}#${comFiltro}#${chips.map((c) => c.id).join(',')}`;
+  // A ordem é no título da coluna. A barra só existe quando há o que filtrar.
+  const comFiltro = dados.length >= minFiltro || !!st.filtro;
+  const assinatura = `${ths.length}#${comFiltro}#${chips.map((c) => c.id).join(',')}`;
   if (barra && barra.dataset.assinatura !== assinatura) { barra.remove(); barra = null; }
-  if (!barra && (dados.length >= 2 || chips.length)) {
+  if (!barra && (comFiltro || chips.length)) {
     barra = document.createElement('div');
     barra.className = 'tabela-ferramentas';
     barra.dataset.assinatura = assinatura;
-    const opcoes = colunas.map((c) => `<option value="${c.i}">${esc(c.nome)}</option>`).join('');
-    barra.innerHTML = `<label class="ordem-tabela">Ordenar por <select class="ordem-col"><option value="">ordem original</option>${opcoes}</select></label><button type="button" class="ordem-dir">↕</button>${comFiltro ? `<input type="search" class="filtro-tabela" placeholder="${esc(rotulo)}…" aria-label="${esc(rotulo)} a tabela">` : ''}${chips.map((c) => `<button type="button" class="chip-filtro" data-chip="${esc(c.id)}" aria-pressed="false">${esc(c.rotulo)}</button>`).join('')}<span class="tabela-conta" aria-live="polite"></span>`;
+    barra.innerHTML = `${comFiltro ? `<input type="search" class="filtro-tabela" placeholder="${esc(rotulo)}…" aria-label="${esc(rotulo)} a tabela">` : ''}${chips.map((c) => `<button type="button" class="chip-filtro" data-chip="${esc(c.id)}" aria-pressed="false">${esc(c.rotulo)}</button>`).join('')}<span class="tabela-conta" aria-live="polite"></span>`;
     tabela.before(barra);
   }
   if (barra) {
-    const sel = barra.querySelector('.ordem-col');
-    sel.onchange = () => {
-      if (sel.value === '') st.col = null;
-      else { st.col = Number(sel.value); st.dir = ths[st.col]?.classList.contains('n') ? -1 : 1; }
-      sel.blur();
-      aplicar();
-    };
-    barra.querySelector('.ordem-dir').onclick = () => { if (st.col != null) { st.dir = -st.dir; aplicar(); } };
     const campo = barra.querySelector('.filtro-tabela');
     if (campo) {
       if (document.activeElement !== campo) campo.value = st.filtro;
@@ -1546,7 +1549,7 @@ function ligarLista(lista, chave) {
   campo.oninput = () => { st.filtro = campo.value; aplicar(); };
   aplicar();
 }
-const digitandoFiltro = (raiz) => !!document.activeElement?.matches?.('.filtro-tabela, .ordem-col') && raiz.contains(document.activeElement);
+const digitandoFiltro = (raiz) => !!document.activeElement?.matches?.('.filtro-tabela') && raiz.contains(document.activeElement);
 
 // Faixas da nota (Calculadora do jogo): uma a cada ponto, a nota no limite fica na de baixo.
 const FAIXAS_NOTA = ['Extremamente fraco', 'Fraco', 'Mediano', 'Razoável', 'Bom', 'Forte', 'Poderoso', 'Mítico', 'Legendário', 'Divino'];
@@ -1609,16 +1612,16 @@ function abaBolsa(d) {
   const linhasLoot = l.itens.map((x) => `<tr><td class="hunt">${icItem(x.itemId, 22)}<b>${esc(x.nome)}</b></td><td class="n">${inteiro(x.qtd)}</td><td class="n">${x.porHora != null ? dec(x.porHora, 1) : '—'}</td><td>${x.melhor === 'mercado' ? 'mercado' : x.melhor === 'npc' ? 'NPC' : '—'}</td><td class="n">${x.totalH != null ? inteiro(x.totalH) : '—'}</td></tr>`);
   const lucroH = d.custos?.lucroH != null && l.totalH != null ? d.custos.lucroH + l.totalH : null;
   return `<div class="caca-resumo">
-    <div><span class="rotulo">Bolsa no melhor destino</span><b>${inteiro(b.total)}</b><span class="rotulo">de ouro (fora poções e revives)</span></div>
-    <div><span class="rotulo">Ou em gemas</span><b>${inteiro(b.totalGemas)}</b><span class="rotulo">pela média vendida, sem a taxa</span></div>
+    <div><span class="rotulo">Valor da bolsa</span><b>${inteiro(b.total)}</b><span class="rotulo">ouro, sem poções</span></div>
+    <div><span class="rotulo">Ou em gemas</span><b>${inteiro(b.totalGemas)}</b><span class="rotulo">sem a taxa</span></div>
     <div><span class="rotulo">Loot nesta abertura</span><b>${l.totalH != null ? inteiro(l.totalH) : '—'}</b><span class="rotulo">de ouro por hora</span></div>
-    <div><span class="rotulo">Lucro da caça com o loot</span><b>${lucroH != null ? inteiro(lucroH) : '—'}</b><span class="rotulo">por hora: ouro − gastos + loot</span></div>
+    <div><span class="rotulo">Lucro com loot</span><b>${lucroH != null ? inteiro(lucroH) : '—'}</b><span class="rotulo">de ouro por hora</span></div>
   </div>
   <h3 class="conta-sub">Sua bolsa: NPC ou mercado?</h3>
-  <div class="tab-bolsa">${tabela(['Item', { t: 'Qtd', n: true }, { t: 'NPC paga', n: true }, { t: 'Mercado (líquido)', n: true }, 'Melhor', { t: 'Total', n: true }, { t: 'Anunciar (rápido; mercado · esperar)', n: true }, { t: 'Em gemas (líquido)', n: true }], linhasBolsa, d.mercadoLidoEm ? 'Nada na bolsa com preço conhecido.' : 'Ligue o monitor do mercado (Menu › Mercado) para ver os preços.')}</div>
+  <div class="tab-bolsa">${tabela(['Item', { t: 'Qtd', n: true }, { t: 'NPC paga', n: true }, { t: 'Mercado (líquido)', n: true }, 'Melhor', { t: 'Total', n: true }, { t: 'Anunciar por', n: true }, { t: 'Em gemas (líquido)', n: true }], linhasBolsa, d.mercadoLidoEm ? 'Nada na bolsa com preço conhecido.' : 'Ligue o monitor em Mercado para ver os preços.')}</div>
   <h3 class="conta-sub">Loot desta abertura</h3>
-  ${tabela(['Item', { t: 'Caiu', n: true }, { t: 'Por hora', n: true }, 'Melhor', { t: 'Valor por hora', n: true }], linhasLoot, 'Ainda não caiu loot com preço conhecido nesta abertura.')}
-  <p class="caca-nota">Mercado: média de 7 dias, já sem a taxa. ${esc(lido)}.</p><p class="caca-nota">NPC paga: o valor que o jogo mostra ao anunciar. Item com menos de 5 vendas na semana fica sem preço. O preço de cima vende rápido (1 abaixo do menor anúncio).</p>`;
+  ${tabela(['Item', { t: 'Caiu', n: true }, { t: 'Por hora', n: true }, 'Melhor', { t: 'Valor por hora', n: true }], linhasLoot, 'Nenhum loot com preço ainda.')}
+  <p class="caca-nota">Mercado: média de 7 dias, já sem a taxa. ${esc(lido)}.</p><p class="caca-nota">Em Anunciar por, o preço de cima vende rápido. Com menos de 5 vendas na semana, o item fica sem preço.</p>`;
 }
 
 function blocoPvp(d) {
@@ -1628,7 +1631,7 @@ function blocoPvp(d) {
   const linhas = t.map((p) => `<tr${p === menor && t.length > 1 ? ' class="atual"' : ''}><td><b>${esc(p.nome)}</b>${p.shiny ? ' <span class="marca-shiny">✦</span>' : ''}</td><td class="n">${inteiro(p.nivel)}</td><td class="n">${inteiro(p.ranqueado)} <small>(${dec(p.forcaRanqueado, 2)}×)</small></td><td class="n">${inteiro(p.guerra)} <small>(${dec(p.forcaGuerra, 2)}×)</small></td><td class="n">${inteiro(p.showdown)}</td><td class="n">+${inteiro(p.mais100.ranqueado)} / +${inteiro(p.mais100.guerra)}</td></tr>`);
   return `<h3 class="conta-sub">Nível no PvP</h3>
   ${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Ranqueado e ginásio', n: true }, { t: 'Guerra de guildas', n: true }, { t: 'Showdown', n: true }, { t: '+100 níveis rendem', n: true }], linhas, '')}
-  <p class="caca-nota">No PvP, acima do nível 150 o nível é comprimido. O XP rende mais no de menor nível${t.length > 1 ? ` (em destaque: ${esc(menor.nome)})` : ''}.</p><p class="caca-nota">Ranqueado e ginásio: 150 × (nível ÷ 150)<sup>0,45</sup>. Guerra de guildas: 150 × (nível ÷ 150)<sup>0,20</sup>. Showdown para no 150. Entre parênteses: a força contra um nível 150. No PvE o nível conta inteiro.</p>`;
+  <p class="caca-nota">No PvP, o nível acima de 150 vale menos: suba o de menor nível.</p><p class="caca-nota">Entre parênteses: a força contra um nível 150.</p>`;
 }
 
 // ---------- detalhes da conta: XP, capturas, estoque, horas online ----------
@@ -1647,17 +1650,17 @@ function abaXp(d) {
   const x = d.xp;
   const m = x.medido;
   const itens = x.bonus.itens.map((i) => `<tr><td>${esc(i.nome)}${i.detalhe ? ` <small class="espera">${esc(i.detalhe)}</small>` : ''}</td><td class="n">${mult(i.mult)}</td><td>${QUEM[i.quem]}</td><td>${esc(restaAte(i.ate))}</td></tr>`);
-  const pausada = d.visorAberto ? '<p class="conta-aviso">A tela do jogo está aberta: enquanto isso a conexão leve fica pausada e o hub não vê os abates.</p>' : '';
+  const pausada = d.visorAberto ? '<p class="conta-aviso">Com o jogo aberto, o hub não vê os abates.</p>' : '';
   return `${pausada}
   <div class="caca-resumo">
-    <div><span class="rotulo">XP do treinador por hora online</span><b>${inteiro(m.xpTreinadorH)}</b><span class="rotulo">${inteiro(m.xpTreinador)} nesta abertura</span></div>
-    <div><span class="rotulo">XP do pokémon por hora online</span><b>${inteiro(m.xpPokemonH)}</b><span class="rotulo">${inteiro(m.xpPokemon)} nesta abertura</span></div>
-    <div><span class="rotulo">XP por abate (treinador)</span><b>${inteiro(m.porAbateTreinador)}</b><span class="rotulo">${x.xpBase ? `base da hunt: ${inteiro(x.xpBase)}` : 'base da hunt: —'}</span></div>
+    <div><span class="rotulo">XP/h do treinador</span><b>${inteiro(m.xpTreinadorH)}</b><span class="rotulo">${inteiro(m.xpTreinador)} nesta abertura</span></div>
+    <div><span class="rotulo">XP/h do pokémon</span><b>${inteiro(m.xpPokemonH)}</b><span class="rotulo">${inteiro(m.xpPokemon)} nesta abertura</span></div>
+    <div><span class="rotulo">XP por abate</span><b>${inteiro(m.porAbateTreinador)}</b><span class="rotulo">${x.xpBase ? `base da hunt: ${inteiro(x.xpBase)}` : 'base da hunt: —'}</span></div>
     <div><span class="rotulo">Bônus total</span><b>${mult(x.bonus.treinador)}</b><span class="rotulo">${x.multMedido ? `medido: ${mult(x.multMedido.treinador)}` : 'treinador'}${Math.abs(x.bonus.pokemon - x.bonus.treinador) > 0.001 ? ` · pokémon ${mult(x.bonus.pokemon)}` : ''}</span></div>
   </div>
   <h3 class="conta-sub">Bônus de XP ativos agora</h3>
   ${tabela(['Bônus', { t: 'Multiplica', n: true }, 'Vale para', 'Termina em'], itens, 'Nenhum bônus de XP ativo agora.')}
-  <p class="caca-nota">${x.hunt ? `${esc(x.hunt.nome)}, nível ${inteiro(x.hunt.nivel)}: ${inteiro(x.xpBase)} XP por abate sem bônus. ` : ''}Os bônus se multiplicam. ${x.multMedido && Math.abs(x.multMedido.treinador / x.bonus.treinador - 1) > 0.05 ? 'O medido não bate com a lista: pode haver bônus que o hub não lê, ou troca de hunt.' : ''}</p>`;
+  <p class="caca-nota">Os bônus se multiplicam.${x.multMedido && Math.abs(x.multMedido.treinador / x.bonus.treinador - 1) > 0.05 ? ' O medido difere: pode haver bônus fora da lista.' : ''}</p>`;
 }
 
 // Chance de captura e de Shiny agora: a hunt em que a conta está, a bola do arremesso automático e os boosts que estão valendo.
@@ -1675,14 +1678,14 @@ function blocoChances(d) {
   const m = ch.medido;
   return `<h3 class="conta-sub">Chance agora${hu ? ` na hunt ${esc(hu.nome)}` : ''}</h3>
   <div class="caca-resumo">
-    <div><span class="rotulo">Captura por arremesso</span><b>${hu ? pct(hu.captura) : '—'}</b><span class="rotulo">${hu ? `sem boost: ${pct(hu.capturaSemBoost)} · ${esc(ch.bola?.nome ?? '')} ×${inteiro(ch.catchRate)}` : 'a conta não está numa hunt'}</span></div>
+    <div><span class="rotulo">Captura por arremesso</span><b>${hu ? pct(hu.captura) : '—'}</b><span class="rotulo">${hu ? `sem boost: ${pct(hu.capturaSemBoost)}` : 'a conta não está numa hunt'}</span></div>
     <div><span class="rotulo">Shiny por arremesso</span><b>${hu ? umEm(hu.shiny) : '—'}</b><span class="rotulo">${hu ? `sem boost: ${umEm(hu.shinySemBoost)}` : `base: ${umEm(ch.chanceShinyBase)}`}</span></div>
-    <div><span class="rotulo">Capturar um Shiny</span><b>${hu ? umEm(hu.shinyCapturado) : '—'}</b><span class="rotulo">arremessos (Shiny × captura)</span></div>
-    <div><span class="rotulo">Medido nesta abertura</span><b>${m ? pct(m.captura) : '—'}</b><span class="rotulo">${m ? `${inteiro(m.capturas)} capturas em ${inteiro(m.bolas)} arremessos · ${inteiro(m.shiniesVistos)} Shiny vistos` : 'ainda sem arremessos'}</span></div>
+    <div><span class="rotulo">Capturar um Shiny</span><b>${hu ? umEm(hu.shinyCapturado) : '—'}</b><span class="rotulo">arremessos</span></div>
+    <div><span class="rotulo">Medido nesta abertura</span><b>${m ? pct(m.captura) : '—'}</b><span class="rotulo">${m ? `${inteiro(m.capturas)} capturas em ${inteiro(m.bolas)} arremessos` : 'ainda sem arremessos'}</span></div>
   </div>
   <p class="caca-nota fica"><b>Capture Boost</b> ${mult(ch.multCaptura)}: ${lista(ch.boosts?.captura ?? [])}. <b>Secret Lure (Shiny)</b> ${mult(ch.multShiny)}: ${lista(ch.boosts?.shiny ?? [])}.${ch.prey?.length ? ` <span class="linha-prey"><b>Prey de hoje:</b>${chipsDoPrey(ch.prey)}</span>` : ''}</p>
   ${linhas.length ? `<div class="chances-especies"><div class="ch-linha ch-cab"><span>Espécie</span><span class="n">Aparece</span><span class="n">Captura</span><span class="n">Sem boost</span><span class="n">Shiny</span><span class="n">Capturar Shiny</span></div>${linhas.join('')}</div>` : ''}
-  <p class="caca-nota">"Medido": o que aconteceu desde que o hub abriu.</p><p class="caca-nota">Uma bola por selvagem derrotado. Captura = base × (bola ÷ fator da espécie) × 1,4, entre o piso e o teto de ${pct(ch.hunt?.teto ?? 0.1, 0)}. O Shiny é sorteado a cada arremesso: se a bola não fecha, ele vai embora. Boosts multiplicam entre si. O Prey de captura vale só na espécie da cartela, e não no Safari.</p>`;
+  <p class="caca-nota">"Medido": o que aconteceu desde que o hub abriu.</p><p class="caca-nota">Uma bola por selvagem derrotado. Se ela não fecha, o Shiny vai embora. O Prey de captura vale só na espécie da cartela, e não no Safari.</p>`;
 }
 
 function abaCapturas(d) {
@@ -1690,16 +1693,16 @@ function abaCapturas(d) {
   const vNota = (p) => (p.nota === 'glitch' ? 11 : Number.isFinite(Number(p.nota)) && p.nota != null ? Number(p.nota) : -1);
   const linhas = d.capturas.map((p) => `<tr${p.shiny ? ' class="atual"' : ''} data-shiny="${p.shiny ? 1 : 0}" data-nota="${vNota(p)}"><td data-v="${p.em}">${hora(p.em)}</td><td class="hunt">${icPk([...(p.looktypes ?? []), ltDoNome(p.nome)], 26)}<b>${esc(p.nome ?? `#${p.speciesId}`)}</b>${seloVariante(p.speciesId)}${p.shiny ? ' <span class="marca-shiny">✦ shiny</span>' : ''}</td><td class="n">${inteiro(p.nivel)}</td><td class="n" data-v="${p.qualidade ?? -1}">${p.qualidade != null ? Number(p.qualidade).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—'}</td><td class="n" data-v="${p.potencia ?? -1}">${p.potencia ? `P${p.potencia}` : '—'}</td><td class="n" data-v="${p.ivMedio ?? -1}">${p.ivMedio != null ? p.ivMedio.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—'}</td><td class="n" data-v="${vNota(p)}">${notaTxt(p)}</td>${celulasDeValor(p, d)}</tr>`);
   return `<div class="caca-resumo">
-    <div><span class="rotulo">Capturas nesta abertura</span><b>${inteiro(c.capturas)}</b><span class="rotulo">${c.horas > 0.03 ? `${inteiro(c.capturas / c.horas)} por hora online` : ''}</span></div>
-    <div><span class="rotulo">Shiny vistos</span><b>${inteiro(c.shiniesVistos)}</b><span class="rotulo">na bola</span></div>
+    <div><span class="rotulo">Capturas</span><b>${inteiro(c.capturas)}</b><span class="rotulo">${c.horas > 0.03 ? `${inteiro(c.capturas / c.horas)} por hora online` : ''}</span></div>
+    <div><span class="rotulo">Shiny vistos</span><b>${inteiro(c.shiniesVistos)}</b><span class="rotulo"></span></div>
     <div><span class="rotulo">Shiny capturados</span><b>${inteiro(c.shinies)}</b><span class="rotulo"></span></div>
-    <div><span class="rotulo">Tempo online</span><b>${horasMs(c.horas * 3_600_000)}</b><span class="rotulo">base das contas por hora</span></div>
+    <div><span class="rotulo">Tempo online</span><b>${horasMs(c.horas * 3_600_000)}</b><span class="rotulo"></span></div>
   </div>
   ${blocoChances(d)}
   <h3 class="conta-sub">Últimas capturas</h3>
-  <div class="tab-capturas">${tabela(['Hora', 'Pokémon', { t: 'Nível', n: true }, { t: 'Qualidade', n: true }, { t: 'Potência', n: true }, { t: 'IV médio', n: true }, { t: 'Nota', n: true }, { t: 'Vale (sem taxa)', n: true }, { t: 'Raridade', n: true }, 'Evoluir ou Mega'], linhas, 'Nenhuma captura vista desde que o hub abriu.')}</div>
-  <p class="caca-nota">As últimas 100 capturas. N= é a nota da Calculadora do jogo.</p><p class="caca-nota">Com o jogo aberto no hub, as capturas aparecem só no jogo. Lendário e mítico não têm nota. Capturas antigas ficam sem nota.</p>
-  <p class="caca-nota">Vale: a mediana das vendas reais de 30 dias, já sem a taxa.</p><p class="caca-nota">Mesma espécie e shiny, pesando nota, nível e venda recente. Raridade: em quantos % das vendas a nota era igual ou maior. Evoluir ou Mega: o ganho depois de evoluir, menos a pedra. Só nota 3,5+ e nível 50+.</p>`;
+  <div class="tab-capturas">${tabela(['Hora', 'Pokémon', { t: 'Nível', n: true }, { t: 'Qualidade', n: true }, { t: 'Potência', n: true }, { t: 'IV médio', n: true }, { t: 'Nota', n: true }, { t: 'Vale (sem taxa)', n: true }, { t: 'Raridade', n: true }, 'Evoluir ou Mega'], linhas, 'Nenhuma captura ainda.')}</div>
+  <p class="caca-nota">As últimas 100 capturas. Com o jogo aberto no hub, elas aparecem só no jogo.</p>
+  <p class="caca-nota">Vale: a mediana das vendas reais de 30 dias, já sem a taxa.</p><p class="caca-nota">Só nota 3,5+ e nível 50+. Raridade: % das vendas com nota igual ou maior. Evoluir ou Mega: ganho já sem a pedra.</p>`;
 }
 
 // Planejar a ausência: quanto de cada bola, poção e revive a conta gasta em X horas, no ritmo medido.
@@ -1713,7 +1716,7 @@ function tabelaDaAusencia(d) {
     ...e.pocoes.map((p) => ({ ...p, kind: 'item' })),
     ...(e.revives ?? []).map((p) => ({ ...p, kind: 'item' })),
   ].filter((x) => x.gastoH > 0);
-  if (!linhas.length) return '<p class="caca-nota fica">O gasto por hora aparece depois de alguns minutos caçando nesta abertura.</p>';
+  if (!linhas.length) return '<p class="caca-nota fica">Cace por alguns minutos para ver o gasto por hora.</p>';
   let custo = 0;
   const html = linhas.map((x) => {
     const precisa = Math.ceil(x.gastoH * horasAusencia);
@@ -1723,7 +1726,7 @@ function tabelaDaAusencia(d) {
     return `<tr><td class="hunt">${x.kind === 'ball' ? icBola(x.id, 22) : icItem(x.id, 22)}<b>${esc(x.nome)}</b></td><td class="n">${inteiro(precisa)}</td><td class="n">${inteiro(x.qtd)}</td><td class="n">${falta ? `<b>${inteiro(falta)}</b>` : 'dá'}</td></tr>`;
   });
   return `${tabela(['Item', { t: `Gasto em ${inteiro(horasAusencia)} h`, n: true }, { t: 'Na bolsa', n: true }, { t: 'Falta comprar', n: true }], html, '')}
-  <p class="caca-nota fica">No gasto por hora desta abertura.${custo ? ` Repor sai por ~${inteiro(custo)} de ouro.` : ''}</p>`;
+  ${custo ? `<p class="caca-nota fica">Repor: ~${inteiro(custo)} de ouro.</p>` : ''}`;
 }
 document.addEventListener('input', (ev) => {
   if (ev.target.id !== 'ausencia-horas' || !ultimoEstoque) return;
@@ -1756,23 +1759,22 @@ function abaEstoque(d) {
     <div><span class="rotulo">Lucro líquido</span><b>${inteiro(cu.lucro)}</b><span class="rotulo">${porH(cu.lucroH)}</span></div>
   </div>
   ${tabela(['Item', { t: 'Gastos', n: true }, { t: 'Preço', n: true }, { t: 'Custo', n: true }], linhasCusto, '')}
-  <p class="caca-nota">Ao preço da loja de ouro.${cu.semPreco.length ? ` ${esc(cu.semPreco.join(', '))} fica fora (sem preço em ouro).` : ''}</p>` : '';
+  <p class="caca-nota">Preços da loja de ouro.</p>` : '';
   const cr = d.cura;
   const pct = (v) => `${Math.round(v * 100)}%`;
   const linhasCura = (cr?.linhas ?? []).map((l) => `<tr${l.nome === cr.melhor?.nome ? ' class="atual"' : ''}><td class="hunt">${icItem(l.id, 22)}<b>${esc(l.nome)}</b></td><td class="n">${inteiro(l.preco)}</td><td class="n">${inteiro(l.cura)}</td><td class="n">${inteiro(l.efetiva)}</td><td class="n">${inteiro(l.usosH)}</td><td class="n">${inteiro(l.custoH)}</td><td class="n">${inteiro(l.custoHSugerido)}</td></tr>`);
   const cura = cr ? `<h3 class="conta-sub">Qual poção sai mais barata</h3>
   <div class="caca-resumo">
-    <div><span class="rotulo">Vida curada por hora</span><b>${inteiro(cr.hpH)}</b><span class="rotulo">pelas poções gastas nesta abertura</span></div>
-    <div><span class="rotulo">Gasto com poção agora</span><b>${inteiro(cr.atualH)}</b><span class="rotulo">de ouro por hora</span></div>
+    <div><span class="rotulo">Vida curada por hora</span><b>${inteiro(cr.hpH)}</b><span class="rotulo">nesta sessão</span></div>
+    <div><span class="rotulo">Gasto com poção</span><b>${inteiro(cr.atualH)}</b><span class="rotulo">de ouro por hora</span></div>
     <div><span class="rotulo">Com o limiar de ${pct(cr.limiar)}</span><b>${cr.melhor ? inteiro(cr.melhor.custoH) : '—'}</b><span class="rotulo">${cr.melhor ? esc(cr.melhor.nome) : ''}</span></div>
     <div><span class="rotulo">Com o limiar de ${pct(cr.limiarSugerido)}</span><b>${cr.melhorSugerido ? inteiro(cr.melhorSugerido.custoHSugerido) : '—'}</b><span class="rotulo">${cr.melhorSugerido ? esc(cr.melhorSugerido.nome) : ''}</span></div>
   </div>
   ${tabela(['Poção', { t: 'Preço', n: true }, { t: 'Cura', n: true }, { t: `Cura de fato (${pct(cr.limiar)})`, n: true }, { t: 'Usos por hora', n: true }, { t: `Ouro por hora (${pct(cr.limiar)})`, n: true }, { t: `Ouro por hora (${pct(cr.limiarSugerido)})`, n: true }], linhasCura, '')}
-  <p class="caca-nota">Vida máxima: ${inteiro(cr.maxHp)}. A poção só cura o que falta até a vida cheia.</p><p class="caca-nota">A Golden cura metade da vida máxima. Poção pequena em pokémon de muita vida pode não dar conta do dano. Conta aproximada, pela vida curada nesta abertura.</p>` : '';
-  return `${ausencia}${custos}${cura}<h3 class="conta-sub">Pokébolas</h3>${tabela(cab, bolas, 'O estado do jogo ainda não trouxe as bolas.')}
-  <h3 class="conta-sub">Poções</h3>${tabela(cab, itens(e.pocoes), 'Nenhuma poção encontrada na bolsa.')}
-  ${e.revives.length ? `<h3 class="conta-sub">Revives</h3>${tabela(cab, itens(e.revives), '')}` : ''}
-  <p class="caca-nota">"Dura": o estoque dividido pelo gasto por hora.</p>`;
+  <p class="caca-nota">Vida máxima: ${inteiro(cr.maxHp)}. Poção pequena pode não dar conta do dano.</p>` : '';
+  return `${ausencia}${custos}${cura}<h3 class="conta-sub">Pokébolas</h3>${tabela(cab, bolas, 'Esperando o jogo.')}
+  <h3 class="conta-sub">Poções</h3>${tabela(cab, itens(e.pocoes), 'Nenhuma poção na bolsa.')}
+  ${e.revives.length ? `<h3 class="conta-sub">Revives</h3>${tabela(cab, itens(e.revives), '')}` : ''}`;
 }
 
 function abaOnline(d) {
@@ -1801,7 +1803,7 @@ async function desenharContaDialogo() {
     { id: 'shiny', rotulo: 'Só shiny', teste: (tr) => tr.dataset.shiny === '1' },
     { id: 'mercado', rotulo: 'Nota 3,5+ (Mercado)', teste: (tr) => Number(tr.dataset.nota) >= 3.5 },
   ] : [];
-  $('conta-corpo').querySelectorAll('table.caca-tabela').forEach((t, i) => ligarTabela(t, `conta:${contaAba}:${i}`, { chips: contaAba === 'capturas' ? chipsDaAba : [] }));
+  $('conta-corpo').querySelectorAll('table.caca-tabela').forEach((t, i) => ligarTabela(t, `conta:${contaAba}:${i}`, { chips: contaAba === 'capturas' ? chipsDaAba : [], minFiltro: contaAba === 'capturas' ? 8 : 10 }));
   if (contaAba === 'conta' && d.ok) desenharPlano(d.painel);
   if (contaAba === 'historico' && d.ok && $('historico-area') && !$('historico-area').dataset.pedido) { $('historico-area').dataset.pedido = '1'; carregarHistorico(); }
   if (contaAba === 'discord' && !$('discord-codigo')?.value && document.activeElement?.id !== 'discord-codigo') desenharDiscord();
@@ -1839,7 +1841,7 @@ document.addEventListener('keydown', (e) => {
   alvo.focus();
   alvo.click();
 });
-for (const id of ['estoque-pocoes', 'estoque-bolas', 'estoque-online', 'detalhar-xp', 'ver-capturas']) $(id).addEventListener('click', (e) => abrirConta(e.currentTarget.dataset.aba));
+for (const id of ['estoque-pocoes', 'estoque-bolas', 'estoque-online', 'ver-capturas']) $(id).addEventListener('click', (e) => abrirConta(e.currentTarget.dataset.aba));
 $('conta-fechar').addEventListener('click', () => contaDialogo.close());
 contaDialogo.addEventListener('close', () => { clearInterval(contaTimer); window.hub.sobreposicao(false); });
 
@@ -1976,11 +1978,11 @@ $('abrir-apoie').addEventListener('click', async () => {
 $('apoie-fechar').addEventListener('click', () => apoieDialogo.close());
 $('apoie-copiar-ref').addEventListener('click', async () => {
   const ok = await window.hub.indicacao('copiar').catch(() => false);
-  $('apoie-ref-status').textContent = ok ? 'Link copiado: mande para quem vai começar a jogar.' : 'Não deu para copiar; selecione o link acima.';
+  $('apoie-ref-status').textContent = ok ? 'Link copiado.' : 'Não deu para copiar; selecione o link acima.';
 });
 $('apoie-abrir-ref').addEventListener('click', () => window.hub.indicacao('abrir'));
 apoieDialogo.addEventListener('close', () => window.hub.sobreposicao(false));
-for (const [id, qual, texto] of [['apoie-copiar-codigo', 'codigo', 'Pix copia e cola copiado: cole no app do banco, em Pix > Copia e cola.'], ['apoie-copiar-chave', 'chave', 'Chave copiada: cole no app do banco, em Pix > Transferir > E-mail.']]) {
+for (const [id, qual, texto] of [['apoie-copiar-codigo', 'codigo', 'Código copiado. No banco, abra Pix > Copia e cola.'], ['apoie-copiar-chave', 'chave', 'Chave copiada: cole no app do banco, em Pix > Transferir > E-mail.']]) {
   $(id).addEventListener('click', async () => {
     const ok = await window.hub.copiarApoio(qual).catch(() => false);
     $('apoie-status').textContent = ok ? texto : 'Não deu para copiar; digite a chave mostrada acima.';
@@ -2009,14 +2011,14 @@ function desenharAutomacoes() {
   const modo = (v, rot, dica) => `<button type="button" data-auto-modo="${v}" aria-pressed="${d.bola.modo === v}"${v !== 'desligada' && !vip ? ' disabled' : ''} title="${esc(dica)}">${rot}</button>`;
   const desab = autoMudando ? ' aria-busy="true"' : '';
   $('auto-corpo').innerHTML = `
-    ${d.online ? '' : '<p class="auto-aviso">A conexão leve desta conta está pausada (tela do jogo aberta no hub?): mude pela tela do jogo.</p>'}
+    ${d.online ? '' : '<p class="auto-aviso">Conta fora da conexão leve: mude pela tela do jogo.</p>'}
     <section class="auto-bloco"${desab}>
       <h3 class="conta-sub">Arremessar bola</h3>
       <div class="caca-ordem" role="group" aria-label="Modo da bola automática">
         ${modo('desligada', 'Desligada', 'Não arremessa bola sozinho')}${modo('semParar', 'Sem parar', 'Arremessa em todo selvagem derrotado')}${modo('ateCapturar', 'Até capturar', 'Arremessa até capturar um de cada espécie')}
       </div>
       ${vip ? '' : `<p class="caca-nota fica">A bola automática precisa do VIP.${d.bola.salvaSemVip ? ' Está ligada, mas parada sem VIP.' : ''}</p>`}
-      <p class="auto-rotulo">Bolas que o jogo pode usar (clique para marcar ou desmarcar):</p>
+      <p class="auto-rotulo">Bolas para usar:</p>
       <div class="auto-chips">${d.bolas.map((b) => chipAuto('bola', b, icBola(b.id, 20))).join('') || '<span class="espera">O jogo ainda não mandou o catálogo de bolas.</span>'}</div>
     </section>
     <section class="auto-bloco"${desab}>
@@ -2032,13 +2034,12 @@ function desenharAutomacoes() {
     </section>
     <section class="auto-bloco"${desab}>
       <h3 class="conta-sub">Voltar à hunt</h3>
-      <label class="chave"><input type="checkbox" id="auto-voltar"${d.voltarHunt ? ' checked' : ''}> O próprio jogo volta para a hunt depois de curar no Centro</label>
+      <label class="chave"><input type="checkbox" id="auto-voltar"${d.voltarHunt ? ' checked' : ''}> Voltar sozinho depois de curar no Centro</label>
     </section>
     <section class="auto-bloco auto-todas">
-      <button type="button" class="botao-pequeno" id="auto-todas"${autoConfirmarTodas ? ' data-confirmar="true"' : ''}>${autoConfirmarTodas ? 'Confirmar: copiar para as outras contas' : 'Aplicar em todas as contas'}</button>
-      <span class="caca-nota fica">${autoConfirmarTodas ? 'Copia estas automações para as outras contas online. Sem VIP, a bola automática vai desligada.' : 'Copia estas escolhas para as outras contas online (cada uma pelo mesmo comando).'}</span>
-    </section>
-    <p class="caca-nota">As mesmas opções do painel Automações do jogo.</p>`;
+      <button type="button" class="botao-pequeno" id="auto-todas"${autoConfirmarTodas ? ' data-confirmar="true"' : ''}>${autoConfirmarTodas ? 'Confirmar: copiar para as outras contas' : 'Copiar para as outras contas'}</button>
+      <span class="caca-nota fica">${autoConfirmarTodas ? 'Só as contas online. Sem VIP, a bola automática vai desligada.' : ''}</span>
+    </section>`;
 }
 async function lerAutomacoes() {
   autoDados = await window.hub.lerAutomacoes(contaAtual).catch((e) => ({ ok: false, motivo: e.message }));
@@ -2144,7 +2145,7 @@ async function desenharReab() {
   const d = await window.hub.lerReabastecer(contaAtual);
   desenharLoja(d);
   if (!d?.ok) { area.innerHTML = ''; return; }
-  const custo = (r) => (r.preco ? `${inteiro(r.comprar * r.preco)} de ouro por compra (${inteiro(r.preco)} cada)` : 'preço não encontrado na loja');
+  const custo = (r) => (r.preco ? `${inteiro(r.comprar * r.preco)} de ouro por compra` : 'preço não encontrado na loja');
   const op = d.opcoes ?? { bolas: [], pocoes: [], revives: [] };
   const grupo = (rotulo, lista, r) => (lista.length ? `<optgroup label="${rotulo}">${lista.map((o) => `<option value="${o.kind}:${o.id}"${o.kind === r.kind && o.id === r.id ? ' selected' : ''}>${esc(o.nome)} · ${inteiro(o.preco)}${o.efeito ? ` · ${esc(o.efeito)}` : ''}</option>`).join('')}</optgroup>` : '');
   const naLista = (r) => [...op.bolas, ...op.pocoes, ...op.revives].some((o) => o.kind === r.kind && o.id === r.id);
@@ -2154,8 +2155,8 @@ async function desenharReab() {
       <label class="reab-liga"><input type="checkbox" data-regra="${i}" data-campo="ligado"${r.ligado ? ' checked' : ''} aria-label="Ligar a regra de ${esc(r.nome)}"></label>
       ${escolha(r, i)}
       <button type="button" class="reab-tirar" data-regra="${i}" aria-label="Tirar a regra de ${esc(r.nome)}" title="Tirar esta regra">×</button>
-      <label>quando tiver menos de <input type="number" min="0" step="100" data-regra="${i}" data-campo="abaixoDe" value="${r.abaixoDe}"></label>
-      <label>comprar <input type="number" min="1" max="9999" step="100" data-regra="${i}" data-campo="comprar" value="${r.comprar}"></label>
+      <label>quando tiver menos de <input type="text" inputmode="numeric" class="campo-num" data-regra="${i}" data-campo="abaixoDe" value="${inteiro(r.abaixoDe)}"></label>
+      <label>comprar <input type="text" inputmode="numeric" class="campo-num" data-regra="${i}" data-campo="comprar" value="${inteiro(r.comprar)}"></label>
       <small>na bolsa: ${inteiro(r.estoque)} · ${custo(r)}${r.pendente ? ' · compra feita, conferindo o estoque' : ''}</small>
     </div>`).join('');
   const historico = d.historico.map((h) => `<li>${hora(h.em)} · ${inteiro(h.qtd)} ${esc(h.nome)} por ${inteiro(h.custo)} de ouro ${h.manual ? '<span class="contagem-mini">compra sua</span> ' : ''}${h.confirmado === true ? '<span class="risco-ok">entrou no estoque</span>' : h.confirmado === false ? '<span class="risco-alto">não apareceu no estoque</span>' : h.semProva ? '<span class="espera">sem confirmação (a conexão caiu)</span>' : '<span class="espera">conferindo…</span>'}</li>`).join('');
@@ -2164,33 +2165,31 @@ async function desenharReab() {
       <h3 class="conta-sub" id="reab-titulo">Reabastecer sozinho${dados?.contas?.length > 1 ? ` em ${esc(contaAtual)}` : ''}</h3>
       <button type="button" class="modo-leve" id="reab-ativo" aria-pressed="${d.config.ativo}"><span class="modo-leve-chave" aria-hidden="true"></span><span>${d.config.ativo ? 'Ligado' : 'Desligado'}</span></button>
     </div>
-    <p class="caca-nota reab-explica">Abaixo do limite, compra na loja de ouro. Nunca usa diamantes.${dados?.contas?.length > 1 ? ' Ligado vale só para esta conta; as regras valem para todas.' : ''}</p><p class="caca-nota">Só compra com a conta online pelo hub; com o jogo aberto, espera.</p>
+    <p class="caca-nota reab-explica">Compra na loja de ouro, nunca com diamantes. Com o jogo aberto, espera.${dados?.contas?.length > 1 ? ' As regras valem para todas as contas; ligue em cada uma.' : ''}</p>
     ${regras}
-    ${d.regras.length < 6 ? '<button type="button" class="botao botao-claro reab-mais" id="reab-mais">+ Adicionar item</button>' : ''}
-    <p class="caca-nota">A Golden Potion cura 50% do HP máximo.</p>
+    ${d.regras.length < 6 ? '<button type="button" class="botao reab-mais" id="reab-mais">+ Adicionar item</button>' : ''}
     <div class="reab-limites">
-      <label>Gastar no máximo <input type="number" min="0" step="100000" id="reab-max" value="${d.config.ouroMaxPorDia}"> de ouro por dia</label>
-      <label>Manter sempre pelo menos <input type="number" min="0" step="100000" id="reab-reserva" value="${d.config.reservaOuro}"> de ouro</label>
-      <small>Ouro agora: ${inteiro(d.ouro)} · gasto hoje pelo hub: ${inteiro(d.gastoHoje)}${d.parado ? ' · Parar tudo está ligado: nada é comprado' : ''}${!d.online ? ' · conta fora da conexão leve: nada é comprado agora' : ''}</small>
+      <label>Gastar no máximo <input type="text" inputmode="numeric" class="campo-num" id="reab-max" value="${inteiro(d.config.ouroMaxPorDia)}"> de ouro por dia</label>
+      <label>Manter sempre pelo menos <input type="text" inputmode="numeric" class="campo-num" id="reab-reserva" value="${inteiro(d.config.reservaOuro)}"> de ouro</label>
+      <small>Gasto hoje: ${inteiro(d.gastoHoje)}${d.parado ? ' · Parar tudo está ligado: nada é comprado' : ''}${!d.online ? ' · conta fora da conexão leve: nada é comprado agora' : ''}</small>
     </div>
-    ${d.projecao ? `<p class="${d.projecao.passa ? 'conta-aviso' : 'caca-nota fica'} reab-projecao" id="reab-projecao">No gasto de agora o reabastecer precisa de uns ${inteiro(d.projecao.porDia)} de ouro por dia (${d.projecao.itens.map((i) => `${esc(i.nome)} ${inteiro(i.porDia)}`).join(', ')}); o limite é ${inteiro(d.projecao.limite)}.${d.projecao.passa ? ' Não cobre: o estoque vai baixando até acabar. Aumente o limite ou troque por um item que rende mais.' : ''}</p>` : ''}
+    ${d.projecao ? `<p class="${d.projecao.passa ? 'conta-aviso' : 'caca-nota fica'} reab-projecao" id="reab-projecao">Precisa de uns ${inteiro(d.projecao.porDia)} de ouro por dia; o limite é ${inteiro(d.projecao.limite)}.${d.projecao.passa ? ' O estoque vai acabar: aumente o limite ou troque o item.' : ''}</p>` : ''}
     ${d.avisos.length ? `<p class="conta-aviso">${d.avisos.map(esc).join(' · ')}</p>` : ''}
     <div class="reab-acoes"><button type="button" class="botao botao-claro" id="reab-salvar">Salvar</button><span class="espera" id="reab-salvo"></span></div>
     ${historico ? `<h3 class="conta-sub">Últimas compras</h3><ul class="reab-historico">${historico}</ul>` : ''}`;
   area.dataset.ativo = String(d.config.ativo);
   area.regras = d.config.regras;
+  area.limites = { ouroMaxPorDia: d.config.ouroMaxPorDia, reservaOuro: d.config.reservaOuro };
   area.opcoes = op;
   area.querySelectorAll('.reab-tirar').forEach((b) => b.addEventListener('click', () => {
-    area.regras = lerRegrasDaTela().filter((_, i) => i !== Number(b.dataset.regra));
-    salvarReab();
+    salvarReab(lerRegrasDaTela().filter((_, i) => i !== Number(b.dataset.regra)));
   }));
   $('reab-mais')?.addEventListener('click', () => {
     const atuais = lerRegrasDaTela();
     const usado = new Set(atuais.map((r) => `${r.kind}:${r.id}`));
     const livre = [...op.pocoes, ...op.revives, ...op.bolas].find((o) => !usado.has(`${o.kind}:${o.id}`));
     if (!livre) return;
-    area.regras = [...atuais, { kind: livre.kind, id: livre.id, nome: livre.nome, ligado: false, abaixoDe: 1000, comprar: 1000 }];
-    salvarReab();
+    salvarReab([...atuais, { kind: livre.kind, id: livre.id, nome: livre.nome, ligado: false, abaixoDe: 1000, comprar: 1000 }]);
   });
   $('reab-ativo').addEventListener('click', (e) => {
     const ligar = e.currentTarget.getAttribute('aria-pressed') !== 'true';
@@ -2199,8 +2198,13 @@ async function desenharReab() {
     area.dataset.ativo = String(ligar);
     salvarReab();
   });
-  $('reab-salvar').addEventListener('click', salvarReab);
+  $('reab-salvar').addEventListener('click', () => salvarReab());
 }
+
+const NUMERO_ILEGIVEL = 'Confira os números: o campo que não deu para ler ficou como estava.';
+const ilegivel = (el) => !!el?.value.trim() && window.lerInteiroDigitado(el.value) == null;
+// Valor inteiro de um campo; se não der para ler ("abc", "1.00"), fica o anterior.
+const lerCampo = (el, anterior) => window.lerInteiroDigitado(el?.value) ?? anterior;
 
 // As regras como estão na tela (item escolhido, ligado, limites), na ordem da lista.
 function lerRegrasDaTela() {
@@ -2210,20 +2214,21 @@ function lerRegrasDaTela() {
     if (!campo('ligado')) return r; // regra nova, ainda sem linha na tela
     const [kind, id] = (campo('item')?.value ?? `${r.kind}:${r.id}`).split(':');
     const o = [...(area.opcoes?.pocoes ?? []), ...(area.opcoes?.revives ?? []), ...(area.opcoes?.bolas ?? [])].find((x) => x.kind === kind && x.id === Number(id));
-    return { ...r, kind, id: Number(id), nome: o?.nome ?? r.nome, ligado: campo('ligado').checked, abaixoDe: Number(campo('abaixoDe').value), comprar: Number(campo('comprar').value) };
+    return { ...r, kind, id: Number(id), nome: o?.nome ?? r.nome, ligado: campo('ligado').checked, abaixoDe: lerCampo(campo('abaixoDe'), r.abaixoDe), comprar: lerCampo(campo('comprar'), r.comprar) };
   });
 }
 
-async function salvarReab() {
+// A lista pronta vem de quem tira ou adiciona uma regra: reler a tela depois disso trocaria os índices.
+async function salvarReab(regras = lerRegrasDaTela()) {
   const area = $('reab-area');
-  const regras = lerRegrasDaTela();
-  const config = { ativo: area.dataset.ativo === 'true', ouroMaxPorDia: Number($('reab-max').value), reservaOuro: Number($('reab-reserva').value), regras };
+  // Número que não dá para entender não vira 0 nem 1: fica o que estava salvo, e a tela avisa.
+  const errado = [...area.querySelectorAll('.campo-num')].some((i) => window.lerInteiroDigitado(i.value) == null);
+  const config = { ativo: area.dataset.ativo === 'true', ouroMaxPorDia: lerCampo($('reab-max'), area.limites.ouroMaxPorDia), reservaOuro: lerCampo($('reab-reserva'), area.limites.reservaOuro), regras };
   await window.hub.salvarReabastecer(contaAtual, config);
   await desenharReab();
   const aviso = $('reab-salvo');
-  if (aviso) aviso.textContent = 'Salvo.';
+  if (aviso) aviso.textContent = errado ? NUMERO_ILEGIVEL : 'Salvo.';
 }
-
 
 // Ir para a hunt: primeiro clique pede confirmação, o segundo manda (pelo Guardião). Depois relê o ranking.
 $('caca-linhas').addEventListener('click', async (e) => {
@@ -2262,10 +2267,8 @@ ABAS.relogios = abaRelogios;
 // ---------- aba Conta: treinador, moedas e o pokémon que está caçando (calculado só com a janela aberta) ----------
 const dec = (v, casas = 2) => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: casas }));
 function linhaDeNivel(p, quem) {
-  if (!p) return 'progresso do nível não veio no estado';
-  const pct = `${(p.pct * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do nível`;
-  const quando = p.horas != null ? ` · próximo nível em ~${duracao(p.horas)} no ritmo desta abertura` : ` · faltam ${inteiro(p.falta)} XP`;
-  return `${pct}${quando}${p.horas != null ? ` (faltam ${inteiro(p.falta)} XP de ${quem})` : ''}`;
+  if (!p) return 'sem dados do nível';
+  return p.horas != null ? `próximo em ~${duracao(p.horas)}` : `faltam ${inteiro(p.falta)} XP`;
 }
 function barraDeNivel(p, nome) {
   const v = p ? Math.round(p.pct * 1000) / 10 : 0;
@@ -2273,14 +2276,14 @@ function barraDeNivel(p, nome) {
 }
 function blocoRemover(d) {
   if ((dados?.contas?.length ?? 0) < 2) return '';
-  if (d.principal) return '<p class="caca-nota fica remover-nota">Para tirar a conta principal do hub, torne outra conta a principal antes.</p>';
+  if (d.principal) return '<p class="caca-nota fica remover-nota">Para remover esta conta, torne outra a principal.</p>';
   return `<div class="remover-conta"><button type="button" class="botao-perigo" id="remover-conta">Remover ${esc(contaAtual)} do hub</button>
     <small class="espera" id="remover-status">A conta no jogo não muda.</small></div>`;
 }
 // Habilidades do Inicial: a trilha de abates até o Ao2 (150 mil) e o TM (300 mil), em dois trechos.
 function blocoInicial(ini) {
   if (!ini) return '';
-  if (!ini.temCampo) return `<h3 class="conta-sub">Habilidades do Inicial</h3><p class="caca-nota fica">O jogo ainda não mandou os abates do inicial desta conta.</p>`;
+  if (!ini.temCampo) return `<h3 class="conta-sub">Habilidades do Inicial</h3><p class="caca-nota fica">Esperando os abates do inicial.</p>`;
   const trechos = ini.marcos.map((m, i) => {
     const antes = i ? ini.marcos[i - 1].abates : 0;
     const p = Math.max(0, Math.min(1, (ini.abates - antes) / (m.abates - antes)));
@@ -2288,11 +2291,11 @@ function blocoInicial(ini) {
   }).join('');
   const falta = ini.proximo
     ? `Faltam ${inteiro(ini.proximo.falta)} abates para o ${esc(ini.proximo.nome)}${ini.horas != null ? ` · ~${duracao(ini.horas)} no ritmo de agora` : ini.ativo ? '' : ' · só contam os abates com o inicial caçando'}.`
-    : 'Os dois marcos liberados: o Ao2 e o TM do tipo dele.';
+    : 'Os dois marcos liberados.';
   return `<h3 class="conta-sub conta-pokemon">${icPk([...(ini.looktypes ?? []), ltDoNome(ini.nome)], 32)}Habilidades do Inicial <small>${esc(ini.nome ?? '')} · ${inteiro(ini.abates)} abates</small></h3>
   <div class="inicial-trilha" role="img" aria-label="${esc(`${inteiro(ini.abates)} abates do inicial; ${ini.liberados} de ${ini.marcos.length} marcos liberados`)}">${trechos}</div>
   <p class="caca-nota fica">${falta}</p>
-  <p class="caca-nota">Selvagens que o inicial derruba como ativo, desde 06/12.</p><p class="caca-nota">Ao2: cada golpe acerta o alvo e mais 1 selvagem colado nele (menos na Outland). TM: o golpe do tipo principal, com metade do dano de um Z-Move.</p>`;
+  <p class="caca-nota">Conta os selvagens que o inicial derruba como ativo.</p><p class="caca-nota">Ao2: cada golpe acerta mais 1 selvagem ao lado (menos na Outland). TM: golpe do tipo dele, com metade do dano de um Z-Move.</p>`;
 }
 function abaConta(d) {
   const c = d.painel;
@@ -2302,14 +2305,14 @@ function abaConta(d) {
   const pk = c.pokemon;
   const cabeca = `<div class="caca-resumo">
     <div><span class="rotulo">Treinador</span><b>nível ${inteiro(t.nivel)}</b>${barraDeNivel(t.progresso, 'Progresso do nível do treinador')}<span class="rotulo">${esc(linhaDeNivel(t.progresso, 'treinador'))}</span></div>
-    <div><span class="rotulo">Ouro</span><b>${inteiro(c.moedas.ouro)}</b><span class="rotulo">${c.ritmo?.ouroH ? `+${inteiro(c.ritmo.ouroH)} por hora nesta abertura` : ''}</span></div>
-    <div><span class="rotulo">Gemas (orbs)</span><b>${inteiro(c.moedas.gemas)}</b><span class="rotulo">moeda do mercado</span></div>
+    <div><span class="rotulo">Ouro</span><b>${inteiro(c.moedas.ouro)}</b><span class="rotulo">${c.ritmo?.ouroH ? `+${inteiro(c.ritmo.ouroH)} por hora` : ''}</span></div>
+    <div><span class="rotulo">Gemas</span><b>${inteiro(c.moedas.gemas)}</b><span class="rotulo"></span></div>
     <div><span class="rotulo">Diamantes</span><b>${inteiro(c.moedas.diamantes)}</b><span class="rotulo">o hub nunca gasta</span></div>
   </div>`;
   const conta = `<dl class="conta-lista">
     <div><dt>Pokémons na conta</dt><dd>${inteiro(c.pokemonsNaConta)}</dd></div>
     <div><dt>Caçando em</dt><dd>${c.hunt ? esc(c.hunt.nome) : '—'}${c.hunt?.nivel ? ` <small>nível ${inteiro(c.hunt.nivel)}</small>` : ''}</dd></div>
-    ${c.hunt?.xpPorAbate ? `<div><dt>XP base por abate na hunt</dt><dd>${inteiro(c.hunt.xpPorAbate)} <small>sem bônus</small></dd></div>` : ''}
+    ${c.hunt?.xpPorAbate ? `<div><dt>XP base por abate</dt><dd>${inteiro(c.hunt.xpPorAbate)}</dd></div>` : ''}
     ${c.guild?.bonusPct ? `<div><dt>Bônus da guild (ranking)</dt><dd>+${dec(c.guild.bonusPct, 1)}%${c.guild.rank != null ? ` <small>posição ${esc(String(c.guild.rank))}</small>` : ''}</dd></div>` : ''}
     ${c.outlandTier != null ? `<div><dt>Tier do Outland</dt><dd>${esc(String(c.outlandTier))}</dd></div>` : ''}
   </dl>`;
@@ -2330,9 +2333,9 @@ function abaConta(d) {
     <div><dt>Capturado em</dt><dd>${pk.capturadoEm ? new Date(pk.capturadoEm).toLocaleDateString('pt-BR') : '—'}${pk.inicial ? ' <small>inicial</small>' : ''}</dd></div>
   </dl>`;
   const principal = (dados?.contas?.length ?? 0) > 1
-    ? (d.principal ? '<p class="caca-nota fica">★ Esta é a conta principal: fica em destaque e recebe os bônus das lives.</p>' : '<p><button type="button" class="caca-fechar" id="tornar-principal">Tornar esta a conta principal</button> <small class="espera">a principal fica em destaque e recebe os bônus das lives</small></p>')
+    ? (d.principal ? '<p class="caca-nota fica">★ Conta principal: recebe os bônus das lives.</p>' : '<p><button type="button" class="caca-fechar" id="tornar-principal">Tornar principal</button> <small class="espera">recebe os bônus das lives</small></p>')
     : '';
-  return `${principal}${cabeca}${conta}${pokemon}${blocoInicial(c.inicial)}${blocoPvp(d)}${remover}<p class="caca-nota">Atualiza a cada 5 s com esta janela aberta.</p>`;
+  return `${principal}${cabeca}${conta}${pokemon}${blocoInicial(c.inicial)}${blocoPvp(d)}${remover}`;
 }
 ABAS.conta = abaConta;
 
@@ -2366,7 +2369,7 @@ function desenharHistorico() {
   if (!area || !r) return;
   if (!r.ok) { area.innerHTML = `<div class="caca-estado">${esc(r.erro ?? 'Sem histórico.')}</div>`; return; }
   const t = r.totais;
-  const media = (k, f) => (r.mediaPorDia ? `${f(r.mediaPorDia[k])} por dia` : 'sem dias com a conta online');
+  const media = (k, f) => (r.mediaPorDia ? `${f(r.mediaPorDia[k])} por dia` : 'sem dias online');
   const horas = (ms) => duracao(ms / 3_600_000) ?? '0 min';
   const vazio = !r.diasAtivos;
   const hunts = r.hunts.map((h) => `<tr><td class="hunt"><b>${esc(h.nome ?? h.slug.replace(/[-_]/g, ' '))}</b></td><td class="n">${horas(h.ms)}</td><td class="n">${h.abatesH != null ? inteiro(h.abatesH) : '—'}</td><td class="n">${h.xpH != null ? inteiro(h.xpH) : '—'}</td><td class="n">${h.ouroH != null ? inteiro(h.ouroH) : '—'}</td><td class="n">${inteiro(h.dias)}</td></tr>`);
@@ -2375,7 +2378,7 @@ function desenharHistorico() {
       <div><span class="rotulo">XP do treinador</span><b>${compacto(t.xpTr)}</b><span class="rotulo">${media('xpTr', compacto)}</span></div>
       <div><span class="rotulo">Ouro</span><b>${compacto(t.ouro)}</b><span class="rotulo">${media('ouro', compacto)}</span></div>
       <div><span class="rotulo">Capturas</span><b>${inteiro(t.capturas)}</b><span class="rotulo">${inteiro(t.shinies)} shiny · ${inteiro(t.abates)} abates</span></div>
-      <div><span class="rotulo">Horas online</span><b>${horas(t.ms)}</b><span class="rotulo">${inteiro(r.diasAtivos)} de ${inteiro(r.periodo)} dias com a conta online</span></div>
+      <div><span class="rotulo">Horas online</span><b>${horas(t.ms)}</b><span class="rotulo">${inteiro(r.diasAtivos)} de ${inteiro(r.periodo)} dias</span></div>
     </div>
     ${vazio ? '<p class="caca-nota fica">Ainda sem dias registrados.</p>' : `
     <div class="historico-barra"><div class="caca-ordem" role="group" aria-label="O que o gráfico mostra">${Object.entries(CAMPOS_HIST).map(([k, n]) => `<button type="button" data-hist-campo="${k}" aria-pressed="${historicoCampo === k}">${esc(n)}</button>`).join('')}</div></div>
@@ -2384,7 +2387,7 @@ function desenharHistorico() {
     ${tabela(['Hunt', { t: 'Tempo', n: true }, { t: 'Abates/h', n: true }, { t: 'XP/h', n: true }, { t: 'Ouro/h', n: true }, { t: 'Dias', n: true }], hunts, 'Nenhuma hunt registrada no período.')}
     <h3 class="conta-sub">Quedas e voltas</h3>
     ${quedas ? `<ol class="quedas-lista">${quedas}</ol>` : '<p class="caca-nota fica">Nenhuma queda registrada.</p>'}
-    <p class="caca-nota">Anota a cada 10 s com a conta online e guarda 90 dias.</p><p class="caca-nota">XP/h e ouro/h por hunt contam só o tempo caçando nela (5 min ou mais). As quedas guardam os últimos 600 eventos.</p>`;
+    <p class="caca-nota">Guarda 90 dias. XP/h e ouro/h contam só o tempo caçando em cada hunt.</p>`;
   aplicarMedidas(area);
   area.querySelectorAll('table.caca-tabela').forEach((tb, i) => ligarTabela(tb, `conta:historico:${i}`, { chips: [] }));
 }
@@ -2430,23 +2433,23 @@ function desenharMercado(d) {
   $('mercado-ativo').setAttribute('aria-pressed', String(ativo));
   $('mercado-ativo').lastElementChild.textContent = ativo ? 'Ligado' : 'Desligado';
   $('mercado-intervalo').value = String(d.config.aCadaMin);
-  $('mercado-status').textContent = d.lidoEm ? `Última leitura: ${new Date(d.lidoEm).toLocaleTimeString('pt-BR')}.` : 'Ainda sem leitura: aperte Ler agora (precisa da conta online pela conexão leve).';
+  $('mercado-status').textContent = d.lidoEm ? `Última leitura: ${new Date(d.lidoEm).toLocaleTimeString('pt-BR')}.` : 'Ainda sem leitura: aperte Ler agora.';
   const obs = d.observados.map((o, i) => {
     const l = o.linha;
     return `<tr${o.abaixo ? ' class="atual"' : ''}>
-      <td class="hunt">${icItem(o.itemId, 22)}<b>${esc(o.nome)}</b>${o.abaixo ? ' <span class="risco-ok">abaixo do seu alvo</span>' : ''}${o.noPiso ? ' <span class="contagem-mini" title="2 é o preço mínimo de venda do mercado: anúncio no piso não conta como abaixo do seu alvo.">tem anúncio no preço mínimo (2)</span>' : ''}${o.semDados && d.lidoEm ? ' <span class="contagem-mini">sem anúncio agora</span>' : ''}</td>
+      <td class="hunt">${icItem(o.itemId, 22)}<b>${esc(o.nome)}</b>${o.abaixo ? ' <span class="risco-ok">abaixo do seu alvo</span>' : ''}${o.noPiso ? ' <span class="contagem-mini" title="Não conta como abaixo do seu alvo">no preço mínimo (2)</span>' : ''}${o.semDados && d.lidoEm ? ' <span class="contagem-mini">sem anúncio agora</span>' : ''}</td>
       <td class="n">${moedaTxt(l?.minGold)}</td><td class="n">${moedaTxt(l?.mediaGold)}</td>
       <td class="n">${moedaTxt(l?.minOrb)}</td><td class="n">${moedaTxt(l?.mediaOrb)}</td>
       <td class="n">${l ? inteiro(l.anuncios) : '—'}</td>
       <td class="n" data-v="${o.revenda?.ouro ?? o.revenda?.gemas ?? -1e18}">${revendaTxt(o.revenda)}</td>
-      <td><input type="number" min="0" class="mk-alvo" data-i="${i}" data-moeda="Gold" value="${o.alvoGold ?? ''}" placeholder="ouro"></td>
-      <td><input type="number" min="0" class="mk-alvo" data-i="${i}" data-moeda="Orb" value="${o.alvoOrb ?? ''}" placeholder="gemas"></td>
+      <td><input type="text" inputmode="numeric" class="mk-alvo campo-num" data-i="${i}" data-moeda="Gold" value="${o.alvoGold ? inteiro(o.alvoGold) : ''}" placeholder="ouro"></td>
+      <td><input type="text" inputmode="numeric" class="mk-alvo campo-num" data-i="${i}" data-moeda="Orb" value="${o.alvoOrb ? inteiro(o.alvoOrb) : ''}" placeholder="gemas"></td>
       <td class="mk-acoes"><button type="button" class="botao-pequeno mk-comprar" data-item="${o.itemId}" data-nome="${esc(o.nome)}" data-moeda="gold"${o.preso ? ' data-preso="1"' : ''}>Comprar</button><button type="button" class="mk-tirar" data-i="${i}" aria-label="Parar de observar ${esc(o.nome)}">×</button></td></tr>`;
   });
   const ordemVd = { excepcional: 0, otimo: 1, bom: 2, justo: 3, caro: 4 };
   const desc = (d.avaliados ?? []).map((x) => `<tr><td class="hunt">${icItem(x.itemId, 22)}<b>${esc(x.nome)}</b></td><td>${x.nomeMoeda}</td><td data-v="${ordemVd[x.veredito?.id] ?? 9}">${seloVeredito(x.veredito)}${x.deSempre ? ` <span class="contagem-mini" title="O menor anúncio está assim há horas (mediana das últimas leituras: ${inteiro(x.medianaRecente)}). É o preço de agora; a média de 7 dias está velha.">preço de sempre</span>` : ''}</td><td class="n">${inteiro(x.min)}</td><td class="n">${inteiro(x.media)}</td><td class="n" data-v="${x.razao}">${x.veredito.pct}%</td><td class="n${x.lucroUn > 0 ? ' risco-ok' : ''}">${x.preso ? '<span class="contagem-mini" title="Pedra comprada no Mercado fica presa na conta: o jogo não deixa anunciar de novo.">presa</span>' : comSinal(x.lucroUn)}</td><td class="n">${inteiro(x.vendidos)}</td><td><button type="button" class="botao-pequeno mk-comprar" data-item="${x.itemId}" data-nome="${esc(x.nome)}" data-moeda="${x.moeda === 'orb' ? 'orb' : 'gold'}"${x.preso ? ' data-preso="1"' : ''}>Comprar</button></td></tr>`);
   for (const b of document.querySelectorAll('#mercado-abas [data-mk-aba]')) { b.setAttribute('aria-selected', String(b.dataset.mkAba === mercadoAba)); b.tabIndex = b.dataset.mkAba === mercadoAba ? 0 : -1; }
-  const leitura = '<p class="caca-nota">Aqui o hub só lê o mercado. Para comprar por regra, veja Compra automática.</p>';
+  const leitura = '';
   const abaItens = `
     <h3 class="conta-sub">Itens que você observa</h3>
     <div class="mk-adicionar">
@@ -2459,11 +2462,10 @@ function desenharMercado(d) {
     <p class="caca-nota">Revenda: comprar no menor anúncio e vender pela média de 7 dias, sem a taxa.</p>
     <h3 class="conta-sub">Menor anúncio x média de 7 dias</h3>
     ${tabela(['Item', 'Moeda', 'Veredito', { t: 'Menor anúncio', n: true }, { t: 'Média 7 dias', n: true }, { t: 'Contra a média', n: true }, { t: 'Revenda (líquido)', n: true }, { t: 'Vendidos em 7 dias', n: true }, 'Comprar'], desc, d.lidoEm ? 'Nada 15% ou mais abaixo da média agora.' : 'Aparece depois da primeira leitura.')}
-    <p class="caca-nota">Veredito pela média de 7 dias: EXCEPCIONAL até 55%, ÓTIMO até 70%, BOM até 85%, JUSTO até 110%.</p><p class="caca-nota">EXCEPCIONAL pede 30+ vendas na semana; com menos de 10, no máximo BOM. Preço parado há horas fica no máximo BOM. ÓTIMO e EXCEPCIONAL com revenda positiva viram aviso (tipo Mercado) depois de 1 h de leituras.</p>
-    ${d.noPiso && (d.noPiso.ouro || d.noPiso.gemas) ? `<p class="caca-nota">Fora da lista: ${d.noPiso.ouro ? `${d.noPiso.ouro} ${d.noPiso.ouro === 1 ? 'item' : 'itens'} com anúncio a 2 de ouro` : ''}${d.noPiso.ouro && d.noPiso.gemas ? ' e ' : ''}${d.noPiso.gemas ? `${d.noPiso.gemas} com anúncio a 2 gemas` : ''}. 2 é o preço mínimo de venda do mercado (em ouro e em gemas), e quase todo item tem anúncio no piso; o hub não chama isso de desconto nem de "abaixo do alvo".</p>` : ''}
-    <p class="caca-nota">Desconto só em itens com 10+ vendas na semana.</p>
+    <p class="caca-nota">Veredito pela média de 7 dias: EXCEPCIONAL até 55%, ÓTIMO até 70%, BOM até 85%, JUSTO até 110%.</p><p class="caca-nota">Com menos de 10 vendas na semana, ou preço parado há horas, no máximo BOM.</p>
+    <p class="caca-nota">Fora da lista: itens com menos de 10 vendas na semana ou no preço mínimo (2).</p>
     ${leitura}`;
-  const tabelaPk = d.precosPk ? `<p class="caca-nota fica">Tabela de Preços de pokémon (valor das suas capturas): ${d.precosPk.especies} ${d.precosPk.especies === 1 ? 'espécie lida' : 'espécies lidas'}${d.precosPk.fila ? `, ${d.precosPk.fila} na fila` : ''}. A vitrine é lida nos intervalos dela.</p>` : '';
+  const tabelaPk = d.precosPk ? `<p class="caca-nota">Tabela de Preços de pokémon: ${d.precosPk.especies} ${d.precosPk.especies === 1 ? 'espécie lida' : 'espécies lidas'}${d.precosPk.fila ? `, ${d.precosPk.fila} na fila` : ''}.</p>` : '';
   const abaPokemon = `${blocoPotencial(d)}${tabelaPk}${leitura}`;
   $('mercado-corpo').innerHTML = mercadoAba === 'pokemon' ? abaPokemon : abaItens;
   const chipsPotencial = [
@@ -2489,8 +2491,8 @@ function blocoPotencial(d) {
   const u = p.ultimaCompleta;
   const status = p.emAndamento
     ? `Lendo a vitrine: página ${inteiro(p.pagina)}${p.paginas ? ` de ${inteiro(p.paginas)}` : ''}.`
-    : u ? `Última leitura completa às ${hora(u.em)}${p.proximaEm ? `; a próxima começa às ${hora(p.proximaEm)}` : ''}.` : (d.config.ativo ? 'A primeira leitura começa quando a Tabela de Preços estiver em dia.' : 'Ligue o monitor para o hub ler a vitrine.');
-  const cortada = u?.cortada ? ` A vitrine tem ${inteiro(u.total)} anúncios nesse filtro; foram lidos os ${inteiro(u.paginas * 24)} de maior nota agora (a nota na forma final passa da nota de agora em no máximo ~1,6).` : '';
+    : u ? `Lida às ${hora(u.em)}${p.proximaEm ? `, próxima às ${hora(p.proximaEm)}` : ''}.` : (d.config.ativo ? 'Esperando a primeira leitura.' : 'Ligue o monitor para o hub ler a vitrine.');
+  const cortada = u?.cortada ? ` Só os ${inteiro(u.paginas * 24)} de maior nota, de ${inteiro(u.total)}.` : '';
   const unid = (x) => (x.moeda === 'orb' ? 'gemas' : 'ouro');
   const valorPk = (x) => {
     if (x.mercado) return `<span title="Valor de mercado: ${inteiro(x.mercado.valor)} ${unid(x)} (vendas reais dos últimos 30 dias da mesma espécie${x.shiny ? ' shiny' : ''}, pesando nota e nível parecidos). Já sem a taxa do jogo: ${inteiro(x.mercado.liquido)}. ${inteiro(x.mercado.parecidas)} vendas parecidas.">${curto(x.mercado.liquido)}</span>${x.mercado.poucas ? '<small title="Menos de 5 vendas parecidas: o valor é só uma referência.">poucas vendas</small>' : ''}`;
@@ -2538,12 +2540,12 @@ function blocoPotencial(d) {
       <span class="vt-rot">Mostrar primeiro:</span>
       <div class="caca-ordem" role="group" aria-label="Ordem da lista">${ordemBt('nota', 'Maior nota final')}${ordemBt('ouro', 'Maior ganho em ouro')}${ordemBt('gemas', 'Maior ganho em gemas')}</div>
     </div>
-    <p class="caca-nota fica${pendente ? ' vt-pendente' : ''}" id="vt-aviso">${pendente ? `Filtro novo (${textoFiltro(esc0)}): aperte <b>Ler agora</b> para ler a vitrine com ele.` : `Lendo com: ${textoFiltro(ativo)}.`}</p>
-    <p class="caca-nota fica">${status} ${inteiro(p.lidos)} anúncios com nota na lista.${cortada}${d.config.ativo && p.precos ? ` Valor de mercado: ${p.precos.fila ? `${inteiro(p.precos.fila)} ${p.precos.fila === 1 ? 'espécie' : 'espécies'} na fila da Tabela de Preços${p.precos.lendo ? ` (lendo ${esc(p.precos.lendo)})` : ''}` : 'fila da Tabela de Preços vazia'}${p.precos.motivo ? `; parada: ${esc(p.precos.motivo)}` : ''}. Radar: uma leitura a cada ${inteiro(p.precos.intervaloS ?? 10)} s com ${inteiro(p.precos.contas ?? 1)} ${p.precos.contas === 1 ? 'conta online' : 'contas online'} (cada conta lê no máximo a cada 10 s; o botão Atualizar do jogo espera 5 s).` : ''}</p>
+    <p class="caca-nota fica${pendente ? ' vt-pendente' : ''}" id="vt-aviso">${pendente ? `Filtro novo (${textoFiltro(esc0)}): aperte <b>Ler agora</b>.` : `Lendo com: ${textoFiltro(ativo)}.`}</p>
+    <p class="caca-nota fica">${status} ${inteiro(p.lidos)} anúncios.${cortada}</p>
     ${blocoAlertaPk(d.config.alertaPk)}
     <div class="tab-potencial">${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Potência', n: true }, { t: 'Nota agora', n: true }, 'Evolução final', { t: 'Nota sobe', n: true }, 'Na Mega', { t: 'Preço', n: true }, { t: 'Valor de mercado (líquido)', n: true }, { t: 'Ganho na revenda', n: true }, 'Vendedor', 'Comprar'], linhas, !d.config.ativo ? 'Ligue o monitor do mercado para o hub ler a vitrine de pokémon.' : ordem !== 'nota' && p.lidos ? `Nenhum anúncio em ${ordem === 'ouro' ? 'ouro' : 'gemas'} na lista lida.` : 'Ainda sem leitura da vitrine.')}</div>
-    <p class="caca-nota">Ganho: valor de mercado (vendas de 30 dias, sem a taxa) menos o preço do anúncio.</p><p class="caca-nota">É estimativa, não garantia. "na fila": o hub ainda vai ler o preço dessa espécie. "Só Outland" lê a vitrine inteira e guarda só as variantes da Outland.</p>
-    <p class="caca-nota">Nota na forma final, com os mesmos IVs (o "Potencial" da Calculadora).</p><p class="caca-nota">Com mais de um final, vale o melhor. Lendário e Mítico ficam fora. Lê uma página a cada 10 s e repete a cada 20 min. Para mudar os filtros, escolha acima e aperte Ler agora.</p>`;
+    <p class="caca-nota">Ganho: valor de mercado (vendas de 30 dias, sem a taxa) menos o preço do anúncio.</p><p class="caca-nota">É estimativa, não garantia.</p>
+    <p class="caca-nota">Nota na forma final, com os mesmos IVs. Lendário e Mítico ficam fora.</p>`;
 }
 
 // Aviso de pokémon da vitrine: ganho na revenda (ouro ou gemas) ou nota na forma final a partir do que você marcar.
@@ -2551,16 +2553,18 @@ function blocoAlertaPk(a = {}) {
   const v = (x) => (x == null ? '' : String(x).replace('.', ','));
   return `<div class="vt-filtro alerta-pk">
       <label class="chave vt-check"><input type="checkbox" id="alerta-pk-ligado"${a?.ligado ? ' checked' : ''}> Avisar quando aparecer</label>
-      <label class="vt-check">ganho em ouro a partir de <input type="number" min="0" step="10000" id="alerta-pk-ouro" class="alerta-pk-num" value="${v(a?.ganhoOuro)}" placeholder="—"></label>
-      <label class="vt-check">ganho em gemas a partir de <input type="number" min="0" step="10" id="alerta-pk-gemas" class="alerta-pk-num" value="${v(a?.ganhoGemas)}" placeholder="—"></label>
+      <label class="vt-check">ganho em ouro a partir de <input type="text" inputmode="numeric" id="alerta-pk-ouro" class="alerta-pk-num campo-num" value="${a?.ganhoOuro ? inteiro(a.ganhoOuro) : ''}" placeholder="—"></label>
+      <label class="vt-check">ganho em gemas a partir de <input type="text" inputmode="numeric" id="alerta-pk-gemas" class="alerta-pk-num campo-num" value="${a?.ganhoGemas ? inteiro(a.ganhoGemas) : ''}" placeholder="—"></label>
       <label class="vt-check">ou nota final a partir de <input type="text" inputmode="decimal" maxlength="5" id="alerta-pk-nota" class="vt-nota" value="${v(a?.notaFinal)}" placeholder="—"></label>
       <button type="button" class="botao-pequeno" id="alerta-pk-salvar">Salvar aviso</button>
     </div>
-    <p class="caca-nota fica">Um aviso por anúncio, depois de cada leitura. A compra só sai com o seu Confirmar.</p>`;
+    <p class="caca-nota fica">A compra só sai com o seu Confirmar.</p>`;
 }
 function lerAlertaPk() {
   const n = (id) => { const t = String($(id)?.value ?? '').trim().replace(',', '.'); return t === '' || !(Number(t) > 0) ? null : Number(t); };
-  return { ligado: !!$('alerta-pk-ligado')?.checked, ganhoOuro: n('alerta-pk-ouro'), ganhoGemas: n('alerta-pk-gemas'), notaFinal: n('alerta-pk-nota') };
+  const g = (id, antes) => { const el = $(id); return !el?.value.trim() ? null : lerCampo(el, antes ?? null) || null; };
+  const a = mercadoDados?.config?.alertaPk;
+  return { ligado: !!$('alerta-pk-ligado')?.checked, ganhoOuro: g('alerta-pk-ouro', a?.ganhoOuro), ganhoGemas: g('alerta-pk-gemas', a?.ganhoGemas), notaFinal: n('alerta-pk-nota') };
 }
 
 async function salvarMercadoTela(mudancas = {}) {
@@ -2569,7 +2573,7 @@ async function salvarMercadoTela(mudancas = {}) {
     const alvo = (m) => {
       const el = document.querySelector(`.mk-alvo[data-i="${i}"][data-moeda="${m}"]`);
       if (!el) return o[`alvo${m}`] ?? null; // aba Pokémon na tela: mantém o alvo salvo
-      return el.value === '' ? null : Number(el.value);
+      return el.value.trim() === '' ? null : lerCampo(el, o[`alvo${m}`] ?? null);
     };
     return { itemId: o.itemId, nome: o.nome, alvoGold: alvo('Gold'), alvoOrb: alvo('Orb') };
   });
@@ -2642,7 +2646,7 @@ function desenharCompraAuto(d) {
     <div id="ca-regras">${caRegrasHTML(d)}</div>
     ${gastos ? `<p class="caca-nota fica">Gasto de hoje: ${gastos}.</p>` : ''}
     <div id="ca-ultimas">${caUltimasHTML(d)}</div>
-    <p class="caca-nota">Preço máximo por unidade. Só ouro: Gemas e diamantes nunca.</p><p class="caca-nota">Anúncio novo fica 2 min em retenção no jogo. O hub espera e entra no mesmo sorteio dos outros jogadores: pode perder.</p><p class="caca-nota">Com mais de um filtro, o pokémon precisa ter todos. O hub nunca compra de uma conta sua.</p>`;
+    <p class="caca-nota fica">Só ouro: gemas e diamantes, nunca.</p><p class="caca-nota">Anúncio novo fica 2 min em retenção e vai a sorteio entre os jogadores: o hub pode perder.</p><p class="caca-nota">Com mais de um filtro, o pokémon precisa ter todos. O hub nunca compra de uma conta sua.</p>`;
 }
 // Os limites digitados, ou null (com o aviso) se algum está vazio ou não é número. "1.000.000" vale um milhão.
 function limitesDaTela() {
@@ -2676,7 +2680,7 @@ function criarRegraDaTela() {
   if (caDados.config.regras.length >= 15) return falta('São no máximo 15 regras: apague uma para criar outra.', 'ca-criar');
   const limites = limitesDaTela();
   if (!limites) return undefined;
-  return salvarCompraAutoTela({ ...limites, regras: [...caDados.config.regras, nova] }, caDados.config.ativo ? 'Regra criada.' : 'Regra criada. Ligue a chave para o hub começar a procurar.');
+  return salvarCompraAutoTela({ ...limites, regras: [...caDados.config.regras, nova] }, caDados.config.ativo ? 'Regra criada.' : 'Regra criada. Ligue a chave para começar.');
 }
 $('mercado-corpo').addEventListener('change', (e) => { if (e.target.id === 'ca-tipo') { const digitados = [$('ca-dia').value, $('ca-reserva').value]; caTipo = e.target.value; desenharCompraAuto(caDados); [$('ca-dia').value, $('ca-reserva').value] = digitados; $('ca-tipo').focus(); } });
 $('mercado-corpo').addEventListener('click', async (e) => {
@@ -2692,7 +2696,7 @@ $('mercado-corpo').addEventListener('click', async (e) => {
   const b = e.target.closest('.ca-pausar, .ca-tirar, .ca-recontar');
   if (!b) return;
   const { id } = b.dataset;
-  if (b.classList.contains('ca-recontar')) { desenharCompraAuto(await window.hub.recontarCompraAuto(id)); $('mercado-status').textContent = 'Contador zerado: a regra volta a comprar até a quantidade.'; return; }
+  if (b.classList.contains('ca-recontar')) { desenharCompraAuto(await window.hub.recontarCompraAuto(id)); $('mercado-status').textContent = 'Contador zerado: a regra volta a comprar.'; return; }
   const regras = b.classList.contains('ca-tirar') ? caDados.config.regras.filter((r) => r.id !== id) : caDados.config.regras.map((r) => (r.id === id ? { ...r, ligada: !r.ligada } : r));
   await salvarCompraAutoTela({ regras });
 });
@@ -2736,7 +2740,7 @@ function escolherFiltroVitrine(mudanca) {
   const aviso = $('vt-aviso');
   if (aviso) {
     aviso.classList.toggle('vt-pendente', pendente);
-    aviso.innerHTML = pendente ? `Filtro novo (${esc(textoFiltro(filtroVitrine))}): aperte <b>Ler agora</b> para ler a vitrine com ele.` : `Lendo com: ${esc(textoFiltro(ativo))}.`;
+    aviso.innerHTML = pendente ? `Filtro novo (${esc(textoFiltro(filtroVitrine))}): aperte <b>Ler agora</b>.` : `Lendo com: ${esc(textoFiltro(ativo))}.`;
   }
 }
 $('mercado-corpo').addEventListener('change', (e) => {
@@ -2761,8 +2765,8 @@ $('mercado-corpo').addEventListener('click', (e) => {
   }
   const tirar = e.target.closest('.mk-tirar');
   if (tirar) return salvarMercadoTela({ observados: (lista) => lista.filter((_, i) => i !== Number(tirar.dataset.i)) });
-  if (e.target.id === 'mk-salvar') return salvarMercadoTela();
-  if (e.target.id === 'alerta-pk-salvar') { const a = lerAlertaPk(); return salvarMercadoTela({ alertaPk: a }).then(() => { $('mercado-status').textContent = a.ligado ? 'Aviso de pokémon salvo e ligado.' : 'Aviso de pokémon salvo (desligado).'; }); }
+  if (e.target.id === 'mk-salvar') { const mal = [...document.querySelectorAll('.mk-alvo')].some(ilegivel); return salvarMercadoTela().then(() => { if (mal) $('mercado-status').textContent = NUMERO_ILEGIVEL; }); }
+  if (e.target.id === 'alerta-pk-salvar') { const mal = ilegivel($('alerta-pk-ouro')) || ilegivel($('alerta-pk-gemas')); const a = lerAlertaPk(); return salvarMercadoTela({ alertaPk: a }).then(() => { $('mercado-status').textContent = mal ? NUMERO_ILEGIVEL : a.ligado ? 'Aviso de pokémon salvo e ligado.' : 'Aviso de pokémon salvo (desligado).'; }); }
   if (e.target.id === 'mk-adicionar') {
     const nome = $('mk-busca').value.trim().toLowerCase();
     const item = mercadoDados.catalogo.find((c) => c.nome.toLowerCase() === nome) ?? mercadoDados.catalogo.find((c) => c.nome.toLowerCase().includes(nome));
@@ -2783,9 +2787,9 @@ function textoDoPlano(r) {
   if (!r) return '';
   if (r.erro) return r.erro;
   if (r.xpFalta === 0) return 'já chegou nesse nível';
-  if (r.horas == null) return `faltam ${inteiro(r.xpFalta)} XP · medindo o ritmo (uns 2 min de conta online)`;
+  if (r.horas == null) return `faltam ${inteiro(r.xpFalta)} XP · medindo o ritmo`;
   const fins = r.trechos?.length && Math.abs(r.horas - r.horasRitmoAtual) > 0.01
-    ? ` · já conta o fim de ${r.trechos.map((t) => t.nome).join(', ')} (sem isso: ~${duracao(r.horasRitmoAtual)})` : '';
+    ? ' · já conta o fim dos bônus' : '';
   return `faltam ${inteiro(r.xpFalta)} XP · ~${duracao(r.horas)}, ${quandoChega(r.chegaEm)}${fins}`;
 }
 // O mesmo cálculo de src/planejador.js (horasComBoost): os bônus de XP do jogo multiplicam entre si.
@@ -2793,7 +2797,7 @@ const horasComBoost = (h, pct) => (h > 0 && pct > 0 ? h / (1 + pct / 100) : null
 // Quanto um boost de XP encurtaria a subida (a Loja não tem mais limite diário de boosts). Só conta: o hub não compra.
 function textoDoBoost(r) {
   const pct = Number($('plano-boost').value);
-  if (!(pct > 0)) return 'diga o tamanho do boost para ver quanto encurta';
+  if (!(pct > 0)) return 'digite o tamanho do boost';
   const um = (p, nome) => {
     if (!p || p.horas == null || p.xpFalta === 0) return null;
     const h = horasComBoost(p.horas, pct);
@@ -2804,19 +2808,23 @@ function textoDoBoost(r) {
 }
 async function calcularPlano() {
   if (!contaDialogo.open || contaAba !== 'conta' || !contaAtual) return;
-  const alvos = { alvoTreinador: Number($('plano-treinador').value) || null, alvoPokemon: Number($('plano-pokemon').value) || null, alvoOuro: Number($('plano-ouro').value) || null };
+  const alvos = { alvoTreinador: Number($('plano-treinador').value) || null, alvoPokemon: Number($('plano-pokemon').value) || null, alvoOuro: window.lerInteiroDigitado($('plano-ouro').value) || null };
   const r = await window.hub.planejar(contaAtual, alvos);
   if (!r?.ok) { $('plano-r-treinador').textContent = r?.erro ?? ''; $('plano-r-pokemon').textContent = ''; return; }
-  $('plano-r-treinador').textContent = textoDoPlano(r.treinador);
-  $('plano-r-pokemon').textContent = r.pokemon ? textoDoPlano(r.pokemon) : 'nenhum pokémon ativo';
-  $('plano-nome-pokemon').textContent = r.nomePokemon ?? 'Pokémon';
+  porTexto($('plano-r-treinador'), textoDoPlano(r.treinador));
+  porTexto($('plano-r-pokemon'), r.pokemon ? textoDoPlano(r.pokemon) : 'nenhum pokémon ativo');
+  porTexto($('plano-nome-pokemon'), r.nomePokemon ?? 'Pokémon');
   desenharEquipeDoPlano(r.equipe);
-  $('plano-r-ouro').textContent = textoDaMetaDeOuro(r.ouro);
+  porTexto($('plano-r-ouro'), textoDaMetaDeOuro(r.ouro));
   const boost = textoDoBoost(r);
-  $('plano-r-boost').replaceChildren(...(Array.isArray(boost) ? boost : [boost]).flatMap((x, i) => (i ? [' · ', Object.assign(document.createElement('span'), { textContent: x })] : [Object.assign(document.createElement('span'), { textContent: x })])));
-  $('plano-nota').textContent = r.fonte === 'abates'
-    ? 'Ritmo: abates por hora medidos nesta abertura × XP do abate na hunt × bônus de agora. Quando um bônus acaba (evento, lives, boosts), a conta já desconta dali em diante. Curva de XP conferida com o próprio jogo.'
-    : r.fonte === 'medido' ? 'Ritmo: XP por hora medido nesta abertura do hub.' : 'Sem ritmo medido ainda.';
+  const linhaBoost = [boost].flat().join(' · ');
+  if ($('plano-r-boost').dataset.texto !== linhaBoost) {
+    $('plano-r-boost').dataset.texto = linhaBoost;
+    $('plano-r-boost').replaceChildren(...(Array.isArray(boost) ? boost : [boost]).flatMap((x, i) => (i ? [' · ', Object.assign(document.createElement('span'), { textContent: x })] : [Object.assign(document.createElement('span'), { textContent: x })])));
+  }
+  porTexto($('plano-nota'), r.fonte === 'abates'
+    ? 'Ritmo: os abates por hora desta sessão, com os bônus de agora. Já desconta os bônus que acabam.'
+    : r.fonte === 'medido' ? 'Ritmo: XP por hora medido nesta abertura do hub.' : 'Sem ritmo medido ainda.');
 }
 // Meta de ouro: quanto falta e quando chega no lucro por hora de agora (ouro da caça menos poções, revives e bolas).
 function textoDaMetaDeOuro(o) {
@@ -2825,7 +2833,7 @@ function textoDaMetaDeOuro(o) {
   if (o.falta === 0) return `já tem: ${inteiro(o.agora)} de ouro`;
   if (o.horas == null) return `faltam ${inteiro(o.falta)} de ouro · ${o.motivo ?? 'sem ritmo medido'}`;
   const quando = new Date(o.chegaEm).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  return `faltam ${inteiro(o.falta)} de ouro · ~${duracao(o.horas)} (${quando}), no lucro de ${inteiro(o.lucroH)}/h: ${inteiro(o.ouroH)}/h da caça − ${inteiro(o.custoH ?? 0)}/h de poções, revives e bolas`;
+  return `faltam ${inteiro(o.falta)} de ouro · ~${duracao(o.horas)} (${quando}), com lucro de ${inteiro(o.lucroH)}/h`;
 }
 function desenharEquipeDoPlano(equipe) {
   const lista = Array.isArray(equipe) ? equipe : [];
@@ -2833,7 +2841,7 @@ function desenharEquipeDoPlano(equipe) {
   if (!lista.length) return;
   trocarHTML($('plano-equipe-lista'), lista.map((m) => {
     const fatia = m.naCasa ? 'na casa' : `${Math.round(m.fatia * 100)}%${m.item ? ' com o Exp. Share' : ''}`;
-    const quando = m.naCasa ? 'leva a fatia da casa (25% a 100%), não a da equipe'
+    const quando = m.naCasa ? 'leva a fatia da casa'
       : m.plano ? (m.plano.horas == null ? 'medindo o ritmo' : `+${inteiro(m.xpH)} XP/h · nível ${inteiro(m.nivel + 1)} em ~${duracao(m.plano.horas)}`)
       : 'medindo o ritmo';
     return `<li>${icPk([...(m.looktypes ?? []), ltDoNome(m.nome)], 28)}<span class="plano-equipe-nome">${esc(m.nome)} <small>nível ${inteiro(m.nivel)}</small></span><span class="plano-equipe-fatia${m.naCasa ? ' casa' : ''}">${esc(fatia)}</span><span class="plano-equipe-quando">${esc(quando)}</span></li>`;
@@ -2858,9 +2866,9 @@ for (const id of ['plano-treinador', 'plano-pokemon', 'plano-ouro', 'plano-boost
 const prefsDialogo = $('prefs');
 let prefsAtuais = null;
 const TIPOS_AVISO_TELA = [
-  ['conta', 'Conta caiu, foi aberta em outro lugar ou foi bloqueada'],
+  ['conta', 'Conta caiu ou foi bloqueada'],
   ['lives', 'Lugar de live sem live oficial livre, ou Twitch/Kick desconectada'],
-  ['estoque', 'Poções ou pokébolas acabando (menos de 30 min, sem reabastecer ligado)'],
+  ['estoque', 'Poções ou pokébolas acabando'],
   ['mercado', 'Item observado no mercado abaixo do seu alvo'],
   ['chocadeira', 'Ovo pronto ou chocadeira com vaga'],
   ['evento', 'Evento acabando (15 min antes)'],
@@ -2899,7 +2907,7 @@ function desenharPrefs() {
     `<label class="prefs-discord-tipo" title="Mandar também para o celular (Discord e Telegram)"><input type="checkbox" data-discord="${t}" aria-label="Celular: ${esc(nome)}"${discord.tipos?.[t] ? ' checked' : ''}${p.avisos.ligado ? '' : ' disabled'}></label></div>`).join('');
   $('prefs-venda-moeda').value = p.avisos.vendaMoeda ?? 'ambas';
   $('prefs-discord').checked = !!discord.ligado;
-  $('prefs-discord-status').textContent = p.discordSalvo ? `Salvo: ${p.discordSalvo}. Para trocar, cole outro endereço e salve.` : 'Nenhum webhook salvo.';
+  $('prefs-discord-status').textContent = p.discordSalvo ? `Salvo: ${p.discordSalvo}.` : 'Nenhum webhook salvo.';
   $('prefs-discord-apagar').disabled = !p.discordSalvo;
   $('prefs-discord-testar').disabled = !p.discordSalvo;
   $('prefs-telegram').checked = !!p.avisos.telegram?.ligado;
@@ -2986,7 +2994,7 @@ $('prefs-discord-salvar').addEventListener('click', async () => {
   if (!r?.ok) { $('prefs-discord-status').textContent = r?.erro ?? 'Não deu para salvar.'; return; }
   prefsAtuais = { ...prefsAtuais, discordSalvo: r.salvo };
   if (!$('prefs-discord').checked) { $('prefs-discord').checked = true; await salvarPrefsTela(); } else desenharPrefs();
-  $('prefs-discord-status').textContent = `Salvo: ${r.salvo}. Aperte Testar para ver a mensagem chegar no canal.`;
+  $('prefs-discord-status').textContent = `Salvo: ${r.salvo}. Aperte Testar.`;
 });
 $('prefs-discord-testar').addEventListener('click', async () => {
   $('prefs-discord-status').textContent = 'Enviando…';
@@ -3008,7 +3016,7 @@ $('prefs-telegram-descobrir').addEventListener('click', async () => {
   if (!r?.ok) { $('prefs-telegram-status').textContent = r?.erro ?? 'Não deu para achar o chat.'; return; }
   prefsAtuais = { ...prefsAtuais, telegramSalvo: r.salvo };
   if (!$('prefs-telegram').checked) { $('prefs-telegram').checked = true; await salvarPrefsTela(); } else desenharPrefs();
-  $('prefs-telegram-status').textContent = `Chat encontrado${r.nome ? ` (${r.nome})` : ''}. Aperte Testar para ver a mensagem chegar.`;
+  $('prefs-telegram-status').textContent = `Chat encontrado${r.nome ? ` (${r.nome})` : ''}. Aperte Testar.`;
 });
 $('prefs-telegram-testar').addEventListener('click', async () => {
   $('prefs-telegram-status').textContent = 'Enviando…';
@@ -3036,7 +3044,7 @@ $('prefs-fechar').addEventListener('click', () => prefsDialogo.close());
 $('prefs-testar').addEventListener('click', async () => {
   const como = await window.hub.testarAviso();
   $('prefs-status').textContent = como === 'windows'
-    ? 'Aviso enviado ao Windows. Se não apareceu, confira se as notificações estão ligadas em Configurações > Sistema > Notificações.'
+    ? 'Aviso enviado. Não apareceu? Veja Configurações > Sistema > Notificações.'
     : 'Aviso enviado como balão do ícone perto do relógio.';
 });
 
@@ -3103,7 +3111,7 @@ async function abrirAtividade(soDaConta = null) {
   if (soDaConta) $('atividade-filtro-nick').textContent = soDaConta;
   $('atividade-lista').innerHTML = lista.map((a) => `<li><button type="button" class="atividade-item" data-tipo="${esc(a.tipo)}"${a.alvo ? ` data-alvo="${esc(a.alvo)}"` : ''}>
     <span class="atividade-hora">${esc(quandoFoi(a.em))}</span><b>${esc(a.titulo)}</b>${a.texto ? `<small>${esc(a.texto)}</small>` : ''}</button></li>`).join('')
-    || (soDaConta ? '<li class="lista-vazia">Nenhum aviso desta conta na lista.</li>' : '<li class="lista-vazia">Ainda nada por aqui. Assim que algo acontecer nas contas ou nas lives, aparece nesta lista.</li>');
+    || (soDaConta ? '<li class="lista-vazia">Nenhum aviso desta conta na lista.</li>' : '<li class="lista-vazia">Nenhum aviso ainda.</li>');
   $('atividade-limpar').disabled = !(r?.lista ?? []).length;
   abrirDialogo($('atividade'));
 }
@@ -3135,7 +3143,7 @@ async function desenharPontos() {
   document.querySelectorAll('#pontos-dias [data-dias]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.dias) === pontosDias)));
   document.querySelectorAll('#pontos-plataforma [data-plataforma]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.plataforma === pontosPlataforma)));
   if (!r || !r.diasComPontos) {
-    trocarHTML($('pontos-corpo'), `<p class="lista-vazia">Os pontos aparecem aqui depois da primeira live com o hub ${pontosPlataforma === 'todas' ? '' : `na ${pontosPlataforma === 'twitch' ? 'Twitch' : 'Kick'} `}neste período.</p><p class="caca-nota">Pontos que entraram nas lives abertas pelo hub. Resgates não descontam.</p>`);
+    trocarHTML($('pontos-corpo'), `<p class="lista-vazia">Nenhum ponto neste período.</p>`);
     return;
   }
   const melhor = r.melhor ? `${r.melhor.dia.slice(8, 10)}/${r.melhor.dia.slice(5, 7)}` : '—';
@@ -3149,7 +3157,7 @@ async function desenharPontos() {
     <h3 class="conta-sub">Por canal</h3>
     <table class="tabela pontos-canais"><thead><tr><th>Canal</th><th>Plataforma</th><th class="n">Pontos</th><th class="n">Baús</th><th class="n">Saldo</th><th>Meta</th></tr></thead>
     <tbody>${r.porCanal.map((c) => `<tr><td>${esc(c.nome)}</td><td>${c.plataforma === 'twitch' ? 'Twitch' : 'Kick'}</td><td class="n">${inteiro(c.pts)}</td><td class="n">${c.plataforma === 'twitch' ? inteiro(c.baus) : '—'}</td><td class="n">${c.saldo != null ? inteiro(c.saldo) : '—'}</td><td class="meta-celula">${celulaDaMeta(c)}</td></tr>`).join('')}</tbody></table>
-    <p class="caca-nota">Pontos que entraram nas lives abertas pelo hub. Resgates não descontam. Baú só na Twitch.</p>
+    <p class="caca-nota">Só as lives abertas pelo hub. Resgates não descontam.</p>
     <p class="caca-nota">Meta: quanto quer juntar no canal. Os dias usam o ritmo do período.</p>`);
   // A largura da barra vai pelo CSSOM (a política de segurança da janela não deixa style= no HTML).
   for (const i of $('pontos-corpo').querySelectorAll('.meta-barra i[data-pct]')) i.style.width = `${i.dataset.pct}%`;
@@ -3158,7 +3166,7 @@ async function desenharPontos() {
 // Meta de pontos do canal: quanto falta e em quantos dias, no ritmo médio do canal no período.
 function celulaDaMeta(c) {
   const m = c.meta;
-  const input = `<input type="number" min="1" step="100" inputmode="numeric" data-canal="${esc(c.canal)}" value="${m?.meta ?? ''}" placeholder="definir" aria-label="Meta de pontos em ${esc(c.nome)}">`;
+  const input = `<input type="text" inputmode="numeric" class="campo-num" data-canal="${esc(c.canal)}" value="${m?.meta ? inteiro(m.meta) : ''}" placeholder="definir" aria-label="Meta de pontos em ${esc(c.nome)}">`;
   if (!m) return input;
   if (m.saldo == null) return `${input}<small>sem saldo lido ainda</small>`;
   const barra = `<span class="meta-barra" aria-hidden="true"><i data-pct="${Math.round((m.pct ?? 0) * 100)}"></i></span>`;
@@ -3168,9 +3176,13 @@ function celulaDaMeta(c) {
 $('pontos-corpo').addEventListener('change', async (ev) => {
   const i = ev.target.closest('input[data-canal]');
   if (!i) return;
-  await window.hub.metaDoCanal(i.dataset.canal, i.value === '' ? null : Number(i.value));
+  const mal = ilegivel(i);
+  const meta = window.lerInteiroDigitado(i.value);
+  if (meta != null || i.value.trim() === '') await window.hub.metaDoCanal(i.dataset.canal, meta);
   await desenharPontos();
-  $('pontos-corpo').querySelector(`input[data-canal="${CSS.escape(i.dataset.canal)}"]`)?.focus();
+  const campo = $('pontos-corpo').querySelector(`input[data-canal="${CSS.escape(i.dataset.canal)}"]`);
+  campo?.focus();
+  if (mal && campo) campo.closest('td')?.append(Object.assign(document.createElement('small'), { textContent: 'Só números, como 20.000.' }));
 });
 async function abrirPontos() { await desenharPontos(); abrirDialogo($('pontos')); }
 $('pontos-dias').addEventListener('click', (e) => { const b = e.target.closest('[data-dias]'); if (!b) return; pontosDias = Number(b.dataset.dias); desenharPontos(); });
@@ -3197,11 +3209,11 @@ function desenharObjetivos() {
         <button type="button" class="botao-pequeno" id="objetivo-novo">+ Objetivo</button>
         ${d.sugestoes.filter((x) => !usadas.has(x.texto.toLowerCase())).map((x) => `<button type="button" class="botao-pequeno sugestao" data-sugestao="${esc(x.texto)}" data-zera="${x.zera}">+ ${esc(x.texto)}</button>`).join('')}
       </div>
-      <p class="caca-nota">Até 30 objetivos, para todas as contas. Zeram no horário escolhido.</p><p class="caca-nota">Uma hora antes de zerar, se faltar marcar em alguma conta, o hub avisa (tipo Objetivos).</p>`);
+      <p class="caca-nota">Até 30 objetivos, para todas as contas. O hub avisa uma hora antes de zerar, se faltar algum.</p>`);
     return;
   }
   if (!d.quadro.length) {
-    trocarHTML($('objetivos-corpo'), '<p class="lista-vazia">Sua lista está vazia. Aperte <b>Editar a lista</b> e coloque o que você faz todo dia ou toda semana no jogo.</p><p class="caca-nota">Uma hora antes de zerar, se faltar marcar em alguma conta, o hub avisa.</p>');
+    trocarHTML($('objetivos-corpo'), '<p class="lista-vazia">Lista vazia. Aperte <b>Editar a lista</b> e anote o que você faz todo dia ou toda semana.</p>');
     return;
   }
   trocarHTML($('objetivos-corpo'), `
@@ -3266,11 +3278,11 @@ function desenharVoto() {
     return `<section class="voto-conta"><h3>${esc(v.nick)}</h3>${estado}
       ${v.estado && v.estado !== 'lendo' ? `<dl class="voto-numeros"><div><dt>Votos</dt><dd>${inteiro(v.votos)}</dd></div><div><dt>Diamantes do voto</dt><dd>${inteiro(v.diamantes)}</dd></div><div><dt>Para o próximo</dt><dd>${inteiro(v.faltamVotos)} ${v.faltamVotos === 1 ? 'voto' : 'votos'}</dd></div></dl>` : ''}
       ${v.identificador ? `<p class="voto-nick">Na página, digite o nick <b translate="no">${esc(v.identificador)}</b>.</p>` : ''}
-      <div class="voto-botoes"><button type="button" class="botao-pequeno"${v.url && v.estado === 'pronto' ? '' : ' disabled'} data-votar="${esc(v.nick)}">Abrir o voto desta conta</button>
+      <div class="voto-botoes"><button type="button" class="botao-pequeno"${v.url && v.estado === 'pronto' ? '' : ' disabled'} data-votar="${esc(v.nick)}">Abrir o voto</button>
       <button type="button" class="botao-pequeno botao-secundario"${v.url && v.estado === 'pronto' ? '' : ' disabled'} data-votar-fora="${esc(v.nick)}">No navegador</button></div>
       <p class="voto-retorno" data-voto-retorno="${esc(v.nick)}" role="status" aria-live="polite"></p></section>`;
   }).join('') || '<p class="lista-vazia">Nenhuma conta online para ler o voto.</p>'}
-  <p class="caca-nota">O voto abre numa janela do hub só desta conta, com o nick copiado para colar. Votar é com você.</p>`);
+  <p class="caca-nota">O nick vai copiado para colar. Votar é com você.</p>`);
 }
 async function abrirVoto() {
   votoDados = await window.hub.votos(false);
@@ -3286,9 +3298,9 @@ $('voto-corpo').addEventListener('click', async (e) => {
   const r = await window.hub.abrirVoto(nick, b.dataset.votarFora != null ? 'navegador' : 'conta');
   const saida = [...$('voto-corpo').querySelectorAll('[data-voto-retorno]')].find((x) => x.dataset.votoRetorno === nick);
   if (!saida) return;
-  if (!r?.ok) saida.textContent = 'Não deu para abrir o voto desta conta agora. Atualize e tente de novo.';
+  if (!r?.ok) saida.textContent = 'O voto não abriu. Tente de novo.';
   else if (r.navegador) saida.textContent = 'Aberto no navegador.';
-  else saida.textContent = r.copiado ? 'Janela do voto aberta. O nick foi copiado: cole no campo da página.' : 'Janela do voto aberta.';
+  else saida.textContent = r.copiado ? 'O nick foi copiado: cole na página.' : 'Janela do voto aberta.';
 });
 
 // Monitor
@@ -3314,8 +3326,8 @@ async function desenharMonitor() {
   const maiorParte = Math.max(1, ...Object.values(a.partes).map((p) => p.mb));
   trocarHTML($('monitor-corpo'), `
     <div class="monitor-medidores">
-      <div class="monitor-cartao">${medidor(`${(a.cpuPc ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`, a.cpuPc, `CPU do PC · ${a.nucleos} núcleos`)}${linhaDoTempo(m.amostras, 'cpuPc', 100)}<small>o hub usa ${a.cpuHub.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</small></div>
-      <div class="monitor-cartao">${medidor(`${inteiro(a.mbHub)} MB`, a.mbHub, `memória do hub · ${(Math.round((a.mbHub / a.ramPcMb) * 1000) / 10).toLocaleString('pt-BR')}% do PC`, a.ramPcMb)}${linhaDoTempo(m.amostras, 'mbHub')}<small>PC: ${inteiro(usadaPc)} de ${inteiro(a.ramPcMb)} MB em uso</small></div>
+      <div class="monitor-cartao">${medidor(`${(a.cpuPc ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`, a.cpuPc, 'CPU do PC')}${linhaDoTempo(m.amostras, 'cpuPc', 100)}<small>o hub usa ${a.cpuHub.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</small></div>
+      <div class="monitor-cartao">${medidor(`${inteiro(a.mbHub)} MB`, a.mbHub, 'memória do hub', a.ramPcMb)}${linhaDoTempo(m.amostras, 'mbHub')}<small>PC: ${inteiro(usadaPc)} de ${inteiro(a.ramPcMb)} MB em uso</small></div>
     </div>
     <h3 class="conta-sub">Para onde vai a memória</h3>
     <ul class="monitor-partes">${m.partes.map(([k, nome]) => {
@@ -3324,7 +3336,7 @@ async function desenharMonitor() {
     }).join('')}</ul>
     ${(dados?.contas ?? []).some((c) => c.trafego) ? `<h3 class="conta-sub">Tráfego do jogo${dados?.economiaServidor === false ? '' : ' (economia ligada)'}</h3>
     <ul class="monitor-partes">${dados.contas.filter((c) => c.trafego).map((c) => `<li><span class="monitor-nome" translate="no">${esc(c.nick)}</span><span class="monitor-tipos">${c.trafego.tipos.map((x) => `${esc(x.t)} ${inteiro(x.porMin)}`).join(' · ')}</span><b>${inteiro(c.trafego.porMin)}/min</b><small>${c.trafego.kbPorMin.toLocaleString('pt-BR')} KB/min</small></li>`).join('')}</ul>` : ''}
-    <p class="caca-nota">CPU em % do PC inteiro. Mais leve: menos quadros e Ver o jogo em ULTRA (Preferências > Desempenho).</p>`);
+    <p class="caca-nota">Para pesar menos, use menos quadros e ULTRA em Preferências > Desempenho.</p>`);
   aplicarMedidas($('monitor-corpo'));
 }
 async function abrirMonitor() {
@@ -3393,12 +3405,12 @@ async function desenharPasse() {
       : c.pendente ? `<span class="passe-estado pendente">${c.jaPegouHoje ? 'Falta o prêmio Premium de hoje' : 'Prêmio de hoje para resgatar'}</span>`
         : '<span class="passe-estado pego">Hoje já resgatado</span>';
     const barra = `<span class="passe-trilha" aria-hidden="true"><i data-largura="${((Math.min(c.dias, c.degrau - (c.jaPegouHoje ? 0 : 1)) / c.dias) * 100).toFixed(1)}"></i></span>`;
-    const premios = c.hoje ? `<div class="passe-premios"><div><small>Grátis</small>${c.hoje.free.map((p) => `<span>${esc(p)}</span>`).join('')}</div><div${c.premium ? '' : ' class="passe-sem-premium"'}><small>Premium${c.premium ? '' : ' (sem o Passe Premium)'}</small>${c.hoje.vip.map((p) => `<span>${esc(p)}</span>`).join('')}</div></div>` : '';
+    const premios = c.hoje ? `<div class="passe-premios"><div><small>Grátis</small>${c.hoje.free.map((p) => `<span>${esc(p)}</span>`).join('')}</div><div${c.premium ? '' : ' class="passe-sem-premium"'}><small>Premium</small>${c.hoje.vip.map((p) => `<span>${esc(p)}</span>`).join('')}</div></div>` : '';
     const quando = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const premium = c.premium
-      ? `<span class="passe-premium on" title="O Passe Premium libera a trilha Premium do Passe. É outro produto, separado do VIP.">Passe Premium até ${esc(quando(c.premiumAte))} · falta ${esc(horasMs(c.premiumAte - Date.now()))}${c.premiumAteDia ? ` · cobre os resgates até o Dia ${inteiro(c.premiumAteDia)}` : ''}</span>`
+      ? `<span class="passe-premium on" title="O Passe Premium libera a trilha Premium do Passe. É outro produto, separado do VIP.">Passe Premium até ${esc(quando(c.premiumAte))}${c.premiumAteDia ? ` · cobre até o Dia ${inteiro(c.premiumAteDia)}` : ''}</span>`
       : `<span class="passe-premium">Sem Passe Premium${c.premiumVenceuEm ? ` (acabou em ${esc(quando(c.premiumVenceuEm))})` : ''}</span>`;
-    const baus = c.baus?.length ? `<p class="passe-baus">Próximos baús: ${c.baus.slice(0, 3).map((b) => `Dia ${inteiro(b.dia)} ${b.emDias === 0 ? '(hoje)' : b.emDias === 1 ? '(amanhã)' : `(em ${inteiro(b.emDias)} dias)`}`).join(' · ')}</p>` : '';
+    const baus = c.baus?.length ? `<p class="passe-baus">Próximo baú: ${c.baus.slice(0, 1).map((b) => `Dia ${inteiro(b.dia)} ${b.emDias === 0 ? '(hoje)' : b.emDias === 1 ? '(amanhã)' : `(em ${inteiro(b.emDias)} dias)`}`).join(' · ')}</p>` : '';
     return `<section class="passe-conta">
       <div class="passe-topo"><h3>${esc(c.nick)}</h3>${situacao}</div>
       ${premium}
@@ -3406,12 +3418,12 @@ async function desenharPasse() {
       ${c.quebrou && !c.jaPegouHoje ? '<p class="passe-alerta">Faltou um dia: a trilha voltou ao Dia 1.</p>' : ''}
       ${c.hoje ? `<h4>${c.jaPegouHoje ? 'Prêmio de hoje (já na conta)' : 'Prêmio de hoje'}${c.hoje.bau ? ' · baú' : ''}</h4>${premios}` : ''}
       ${baus}
-      <p class="passe-rodape">${inteiro(c.total)} dias resgatados no total${c.viradaEm ? ` · o dia vira à meia-noite (falta ${esc(horasMs(c.viradaEm - Date.now()))})` : ''}</p>
+      <p class="passe-rodape">${c.viradaEm ? `O dia vira em ${esc(horasMs(c.viradaEm - Date.now()))}` : ''}</p>
     </section>`;
   };
   const comPremium = contas.filter((c) => c.premium).length;
   trocarHTML($('passe-corpo'), `${contas.length ? `<p class="passe-resumo">Passe Premium em <b>${inteiro(comPremium)} de ${inteiro(contas.length)}</b> ${contas.length === 1 ? 'conta' : 'contas'}.</p>` : ''}${contas.map(cartao).join('') || '<p class="lista-vazia">Nenhuma conta no hub.</p>'}
-    <p class="caca-nota">Um dia por resgate; pular um dia volta ao Dia 1.</p><p class="caca-nota">Com Resgatar sozinho: o botão Resgatar do jogo, em cada conta nível 10+, de 1 a 10 min depois da meia-noite de Brasília. Nunca compra o Premium.</p>`);
+    <p class="caca-nota">Pular um dia volta ao Dia 1.</p><p class="caca-nota">Resgatar sozinho: contas de nível 10+, logo depois da meia-noite de Brasília. Nunca compra o Premium.</p>`);
   aplicarMedidas($('passe-corpo'));
 }
 async function abrirPasse() { await desenharPasse(); abrirDialogo($('passe')); }
@@ -3522,13 +3534,13 @@ $('visao-geral').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e
 // Ctrl H: Onde caçar · Ctrl K: Conta · Ctrl L: Atividade · F1: esta lista. Com a tela do jogo aberta,
 // Ctrl + / − / 0 continuam sendo o zoom do jogo.
 const ATALHOS = [
-  ['Ctrl 1 a 4', 'Abre a conta daquela posição nas abas'],
-  ['Ctrl G', 'Liga ou desliga a visão geral das contas'],
-  ['Ctrl J', 'Ver o jogo da conta aberta, ou voltar à telinha'],
+  ['Ctrl 1 a 4', 'Conta 1 a 4'],
+  ['Ctrl G', 'Visão geral'],
+  ['Ctrl J', 'Ver o jogo ou voltar'],
   ['Ctrl H', 'Onde caçar'],
   ['Ctrl K', 'Janela da conta'],
-  ['Ctrl L', 'Atividade (os últimos avisos)'],
-  ['Ctrl + / − / 0', 'Zoom da tela do jogo (com o jogo aberto)'],
+  ['Ctrl L', 'Atividade'],
+  ['Ctrl + / − / 0', 'Zoom do jogo'],
   ['Esc', 'Fecha a janela aberta'],
   ['F1', 'Esta lista de atalhos'],
 ];
@@ -3660,12 +3672,12 @@ function desenharRanking() {
   const ganho = ativo && melhor && melhor !== ativo && rankingOrdem === 'xp' && ativo.melhorXp?.xpH ? melhor.melhorXp.xpH / ativo.melhorXp.xpH - 1 : null;
   trocarHTML($('ranking-corpo'), `<div class="caca-resumo">
       <div><span class="rotulo">Melhor para ${rankingOrdem === 'ouro' ? 'ouro' : 'XP'}</span><b>${melhor ? esc(melhor.nome) : '—'}</b><span class="rotulo">${melhor ? `em ${esc((rankingOrdem === 'ouro' ? melhor.melhorOuro : melhor.melhorXp)?.nome ?? '—')}` : ''}</span></div>
-      <div><span class="rotulo">${rankingOrdem === 'ouro' ? 'Ouro' : 'XP'} por hora</span><b>${melhor ? inteiro(rankingOrdem === 'ouro' ? melhor.melhorOuro?.ouroH : melhor.melhorXp?.xpH) : '—'}</b><span class="rotulo">estimado, na melhor hunt liberada</span></div>
+      <div><span class="rotulo">${rankingOrdem === 'ouro' ? 'Ouro' : 'XP'} por hora</span><b>${melhor ? inteiro(rankingOrdem === 'ouro' ? melhor.melhorOuro?.ouroH : melhor.melhorXp?.xpH) : '—'}</b><span class="rotulo">estimado</span></div>
       <div><span class="rotulo">Caçando agora</span><b>${ativo ? esc(ativo.nome) : '—'}</b><span class="rotulo ${ganho > 0.005 ? 'ganho' : ''}">${ganho > 0.005 ? `o melhor rende ${Math.round(ganho * 100)}% a mais` : ativo ? 'já é o melhor desta lista' : ''}</span></div>
-      <div><span class="rotulo">Calculados</span><b>${inteiro(r.linhas.length)}</b><span class="rotulo">de ${inteiro(r.total)} pokémons na conta</span></div>
+      <div><span class="rotulo">Calculados</span><b>${inteiro(r.linhas.length)}</b><span class="rotulo">de ${inteiro(r.total)}</span></div>
     </div>
     ${tabela(['#', 'Pokémon', 'Elemento', 'Melhor hunt (XP)', { t: 'XP/h', n: true }, { t: 'Abates/h', n: true }, 'Melhor hunt (ouro)', { t: 'Ouro/h', n: true }], linhas, 'Nenhum pokémon desse elemento.')}
-    <p class="caca-nota">Mesma conta do Onde caçar, com os bônus de agora.</p><p class="caca-nota">Entram o pokémon caçando, a equipe e os de maior nível, até 20. Só hunts liberadas.</p>`);
+    <p class="caca-nota">Entram a equipe e os de maior nível, até 20, só em hunts liberadas.</p>`);
   $('ranking-corpo').querySelectorAll('table.caca-tabela').forEach((t, i) => ligarTabela(t, `ranking:${i}`, { chips: [] }));
 }
 $('ranking-tipo').addEventListener('change', desenharRanking);
@@ -3735,7 +3747,7 @@ function avisosDaCompra({ moeda, valor, vendedor = null, vendedoresDaCasa = [] }
   const saldo = saldoDaCompra();
   const casa = vendedor && (compraCtx.contas ?? []).some((c) => mesmoNick(c.nick, vendedor));
   const lista = [
-    !conta?.online ? 'Escolha uma conta online pela conexão leve (com a tela do jogo aberta, compre por lá).' : null,
+    !conta?.online ? 'Escolha uma conta online. Com o jogo aberto, compre por lá.' : null,
     vendedor && conta && mesmoNick(conta.nick, vendedor) ? 'O anúncio é desta mesma conta: escolha outra conta para comprar.' : casa ? `O vendedor ${vendedor} é uma conta sua. Os Termos permitem negociar entre as suas contas só pelo Mercado, por sua conta e risco: a compra não se desfaz.` : null,
     vendedoresDaCasa.length ? `Entre os anúncios há conta sua (${vendedoresDaCasa.join(', ')}). Os Termos permitem negociar entre as suas contas só pelo Mercado, por sua conta e risco: a compra não se desfaz.` : null,
     moeda === 'orb' && !compraCtx.gemas ? 'Compra em Gemas desligada. Para liberar: Preferências > Compras.' : null,
@@ -3764,11 +3776,11 @@ function blocoCompraAnuncio(x) {
 function blocoCompraLote() {
   const a = compraAtual;
   const moedaBt = (m, rot) => `<button type="button" data-compra-moeda="${m}" aria-pressed="${a.moeda === m}"${m === 'orb' && !compraCtx.gemas ? ' disabled title="Ligue em Preferências > Compras"' : ''}>${rot}</button>`;
-  return `<div class="compra-palco">${icItem(a.itemId, 40)}<div class="compra-ficha"><b>${esc(a.nome)}</b><span>Compra em quantidade: o jogo junta os anúncios mais baratos, cada um pelo preço dele, e mostra o total antes.</span></div></div>
-    ${a.preso || compraCotacao?.preso ? '<p class="conta-aviso">Pedra comprada no Mercado fica presa na conta: dá para usar (evoluir, refinar), mas o jogo não deixa anunciar de novo. Compre só o que for usar.</p>' : ''}
+  return `<div class="compra-palco">${icItem(a.itemId, 40)}<div class="compra-ficha"><b>${esc(a.nome)}</b><span>Junta os anúncios mais baratos e mostra o total antes.</span></div></div>
+    ${a.preso || compraCotacao?.preso ? '<p class="conta-aviso">Pedra comprada fica presa na conta: não dá para anunciar de novo. Compre só o que for usar.</p>' : ''}
     <div class="compra-linha">
       <div class="caca-ordem" role="group" aria-label="Moeda da compra">${moedaBt('gold', 'Em ouro')}${moedaBt('orb', 'Em gemas')}</div>
-      <label class="caca-campo">Quantas <input type="number" id="compra-qtd" min="1" max="1000000" step="1" value="${a.qtd ?? ''}" placeholder="ex.: 100"></label>
+      <label class="caca-campo">Quantas <input type="text" inputmode="numeric" class="campo-num" id="compra-qtd" value="${a.qtd ? inteiro(a.qtd) : ''}" placeholder="ex.: 100"></label>
       <span class="compra-atalhos">${[10, 100, 1000].map((n) => `<button type="button" class="botao-pequeno" data-compra-mais="${n}">+${inteiro(n)}</button>`).join('')}</span>
       <button type="button" class="botao botao-claro" id="compra-cotar">Ver o preço</button>
     </div>
@@ -3776,17 +3788,17 @@ function blocoCompraLote() {
 }
 
 function cotacaoHtml(c) {
-  if (!c.qtd) return '<p class="conta-aviso">Ninguém está vendendo agora, fora os anúncios em retenção e os desta conta.</p>';
+  if (!c.qtd) return '<p class="conta-aviso">Nenhum anúncio disponível agora.</p>';
   const faixas = c.faixas.slice(0, 6).map((f) => `<li><b>${inteiro(f.qtd)}×</b> ${valorMoeda(f.preco, c.moeda)} <small>${f.anuncios === 1 ? '1 anúncio' : `${inteiro(f.anuncios)} anúncios`}</small></li>`).join('');
   const resto = c.faixas.slice(6);
   const restoHtml = resto.length ? `<li class="compra-resto">+ ${inteiro(resto.reduce((t, f) => t + f.qtd, 0))} em mais ${inteiro(resto.length)} preço(s), até ${inteiro(resto.at(-1).preco)}</li>` : '';
   const av = avisosDaCompra({ moeda: c.moeda, valor: c.total, vendedoresDaCasa: c.daCasa ?? [] });
   const media = c.total / c.qtd;
   return `<ul class="compra-faixas">${faixas}${restoHtml}</ul>
-    ${c.qtd < c.pedido ? `<p class="caca-nota fica">${c.noTeto ? `Uma compra leva até ${inteiro(c.anuncios)} anúncios, e estes dão ${inteiro(c.qtd)}. O resto você compra em seguida.` : `Só há ${inteiro(c.qtd)} à venda agora (você pediu ${inteiro(c.pedido)}).`}</p>` : ''}
+    ${c.qtd < c.pedido ? `<p class="caca-nota fica">${c.noTeto ? `Dá para comprar ${inteiro(c.qtd)} de uma vez. Compre o resto em seguida.` : `Só há ${inteiro(c.qtd)} à venda agora (você pediu ${inteiro(c.pedido)}).`}</p>` : ''}
     <div class="compra-total"><span>Total</span>${valorMoeda(c.total, c.moeda)}<small>média de ${media >= 100 ? inteiro(media) : media.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} por unidade${contaDaCompra()?.online ? ` · saldo depois: ${inteiro(av.saldo - c.total)}` : ''}</small></div>
     ${av.html}
-    <p class="caca-nota">Paga cada anúncio, do mais barato ao mais caro, até ${inteiro(c.precoMax)} por unidade. Vale por 1 min.</p>
+    <p class="caca-nota">Paga até ${inteiro(c.precoMax)} por unidade. O preço vale por 1 min.</p>
     <div class="compra-acoes"><button type="button" class="botao botao-claro compra-confirmar" id="compra-confirmar" data-tipo="lote" data-seq="${c.seq}"${av.bloqueia ? ' disabled' : ''}>Comprar ${inteiro(c.qtd)} por ${inteiro(c.total)} ${unidMoeda(c.moeda)}</button></div>`;
 }
 
@@ -3798,7 +3810,7 @@ async function tiqueDaCompra() {
   if (r) {
     const falta = Math.max(0, Number(r.dataset.ate) - Date.now());
     if (falta <= 0) desenharCompra();
-    else r.textContent = `Em retenção: o jogo só libera a compra em ${Math.ceil(falta / 1000)} s (os 2 min depois de anunciar ou mudar o preço).`;
+    else r.textContent = `Em retenção: libera em ${Math.ceil(falta / 1000)} s.`;
   }
   if (++compraTiques % 3) return;
   const ctx = await window.hub.contextoDeCompras();
@@ -3812,12 +3824,12 @@ $('compra-corpo').addEventListener('click', async (e) => {
   const conta = e.target.closest('[data-compra-conta]');
   if (conta) { compraConta = conta.dataset.compraConta; compraCotacao = null; desenharCompra(); return; }
   const moeda = e.target.closest('[data-compra-moeda]');
-  if (moeda) { compraAtual.moeda = moeda.dataset.compraMoeda; compraCotacao = null; compraAtual.qtd = Number($('compra-qtd')?.value) || null; desenharCompra(); return; }
+  if (moeda) { compraAtual.moeda = moeda.dataset.compraMoeda; compraCotacao = null; compraAtual.qtd = window.lerInteiroDigitado($('compra-qtd')?.value) || null; desenharCompra(); return; }
   const mais = e.target.closest('[data-compra-mais]');
-  if (mais) { const c = $('compra-qtd'); c.value = String(Math.min(1_000_000, (Number(c.value) || 0) + Number(mais.dataset.compraMais))); return; }
+  if (mais) { const c = $('compra-qtd'); c.value = inteiro(Math.min(1_000_000, (window.lerInteiroDigitado(c.value) ?? 0) + Number(mais.dataset.compraMais))); return; }
   if (e.target.id === 'compra-cotar') {
-    const qtd = Math.floor(Number($('compra-qtd').value));
-    if (!(qtd > 0)) { $('compra-status').textContent = 'Digite quantas você quer.'; return; }
+    const qtd = window.lerInteiroDigitado($('compra-qtd').value);
+    if (!(qtd > 0 && qtd <= 1_000_000)) { $('compra-status').textContent = 'Digite quantas você quer.'; return; }
     compraAtual.qtd = qtd;
     e.target.disabled = true;
     $('compra-status').textContent = 'Pedindo o preço ao jogo…';
@@ -3844,7 +3856,7 @@ $('compra-corpo').addEventListener('click', async (e) => {
   if (r?.ok) {
     compraCtx = r.contexto ?? compraCtx;
     compraCotacao = null;
-    $('compra-status').textContent = 'Compra enviada ao jogo. O resultado aparece em "Compras feitas pelo hub".';
+    $('compra-status').textContent = 'Compra enviada ao jogo. Veja o resultado abaixo.';
   } else $('compra-status').textContent = `Não comprou: ${r?.motivo ?? 'erro'}`;
   desenharCompra();
 });
@@ -3867,18 +3879,18 @@ function desenharLoja(d) {
     <h3 class="conta-sub" id="loja-titulo">Loja de ouro${dados?.contas?.length > 1 ? ` com ${esc(contaAtual)}` : ''}</h3>
     <div class="loja-linha">
       <select id="loja-item" class="reab-item" aria-label="Item da loja de ouro">${grupo('Poções', op.pocoes)}${grupo('Revives', op.revives)}${grupo('Pokébolas', op.bolas)}</select>
-      <label class="caca-campo">Quantas <input type="number" id="loja-qtd" min="1" max="9999" step="100" value="${Number(area.dataset.qtd) || 1000}"></label>
+      <label class="caca-campo">Quantas <input type="text" inputmode="numeric" class="campo-num" id="loja-qtd" value="${esc(area.dataset.qtd || '1.000')}"></label>
       <span class="loja-custo" id="loja-custo" aria-live="polite"></span>
       <button type="button" class="botao botao-claro" id="loja-comprar"${todas.length ? '' : ' disabled'}>Comprar</button>
     </div>
-    <p class="caca-nota fica" id="loja-status">${!d.online ? 'A conta precisa estar online pela conexão leve para comprar daqui.' : d.parado ? 'Parar tudo está ligado: nada é comprado.' : ''}</p>
+    <p class="caca-nota fica" id="loja-status">${!d.online ? 'Conecte a conta para comprar.' : d.parado ? 'Parar tudo está ligado: nada é comprado.' : ''}</p>
     <p class="caca-nota">Até 9.999 por vez, só ouro. Fora do limite do Reabastecer.</p>`;
   custoDaLoja();
 }
 function custoDaLoja() {
   const area = $('loja-area');
   const o = (area.opcoes ?? []).find((x) => `${x.kind}:${x.id}` === $('loja-item')?.value);
-  const qtd = Math.floor(Number($('loja-qtd')?.value) || 0);
+  const qtd = window.lerInteiroDigitado($('loja-qtd')?.value) ?? 0;
   const el = $('loja-custo');
   if (!el) return;
   if (!o || !(qtd > 0)) { el.textContent = ''; return; }
@@ -3889,14 +3901,16 @@ function custoDaLoja() {
 $('loja-area').addEventListener('input', (e) => {
   if (e.target.id === 'loja-qtd') $('loja-area').dataset.qtd = e.target.value;
   if (e.target.id === 'loja-item') $('loja-area').dataset.item = e.target.value;
+  // Mudou o item ou a quantidade depois de Comprar: o Confirmar era de outro pedido.
+  const b = $('loja-comprar');
+  if (b?.dataset.confirmar === '1') { b.dataset.confirmar = ''; b.textContent = 'Comprar'; $('loja-status').textContent = ''; }
   custoDaLoja();
 });
-$('loja-area').addEventListener('change', (e) => { if (e.target.id === 'loja-item') { $('loja-area').dataset.item = e.target.value; custoDaLoja(); } });
 $('loja-area').addEventListener('click', async (e) => {
   const b = e.target.closest('#loja-comprar');
   if (!b || b.disabled) return;
   const [kind, id] = String($('loja-item').value).split(':');
-  const qtd = Math.floor(Number($('loja-qtd').value));
+  const qtd = window.lerInteiroDigitado($('loja-qtd').value);
   const o = ($('loja-area').opcoes ?? []).find((x) => x.kind === kind && x.id === Number(id));
   if (!o || !(qtd >= 1 && qtd <= 9999)) { $('loja-status').textContent = 'Escolha o item e de 1 a 9.999 unidades.'; return; }
   if (b.dataset.confirmar !== '1') {
@@ -3909,7 +3923,7 @@ $('loja-area').addEventListener('click', async (e) => {
   b.disabled = true;
   b.textContent = 'Comprando…';
   const r = await window.hub.comprarNaLoja(contaAtual, { kind, id: Number(id), qtd });
-  if (r?.ok) { await desenharReab(); $('loja-status').textContent = `Compra enviada: ${inteiro(qtd)} ${o.nome}. O hub confere no estoque.`; } else { b.disabled = false; b.dataset.confirmar = ''; b.textContent = 'Comprar'; $('loja-status').textContent = `Não comprou: ${r?.motivo ?? 'erro'}`; }
+  if (r?.ok) { await desenharReab(); $('loja-status').textContent = `Compra enviada: ${inteiro(qtd)} ${o.nome}.`; } else { b.disabled = false; b.dataset.confirmar = ''; b.textContent = 'Comprar'; $('loja-status').textContent = `Não comprou: ${r?.motivo ?? 'erro'}`; }
 });
 
 // ---------- diamantes do Discord (aba Discord da conta) ----------
@@ -3924,12 +3938,12 @@ async function desenharDiscord() {
     <h3 class="conta-sub" id="discord-titulo">Diamantes do Discord${dados?.contas?.length > 1 ? ` em ${esc(contaAtual)}` : ''}</h3>
     <div class="caca-resumo">
       <div><span class="rotulo">Diamantes na conta</span><b>${inteiro(d.diamantes)}</b><span class="rotulo">o hub nunca gasta</span></div>
-      <div><span class="rotulo">Do Discord em 30 dias</span><b>${inteiro(d.diamantes30d)}</b><span class="rotulo">registrados pelo hub</span></div>
-      <div><span class="rotulo">Tag IDLE</span><b>${d.situacao ? esc(d.situacao.texto) : '—'}</b><span class="rotulo">${d.situacao ? `aviso do jogo ${esc(quandoFoi(d.situacao.em))}` : 'nenhum aviso do jogo ainda'}</span></div>
+      <div><span class="rotulo">Do Discord em 30 dias</span><b>${inteiro(d.diamantes30d)}</b><span class="rotulo"></span></div>
+      <div><span class="rotulo">Tag IDLE</span><b>${d.situacao ? esc(d.situacao.texto) : '—'}</b><span class="rotulo">${d.situacao ? `aviso do jogo ${esc(quandoFoi(d.situacao.em))}` : 'sem aviso ainda'}</span></div>
     </div>
     <ol class="discord-passos">
-      <li>No Discord do PokeIdle, canal <b>#reedem-codes</b>, aperte <b>Resgatar Recompensa de TAG</b> (ou <b>de Referral</b>, para os convites) e copie o código.</li>
-      <li>Cole aqui e aperte Resgatar: o hub manda o mesmo /resgatar do chat do jogo, nesta conta.</li>
+      <li>No canal <b>#reedem-codes</b>, aperte <b>Resgatar Recompensa de TAG</b> (convites: <b>de Referral</b>) e copie o código.</li>
+      <li>Cole aqui e aperte Resgatar.</li>
       <li>${d.presa ? 'Esta conta já está presa a um Discord: só os códigos dele valem aqui.' : '<b>Atenção:</b> o primeiro código prende esta conta ao Discord dele para sempre. O hub pede a sua confirmação antes.'}</li>
     </ol>
     <div class="discord-linha">
@@ -3937,10 +3951,10 @@ async function desenharDiscord() {
       <input type="text" id="discord-codigo" maxlength="14" placeholder="Código de 10 letras" autocomplete="off" spellcheck="false" translate="no" aria-label="Código do Discord">
       <button type="button" class="botao botao-claro" id="discord-resgatar"${d.online && !d.pendente ? '' : ' disabled'}>Resgatar</button>
     </div>
-    <p class="caca-nota fica" id="discord-status" role="status">${!d.online ? 'A conta precisa estar online pela conexão leve (com a tela do jogo aberta, use o /resgatar no chat do jogo).' : d.pendente ? 'Esperando a resposta do jogo para o último código.' : esc(status)}</p>
+    <p class="caca-nota fica" id="discord-status" role="status">${!d.online ? 'Conecte a conta. Com o jogo aberto, use /resgatar no chat.' : d.pendente ? 'Esperando a resposta do jogo para o último código.' : esc(status)}</p>
     <h3 class="conta-sub">O que aconteceu</h3>
     ${lista ? `<ol class="discord-lista">${lista}</ol>` : '<p class="caca-nota fica">Nada ainda.</p>'}
-    <p class="caca-nota">Cada conta tem um Discord só. A tag IDLE e os convites pedem Discord com mais de 1 ano.</p><p class="caca-nota">O código você copia do Discord. Vale uma vez, e o hub guarda só o começo.</p>`;
+    <p class="caca-nota">Cada conta tem um Discord só, com mais de 1 ano. Cada código vale uma vez.</p>`;
 }
 $('discord-area').addEventListener('click', async (e) => {
   if (e.target.id === 'discord-abrir') { window.hub.abrirDiscordDoJogo(); return; }
@@ -3976,7 +3990,7 @@ async function abrirCompraDoAviso(alvo) {
     await abrirMercado('pokemon');
     const x = (mercadoDados?.potencial?.melhores ?? []).find((a) => String(a.id) === String(id));
     if (x) return abrirCompra({ tipo: 'anuncio', anuncio: x });
-    $('mercado-status').textContent = 'Esse anúncio não está mais na lista lida (vendido, retirado ou fora das maiores notas). Aperte Ler agora.';
+    $('mercado-status').textContent = 'Esse anúncio saiu da lista. Aperte Ler agora.';
   }
 }
 
@@ -4035,13 +4049,13 @@ function htmlExtrato(r) {
   };
   const cats = r.porCategoria.map((c) => `<tr><td>${esc(c.nome)}</td><td>${esc(MOEDA_NOME[c.moeda])}</td><td class="n" data-v="${c.total}">${valorFin(c.total, c.moeda)}</td><td class="n">${inteiro(c.n)}</td></tr>`);
   const lanc = r.lancamentos.map((l) => `<tr><td data-v="${l.em}">${esc(dataCurta(l.em))}</td><td translate="no">${esc(l.nick)}</td><td>${esc(r.porCategoria.find((c) => c.cat === l.cat)?.nome ?? l.cat)}</td><td class="quebra">${esc(l.desc)}</td><td class="n" data-v="${l.valor}">${valorFin(l.valor, l.moeda)}</td></tr>`);
-  return `<div class="caca-resumo">${['ouro', 'gemas', 'diamantes'].map(cartao).join('')}<div><span class="rotulo">Ouro por dia</span><b>${r.mediaOuroPorDia != null ? `${r.mediaOuroPorDia >= 0 ? '+' : '−'}${compacto(Math.abs(r.mediaOuroPorDia))}` : '—'}</b><span class="rotulo">${inteiro(r.diasComMovimento)} de ${inteiro(r.dias)} dias com movimento</span></div></div>
+  return `<div class="caca-resumo">${['ouro', 'gemas', 'diamantes'].map(cartao).join('')}<div><span class="rotulo">Ouro por dia</span><b>${r.mediaOuroPorDia != null ? `${r.mediaOuroPorDia >= 0 ? '+' : '−'}${compacto(Math.abs(r.mediaOuroPorDia))}` : '—'}</b><span class="rotulo">${inteiro(r.diasComMovimento)} de ${inteiro(r.dias)} dias</span></div></div>
     ${graficoDoExtrato(r.porDia)}
     <h3 class="conta-sub">Por categoria</h3>
     ${tabela(['Categoria', 'Moeda', { t: 'Total', n: true }, { t: 'Lançamentos', n: true }], cats, 'Nada registrado no período.')}
     <h3 class="conta-sub">Lançamentos</h3>
-    ${tabela(['Quando', 'Conta', 'Categoria', 'Descrição', { t: 'Valor', n: true }], lanc, 'Nenhum lançamento no período (fora o ouro dos abates, que entra por dia).')}
-    <p class="caca-nota">Entra o que o hub vê: abates, vendas, compras pelo hub e diamantes.</p><p class="caca-nota">Fica fora o que você faz na tela do jogo (loja de diamantes, banco, envio de ouro). Guarda 400 dias em dados/livro-caixa.json.</p>`;
+    ${tabela(['Quando', 'Conta', 'Categoria', 'Descrição', { t: 'Valor', n: true }], lanc, 'Nenhum lançamento no período.')}
+    <p class="caca-nota">Só o que o hub vê. O que você faz na tela do jogo fica fora.</p>`;
 }
 function htmlLucro(r) {
   const l = r.lucro ?? { pares: [], totais: { ouro: 0, gemas: 0 }, semLigar: [] };
@@ -4049,15 +4063,15 @@ function htmlLucro(r) {
   const soltas = l.semLigar.map((v) => `<li><span class="atividade-hora">${esc(dataCurta(v.em))}</span><span translate="no">${esc(v.nick)}</span><b>${esc(v.desc)}</b><span>${valorFin(v.valor, v.moeda)}</span>
       <select data-ligar="${v.id}" aria-label="Compra de onde veio ${esc(v.desc)}"><option value="">De qual compra veio?</option>${v.opcoes.map((o) => `<option value="${o.id}">${esc(dataCurta(o.em))} · ${esc(o.desc)} · ${inteiro(Math.abs(o.valor))} ${o.moeda}${o.mesmoNome ? ' (mesmo nome)' : ''}</option>`).join('')}<option value="0">Não veio de compra feita pelo hub</option></select></li>`).join('');
   return `<div class="caca-resumo">
-      <div><span class="rotulo">Lucro em ouro</span><b class="${l.totais.ouro < 0 ? 'fin-saida' : ''}">${l.totais.ouro >= 0 ? '+' : '−'}${compacto(Math.abs(l.totais.ouro))}</b><span class="rotulo">vendas ligadas a compras</span></div>
-      <div><span class="rotulo">Lucro em gemas</span><b class="${l.totais.gemas < 0 ? 'fin-saida' : ''}">${l.totais.gemas >= 0 ? '+' : '−'}${compacto(Math.abs(l.totais.gemas))}</b><span class="rotulo">já sem a taxa do jogo</span></div>
+      <div><span class="rotulo">Lucro em ouro</span><b class="${l.totais.ouro < 0 ? 'fin-saida' : ''}">${l.totais.ouro >= 0 ? '+' : '−'}${compacto(Math.abs(l.totais.ouro))}</b><span class="rotulo">sem a taxa</span></div>
+      <div><span class="rotulo">Lucro em gemas</span><b class="${l.totais.gemas < 0 ? 'fin-saida' : ''}">${l.totais.gemas >= 0 ? '+' : '−'}${compacto(Math.abs(l.totais.gemas))}</b><span class="rotulo">sem a taxa</span></div>
       <div><span class="rotulo">Revendas</span><b>${inteiro(l.pares.length)}</b><span class="rotulo">no período</span></div>
-      <div><span class="rotulo">Vendas sem ligar</span><b>${inteiro(l.semLigar.length)}</b><span class="rotulo">com compra possível</span></div>
+      <div><span class="rotulo">Vendas sem ligar</span><b>${inteiro(l.semLigar.length)}</b><span class="rotulo"></span></div>
     </div>
     ${soltas ? `<h3 class="conta-sub">Vendas para ligar</h3><ol class="fin-soltas">${soltas}</ol>` : ''}
     <h3 class="conta-sub">Compras revendidas</h3>
     ${tabela(['Vendido', 'Conta', 'Comprado em', { t: 'Custo', n: true }, 'Vendido em', { t: 'Recebido', n: true }, { t: 'Lucro', n: true }, { t: 'Dias', n: true }, ''], pares, 'Nenhuma venda ligada a uma compra no período.')}
-    <p class="caca-nota">Lucro: o recebido na venda (sem a taxa) menos o pago na compra pelo hub.</p><p class="caca-nota">Compra de vários itens: custo proporcional. Liga sozinho quando só uma compra tem o mesmo nome; senão, escolha acima.</p>`;
+    <p class="caca-nota">Lucro: o recebido na venda (sem a taxa) menos o pago na compra pelo hub.</p><p class="caca-nota">Se o hub não souber a compra, escolha acima.</p>`;
 }
 function htmlComparativo(r) {
   const linhas = r.contas.map((c) => `<tr${c.principal ? ' class="atual"' : ''}><td class="hunt"><b translate="no">${esc(c.nick)}</b>${c.principal ? ' <span class="contagem-mini">principal</span>' : ''}</td>
@@ -4159,12 +4173,12 @@ function htmlMeusPrecos(r) {
   const foraTxt = [f.nivel ? `${inteiro(f.nivel)} abaixo do nível 50` : null, f.nota ? `${inteiro(f.nota)} com nota abaixo de 3,5` : null, f.lendario ? `${inteiro(f.lendario)} lendário ou mítico (sem nota)` : null, f.inicial ? `${inteiro(f.inicial)} inicial` : null].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join(' · ');
   return `<div class="caca-resumo">
       <div><span class="rotulo">Podem ir ao Mercado</span><b>${inteiro(r.total)}</b><span class="rotulo">nível 50+ e nota 3,5+</span></div>
-      <div><span class="rotulo">Com preço</span><b>${inteiro(comPreco)}</b><span class="rotulo">${r.monitor ? (r.fila ? `${inteiro(r.fila)} espécies na fila de leitura` : 'Tabela de Preços em dia') : 'ligue o monitor do Mercado'}</span></div>
+      <div><span class="rotulo">Com preço</span><b>${inteiro(comPreco)}</b><span class="rotulo">${r.monitor ? (r.fila ? `${inteiro(r.fila)} na fila` : '') : 'ligue o monitor do Mercado'}</span></div>
       <div><span class="rotulo">Soma dos sugeridos</span><b>${compacto(total)}</b><span class="rotulo">em ouro, antes da taxa</span></div>
     </div>
-    ${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Nota', n: true }, { t: 'Sugerido em ouro', n: true }, { t: 'Sugerido em gemas', n: true }, { t: 'Raridade', n: true }, { t: 'Vendas lidas', n: true }, ''], linhas, 'Nenhum pokémon desta conta pode ir ao Mercado agora (precisa de nível 50+ e nota 3,5+).')}
+    ${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Nota', n: true }, { t: 'Sugerido em ouro', n: true }, { t: 'Sugerido em gemas', n: true }, { t: 'Raridade', n: true }, { t: 'Vendas lidas', n: true }, ''], linhas, 'Nenhum pokémon com nível 50+ e nota 3,5+.')}
     ${foraTxt ? `<p class="caca-nota pr-fora"><span>Fora da lista:</span> ${foraTxt}${r.total > r.mostrados ? ` <span>Mostrando os ${inteiro(r.mostrados)} de maior nota.</span>` : ''}</p>` : ''}
-    <p class="caca-nota">Sugerido: mediana das vendas de 30 dias, com a faixa típica embaixo.</p><p class="caca-nota">Mesma espécie e shiny, pesando nota, nível e venda recente. Faixa: de 25% a 75% das vendas. Passe o mouse para ver sem a taxa.</p>
+    <p class="caca-nota">Sugerido: mediana das vendas de 30 dias, com a faixa típica embaixo.</p><p class="caca-nota">Passe o mouse no preço para ver sem a taxa.</p>
     <p class="caca-nota">"Com os discos": o sugerido mais os discos de cada golpe extra. Use como teto.</p>`;
 }
 function graficoSemanas(semanas, moeda) {
@@ -4197,8 +4211,8 @@ function htmlTendencias(r) {
       <td>${graficoSemanas(l.semanas, r.moeda)}</td>
       <td data-v="${l.lidoEm ?? 0}"><small>${l.lidoEm ? esc(dataCurta(l.lidoEm)) : '—'}</small></td></tr>`);
   return `<div class="pr-filtros"><label class="caca-campo">Espécie <input type="search" id="precos-busca" value="${esc(precosBusca)}" placeholder="Procurar pelo nome" autocomplete="off"></label></div>
-    ${tabela(['Espécie', { t: 'Vendas', n: true }, { t: 'Por dia', n: true }, { t: `Preço típico (${NOME_MOEDA_PR[r.moeda]})`, n: true }, { t: 'Tendência', n: true }, 'Semanas', 'Lido em'], linhas, busca ? 'Nenhuma espécie com esse nome.' : `Nenhuma venda em ${NOME_MOEDA_PR[r.moeda]} lida ainda. ${r.monitor ? 'O hub lê a Tabela de Preços das espécies das suas capturas, da vitrine e de Precificar.' : 'Ligue o monitor do Mercado para o hub ler a Tabela de Preços.'}`)}
-    <p class="caca-nota">Vendas reais de 30 dias das ${inteiro(r.especiesLidas)} espécies já lidas.</p><p class="caca-nota">Preço típico: a mediana. Tendência: últimos 7 dias contra os anteriores, ajustada pela nota.</p>`;
+    ${tabela(['Espécie', { t: 'Vendas', n: true }, { t: 'Por dia', n: true }, { t: `Preço típico (${NOME_MOEDA_PR[r.moeda]})`, n: true }, { t: 'Tendência', n: true }, 'Semanas', 'Lido em'], linhas, busca ? 'Nenhuma espécie com esse nome.' : `Nenhuma venda em ${NOME_MOEDA_PR[r.moeda]} lida ainda.${r.monitor ? '' : ' Ligue o monitor do Mercado.'}`)}
+    <p class="caca-nota">Vendas reais de 30 dias das ${inteiro(r.especiesLidas)} espécies já lidas.</p><p class="caca-nota">Tendência: últimos 7 dias contra os anteriores.</p>`;
 }
 // ---------- simulador de anúncio ----------
 function desenharSimulador() {
@@ -4209,9 +4223,9 @@ function desenharSimulador() {
     <form class="sim-form" id="sim-form" novalidate>
       <div class="caca-ordem" role="group" aria-label="O que vai anunciar" id="sim-tipo"><button type="button" data-tipo="pokemon" aria-pressed="${pk}">Pokémon</button><button type="button" data-tipo="item" aria-pressed="${!pk}">Item</button></div>
       <div class="caca-ordem" role="group" aria-label="Moeda" id="sim-moeda"><button type="button" data-sm="gold" aria-pressed="${s.moeda === 'gold'}">Ouro</button><button type="button" data-sm="orb" aria-pressed="${s.moeda === 'orb'}">Gemas</button></div>
-      <label class="caca-campo">${pk ? 'Preço do anúncio' : 'Preço de cada unidade'} <input type="number" id="sim-preco" min="2" step="1" inputmode="numeric" value="${esc(s.preco)}" placeholder="ex.: 1000000"></label>
-      ${pk ? `<label class="caca-campo">Dias do anúncio <input type="number" id="sim-dias" min="1" max="30" step="1" value="${esc(s.dias)}"></label>` : `<label class="caca-campo">Quantidade <input type="number" id="sim-qtd" min="1" step="1" value="${esc(s.qtd)}"></label>`}
-      <label class="caca-campo">Quero receber <input type="number" id="sim-receber" min="1" step="1" inputmode="numeric" value="${esc(s.receber)}" placeholder="opcional"></label>
+      <label class="caca-campo">${pk ? 'Preço do anúncio' : 'Preço de cada unidade'} <input type="text" inputmode="numeric" class="campo-num" id="sim-preco" value="${esc(s.preco)}" placeholder="ex.: 1.000.000"></label>
+      ${pk ? `<label class="caca-campo">Dias do anúncio <input type="number" id="sim-dias" min="1" max="30" step="1" value="${esc(s.dias)}"></label>` : `<label class="caca-campo">Quantidade <input type="text" inputmode="numeric" class="campo-num" id="sim-qtd" value="${esc(s.qtd)}"></label>`}
+      <label class="caca-campo">Quero receber <input type="text" inputmode="numeric" class="campo-num" id="sim-receber" value="${esc(s.receber)}" placeholder="opcional"></label>
     </form>
     <div class="sim-resultado" id="sim-resultado" aria-live="polite"></div>
   </div>
@@ -4222,12 +4236,14 @@ async function calcularSimulacao() {
   const s = simEstado;
   const alvo = $('sim-resultado');
   if (!alvo) return;
-  if (!(Number(s.preco) > 0) && !(Number(s.receber) > 0)) { alvo.innerHTML = '<div class="caca-estado">Digite o preço do anúncio (ou quanto quer receber).</div>'; return; }
-  const r = await window.hub.simularAnuncio({ tipo: s.tipo, moeda: s.moeda, preco: Number(s.preco) || 0, qtd: Number(s.qtd) || 1, dias: Number(s.dias) || 7, receber: Number(s.receber) || 0 });
+  const n = (t) => window.lerInteiroDigitado(t) ?? 0;
+  if (['preco', 'qtd', 'receber'].some((k) => String(s[k] ?? '').trim() && window.lerInteiroDigitado(s[k]) == null)) { alvo.innerHTML = '<div class="caca-estado">Só números, como 1.000.000.</div>'; return; }
+  if (!(n(s.preco) > 0) && !(n(s.receber) > 0)) { alvo.innerHTML = '<div class="caca-estado">Digite o preço do anúncio (ou quanto quer receber).</div>'; return; }
+  const r = await window.hub.simularAnuncio({ tipo: s.tipo, moeda: s.moeda, preco: n(s.preco), qtd: n(s.qtd) || 1, dias: Number(s.dias) || 7, receber: n(s.receber) });
   if (!$('sim-resultado')) return;
   const m = NOME_MOEDA_PR[s.moeda];
   const receber = r.paraReceber ? `<div class="sim-receber"><span class="rotulo">Para receber ${inteiro(r.paraReceber.liquido)} ${m}</span><b>anuncie por ${inteiro(r.paraReceber.preco)}</b>${s.tipo === 'item' ? `<span class="rotulo">cada unidade · ${inteiro(r.paraReceber.total)} no total</span>` : '<span class="rotulo">já com a taxa do jogo</span>'}</div>` : '';
-  if (!r.ok) { alvo.innerHTML = `${receber}${Number(s.preco) > 0 ? `<div class="caca-estado">${esc(r.erro)}</div>` : ''}`; return; }
+  if (!r.ok) { alvo.innerHTML = `${receber}${n(s.preco) > 0 ? `<div class="caca-estado">${esc(r.erro)}</div>` : ''}`; return; }
   const faixas = r.faixas?.length ? `<table class="caca-tabela sim-faixas"><thead><tr><th scope="col">Faixa</th><th scope="col" class="n">%</th><th scope="col" class="n">Taxa</th></tr></thead><tbody>${r.faixas.map((f) => `<tr><td>${inteiro(f.de)} a ${f.ate != null ? inteiro(f.ate) : 'mais'}</td><td class="n">${dec(f.pct, 1)}%</td><td class="n">${dec(f.valor, 2)}</td></tr>`).join('')}</tbody></table>` : '';
   const diaria = r.diaria ? `<div><span class="rotulo">Diária do anúncio</span><b class="fin-saida">−${compacto(r.diaria.total)}</b><span class="rotulo">${inteiro(r.diaria.porDia)} ouro × ${inteiro(r.diaria.dias)} ${r.diaria.dias === 1 ? 'dia' : 'dias'}, à vista</span></div>` : '';
   const resultado = s.moeda === 'gold'
@@ -4255,7 +4271,7 @@ $('precos-corpo').addEventListener('click', (e) => {
   if (b && precosDados?.linhas) {
     const l = precosDados.linhas.find((x) => String(x.id) === b.dataset.simular);
     const m = l?.gold?.sugestao ? 'gold' : l?.orb?.sugestao ? 'orb' : 'gold';
-    simEstado = { ...simEstado, tipo: 'pokemon', moeda: m, preco: String(l?.[m]?.sugestao?.sugerido.preco ?? ''), receber: '' };
+    simEstado = { ...simEstado, tipo: 'pokemon', moeda: m, preco: l?.[m]?.sugestao ? inteiro(l[m].sugestao.sugerido.preco) : '', receber: '' };
     precosAba = 'simular';
     carregarPrecos();
     $('precos-status').textContent = l ? `Simulando ${l.nome}${l.shiny ? ' shiny' : ''} pelo preço sugerido em ${NOME_MOEDA_PR[m]}.` : '';
@@ -4296,7 +4312,7 @@ async function carregarGaleria() {
       <div><span class="rotulo">Shiny de ovo</span><b>${inteiro(r.contagem.ovo)}</b><span class="rotulo">chocados na chocadeira</span></div>
       <div><span class="rotulo">Drops raros</span><b>${inteiro(r.contagem.drop)}</b><span class="rotulo">fragmentos de chave, shiny, bicicleta e mega</span></div>
     </div>
-    ${r.itens.length ? `<ul class="galeria-lista">${r.itens.map(cartao).join('')}</ul>${r.total > r.itens.length ? `<p class="caca-nota fica">Mostrando os ${inteiro(r.itens.length)} mais novos de ${inteiro(r.total)}.</p>` : ''}` : '<div class="caca-estado">Nada por aqui ainda. O hub anota cada shiny e cada drop raro que a conexão leve vê.</div>'}
+    ${r.itens.length ? `<ul class="galeria-lista">${r.itens.map(cartao).join('')}</ul>${r.total > r.itens.length ? `<p class="caca-nota fica">Mostrando os ${inteiro(r.itens.length)} mais novos de ${inteiro(r.total)}.</p>` : ''}` : '<div class="caca-estado">Nenhum shiny ou drop raro ainda.</div>'}
     <p class="caca-nota">Com o jogo aberto no hub, a captura aparece só no jogo.</p>`;
   aplicarMedidas(corpo);
   pintarIcones(corpo);
@@ -4374,21 +4390,28 @@ function desenharNavPrefs() {
   const secoes = [...document.querySelectorAll('#prefs-conteudo .prefs-secao')];
   const atual = $('prefs-nav').querySelector('[aria-current="true"]')?.dataset.ir;
   $('prefs-nav').innerHTML = secoes.map((sec) => `<button type="button" data-ir="${sec.dataset.secao}"${sec.hidden ? ' hidden' : ''} aria-current="${sec.dataset.secao === (atual ?? secoes[0]?.dataset.secao)}"><b>${esc(sec.querySelector('h3')?.textContent ?? '')}</b><small>${esc(resumoDaSecao(sec.dataset.secao, p))}</small></button>`).join('');
+  mostrarSecaoPrefs();
 }
 $('prefs-nav').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ir]');
   if (!b) return;
   $('prefs-nav').querySelectorAll('[data-ir]').forEach((x) => x.setAttribute('aria-current', String(x === b)));
-  const sec = $(`ps-${b.dataset.ir}`);
-  if ($('prefs-conteudo').paginador) $('prefs-conteudo').paginador.irPara(sec); else sec?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  $('prefs-nav').querySelectorAll('[data-ir]').forEach((x) => x.setAttribute('aria-current', String(x === b)));
+  mostrarSecaoPrefs();
 });
-// Rolando o conteúdo: o menu marca a seção que está no topo.
-$('prefs-conteudo').addEventListener('scroll', () => {
-  const caixa = $('prefs-conteudo').getBoundingClientRect();
-  const sec = [...document.querySelectorAll('#prefs-conteudo .prefs-secao:not([hidden])')].find((x) => x.getBoundingClientRect().bottom > caixa.top + 40);
-  if (sec) $('prefs-nav').querySelectorAll('[data-ir]').forEach((x) => x.setAttribute('aria-current', String(x.dataset.ir === sec.dataset.secao)));
-}, { passive: true });
+// Uma seção por vez: a do menu. A busca só diminui o menu.
+function mostrarSecaoPrefs() {
+  const nav = $('prefs-nav');
+  let b = nav.querySelector('[aria-current="true"]:not([hidden])');
+  if (!b) {
+    b = nav.querySelector('[data-ir]:not([hidden])');
+    nav.querySelectorAll('[data-ir]').forEach((x) => x.setAttribute('aria-current', String(x === b)));
+  }
+  const conteudo = $('prefs-conteudo');
+  if (conteudo.dataset.secao === b?.dataset.ir) return; // salvar uma opção redesenha o menu: a página fica onde está
+  conteudo.dataset.secao = b?.dataset.ir ?? '';
+  for (const sec of conteudo.querySelectorAll('.prefs-secao')) sec.classList.toggle('prefs-outra', sec.dataset.secao !== b?.dataset.ir);
+  if (conteudo.paginador) { conteudo.paginador.pagina = 0; conteudo.paginador.pedir(); }
+}
 // Busca: mostra só as seções com a palavra (no título, nas opções ou nas notas), sem diferenciar acento.
 $('prefs-busca').addEventListener('input', () => {
   const q = semAcento($('prefs-busca').value.trim());
@@ -4400,7 +4423,6 @@ $('prefs-busca').addEventListener('input', () => {
   }
   $('prefs-nada').hidden = achou > 0;
   desenharNavPrefs();
-  $('prefs-conteudo').paginador?.mostrar(0);
 });
 prefsDialogo.addEventListener('close', () => {
   if (!$('prefs-busca').value) return;
@@ -4462,7 +4484,7 @@ function desenharPrioridade() {
       const na = escolhidos.includes(canal);
       return `<li data-canal="${esc(canal)}" class="${na ? 'na-lista' : ''}"><span class="prio-pos">${na ? escolhidos.indexOf(canal) + 1 : '–'}</span><span class="prio-canal" translate="no">${esc(canal)}${subs.has(canal) ? ' <small class="prio-sub">sub</small>' : ''}</span>
         ${na ? `<button type="button" class="botao-pequeno" data-prio="subir" aria-label="Subir ${esc(canal)}"${escolhidos.indexOf(canal) === 0 ? ' disabled' : ''}>↑</button><button type="button" class="botao-pequeno" data-prio="descer" aria-label="Descer ${esc(canal)}"${escolhidos.indexOf(canal) === escolhidos.length - 1 ? ' disabled' : ''}>↓</button><button type="button" class="botao-pequeno" data-prio="tirar">Tirar</button>` : '<button type="button" class="botao-pequeno" data-prio="pôr">Pôr na lista</button>'}</li>`;
-    }).join('') || '<li class="espera">O jogo ainda não mandou a lista de lives oficiais desta plataforma.</li>'}</ol>`;
+    }).join('') || '<li class="espera">A lista de lives ainda não chegou.</li>'}</ol>`;
 }
 $('prefs-prioridade').addEventListener('change', (e) => { if (e.target.id === 'prio-conta') { prioridadeConta = e.target.value; desenharPrioridade(); } });
 $('prefs-prioridade').addEventListener('click', async (e) => {
@@ -4523,10 +4545,10 @@ $('vinculo-ok').addEventListener('click', async () => {
 function desenharLivesDasContas() {
   const contas = dados?.livesContas ?? [];
   const caixa = $('lives-outras');
-  caixa.hidden = !contas.length;
+  porOculto(caixa, !contas.length);
   if (!contas.length) return;
   const ligadas = contas.filter((c) => c.ligada).length;
-  $('lives-outras-resumo').textContent = `${ligadas} de ${contas.length} ${contas.length === 1 ? 'conta' : 'contas'}`;
+  porTexto($('lives-outras-resumo'), `${ligadas} de ${contas.length} ${contas.length === 1 ? 'conta' : 'contas'}`);
   const linhaLugar = (l) => `<li><span class="lo-plat lo-${l.plataforma}">${l.plataforma === 'twitch' ? 'Twitch' : 'Kick'}</span>
     <span class="lo-canal" translate="no">${l.canal ? esc(l.canal) : l.espera ? `abre em ${l.espera.emS} s` : '—'}${l.sub ? ' <small class="prio-sub">sub</small>' : ''}</span>
     <span class="lo-num">${l.saldo != null ? `${num(l.saldo)}${l.saldoExato ? '' : '~'}` : '—'}</span>
@@ -4555,7 +4577,7 @@ $('lives-outras-lista').addEventListener('click', async (e) => {
     contaParaLigar = nick;
     const m = dados.livesMemoria;
     $('acl-nick').textContent = nick;
-    $('acl-memoria').textContent = m ? `as lives abertas usam uns ${num(m.abertasMB)} MB; esta conta soma uns ${num(m.porContaMB)} MB (4 lives), perto de ${num(m.abertasMB + m.porContaMB)} MB no total.` : 'cada live usa uns 250 MB.';
+    $('acl-memoria').textContent = m ? `esta conta soma uns ${num(m.porContaMB)} MB; o total fica perto de ${num(m.abertasMB + m.porContaMB)} MB.` : 'cada live usa uns 250 MB.';
     abrirDialogo($('aviso-conta-lives'));
     return;
   }
@@ -4598,12 +4620,3 @@ for (const c of document.querySelectorAll('dialog .caca-corpo, .registro-corpo, 
 window.paginar($('conta-detalhes'), { base: true, dentro: true });
 window.paginar($('visao-geral'), { aoMudar: () => aplicarMedidas($('visao-geral')) });
 window.paginar(document.querySelector('.coluna-lives'), { fixos: '.lives-cabeca', dentro: true, aoMudar: () => { ajustarVideos(); enviarLimitesDasLives(); } });
-// Preferências: o menu leva à página da seção; trocar de página marca no menu a primeira seção à mostra.
-const paginasPrefs = $('prefs-conteudo').paginador;
-if (paginasPrefs) {
-  const marcarNav = () => {
-    const sec = [...document.querySelectorAll('#prefs-conteudo .prefs-secao:not([hidden]):not(.pg-fora)')][0];
-    if (sec) $('prefs-nav').querySelectorAll('[data-ir]').forEach((x) => x.setAttribute('aria-current', String(x.dataset.ir === sec.dataset.secao)));
-  };
-  paginasPrefs.aoMudar = marcarNav;
-}

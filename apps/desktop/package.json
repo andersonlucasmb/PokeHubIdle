@@ -1,6 +1,6 @@
 {
   "name": "pokeidle-hub",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Hub não oficial do PokeIdle: contas sem navegador, Guardião, métricas e painel local. Sem ligação com o Pokeidle.io nem com a The Pokémon Company.",
   "author": "Anderson Lucas Moreira <andersonlucasmb@gmail.com>",
   "type": "module",
@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.0",
-    "@fontsource/pixelify-sans": "^5.3.0",
+    "@fontsource/jersey-15": "^5.3.1",
     "@jitl/quickjs-singlefile-mjs-release-sync": "0.32.0",
     "electron-updater": "^6.8.11",
     "quickjs-emscripten-core": "0.32.0",

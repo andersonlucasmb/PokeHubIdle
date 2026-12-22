@@ -92,6 +92,9 @@ const CONFERIR = `
     const s = getComputedStyle(el);
     if ((s.overflowX === 'auto' || s.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2) problemas.push({ tipo: 'rolagem de lado', el: caminho(el), conteudo: el.scrollWidth, cabe: el.clientWidth });
     if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) problemas.push({ tipo: 'rolagem', el: caminho(el), conteudo: el.scrollHeight, cabe: el.clientHeight });
+    const coluna = el.closest('.coluna-conta, .coluna-lives');
+    if (coluna && el !== coluna && !el.closest('.visor-feed') && !flutua(el) && r.right > coluna.getBoundingClientRect().right + 1) problemas.push({ tipo: 'sai do painel', el: caminho(el) });
+    if (el.children.length && s.overflowY === 'hidden' && el.scrollHeight > el.clientHeight + 3 && !el.matches('.visor-feed, .visor, .paginado, .mini-visor, .abas-linha, dialog') && r.height > 0) problemas.push({ tipo: 'quadro cortado', el: caminho(el), conteudo: el.scrollHeight, cabe: el.clientHeight });
     const temTexto = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     if (temTexto && el.scrollWidth > el.clientWidth + 2 && (s.overflow === 'hidden' || s.overflowX === 'hidden' || s.overflowX === 'clip')) {
       problemas.push({ tipo: s.textOverflow === 'ellipsis' ? 'texto com reticências' : 'texto cortado', el: caminho(el), texto: el.textContent.trim().slice(0, 60) });

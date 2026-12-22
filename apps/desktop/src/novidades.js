@@ -5,6 +5,17 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.5.0', data: '2026-12-22',
+    itens: [
+      'Visual retrô refeito em todas as telas: xadrez e madeira de volta ao lugar, cada assunto no seu quadro, menos texto e letra pixelada mais fácil de ler. O seu tema continua o mesmo que você escolheu.',
+      'Páginas refeitas: título não fica mais sozinho no fim, a janela não muda de tamanho ao trocar de aba e a página não pula quando um número atualiza.',
+      'Tabelas: clique no título da coluna para ordenar. O filtro só aparece quando a lista é grande.',
+      'Preferências: uma seção por vez. A explicação de cada tela ficou no botão i, e os avisos de risco continuam à vista.',
+      'Corrigido: em Reabastecer, Mercado, Loja e Simulador, 1.000.000 com pontos era lido como 1. Se o número não dá para ler, o hub mantém o que estava salvo e avisa.',
+      'Corrigido: tirar uma regra do Reabastecer apagava outra no lugar, e na Loja dava para mudar a quantidade entre Comprar e Confirmar.',
+    ],
+  },
+  {
     versao: '1.4.0', data: '2026-12-22',
     itens: [
       'Compra automática no Mercado: crie regras com o item ou o pokémon (shiny, P5 ou por nota), o preço máximo, a quantidade e a conta, e o hub compra quando aparecer. Fica em Mercado > Compra automática.',

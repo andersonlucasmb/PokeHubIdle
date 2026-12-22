@@ -21,10 +21,10 @@ addMapping('Sans', 0, 0, 'Sans'); addMapping('Sans', 1, 0, 'Sans-B'); addMapping
 
 L, A = landscape(A4)
 MARGEM = 36
-TINTA = HexColor('#1f2a2c')
-SUAVE = HexColor('#5b6b6e')
-DESTAQUE = HexColor('#b5651d')
-FUNDO_FAIXA = HexColor('#f3ede4')
+TINTA = HexColor('#1b2036')
+SUAVE = HexColor('#5a607c')
+DESTAQUE = HexColor('#8a3f30')
+FUNDO_FAIXA = HexColor('#eef0f8')
 
 corpo = ParagraphStyle('corpo', fontName='Sans', fontSize=10.5, leading=15, textColor=TINTA)
 passo = ParagraphStyle('passo', parent=corpo, leftIndent=16, bulletIndent=0, spaceAfter=5)
@@ -68,7 +68,7 @@ def secao(titulo, subtitulo, imagem, passos, obs=None):
     alt_img = larg_img * 768 / 1366
     topo = A - 84
     c.drawImage(f'{PRINTS}/1366x768-{imagem}.png', MARGEM, topo - alt_img, larg_img, alt_img)
-    c.setStrokeColor(HexColor('#c9c2b6'))
+    c.setStrokeColor(HexColor('#c3c8dc'))
     c.rect(MARGEM, topo - alt_img, larg_img, alt_img, stroke=1, fill=0)
     x = MARGEM + larg_img + 22
     y = texto(passos, x, topo, L - x - MARGEM)
@@ -79,16 +79,16 @@ def secao(titulo, subtitulo, imagem, passos, obs=None):
 
 
 # ---------- capa ----------
-c.setFillColor(HexColor('#22383b'))
+c.setFillColor(HexColor('#0f1326'))
 c.rect(0, 0, L, A, stroke=0, fill=1)
-c.setFillColor(HexColor('#f2b632'))
+c.setFillColor(HexColor('#ffcb5c'))
 c.setFont('Sans-B', 40)
 c.drawString(MARGEM + 10, A - 150, 'PokeHubIdle')
-c.setFillColor(HexColor('#e9efe6'))
+c.setFillColor(HexColor('#f5f2ea'))
 c.setFont('Sans', 18)
 c.drawString(MARGEM + 10, A - 185, 'Tutorial: como instalar e usar, passo a passo')
 c.drawImage(f'{PRINTS}/1366x768-principal.png', L - MARGEM - 410, 70, 410, 410 * 768 / 1366)
-capa = ParagraphStyle('capa', parent=corpo, textColor=HexColor('#cfdad6'), fontSize=11, leading=16)
+capa = ParagraphStyle('capa', parent=corpo, textColor=HexColor('#bdc3de'), fontSize=11, leading=16)
 texto([
     'Mantém as suas contas do PokeIdle caçando sem abrir o jogo no navegador, mostra onde caçar, '
     'acompanha conta, finanças, mercado e lives, e muda as automações do próprio jogo.',
@@ -147,7 +147,7 @@ secao('2. A barra lateral', 'Tudo o que o hub faz, em grupos, sempre à vista', 
     'Em janela larga ela mostra os nomes; o botão do topo recolhe para só os ícones (cada ícone abre a lista do grupo ao lado).',
     'Atalhos: Ctrl 1 a 4 (contas), Ctrl G (visão geral), Ctrl J (jogo), Ctrl H (Onde caçar), Ctrl K (Conta), '
     'Ctrl L (Atividade), F1 (lista de atalhos).',
-    'Em <b>Hub › Novidades</b> você revê o que mudou em cada versão. O que não cabe na janela vira páginas: use <b>‹ Anterior</b> e <b>Próxima ›</b>.',
+    'Em <b>Hub › Novidades</b> você revê o que mudou em cada versão. O que não cabe na janela vira páginas: use as setas <b>‹ ›</b> embaixo ou a roda do mouse.',
 ])
 
 secao('3. Visão geral das contas', 'As contas lado a lado (Ctrl G)', 'visao-geral', [
@@ -160,14 +160,14 @@ secao('3. Visão geral das contas', 'As contas lado a lado (Ctrl G)', 'visao-ger
 secao('4. Onde caçar', 'As hunts liberadas em ordem de XP/h, ouro/h ou shiny/h', 'caca-xp', [
     'Escolha o pokémon no topo (por padrão, o que está caçando agora).',
     'Troque a ordem em <b>XP/h, Ouro/h, Shiny/h</b> ou <b>Outland</b>.',
-    'O quadro claro compara a hunt de agora com a melhor da lista.',
+    'O resumo no alto compara a hunt de agora com a melhor da lista.',
     'A coluna <b>Risco</b> avisa se o pokémon apanha demais ou desmaia naquela hunt.',
     'Aperte <b>Ir</b> para levar a conta para a hunt. A troca é sempre você quem faz.',
 ], 'Os números são sem bônus (VIP, lives, boosts): eles multiplicam todas as hunts por igual e não mudam a ordem.')
 
 secao('5. Farmar na Outland', 'Drops raros: Boss Token, fragmentos e ossos', 'caca-outland', [
     'No Onde caçar, aperte <b>Outland</b>.',
-    'O quadro mostra a sua Outland (o degrau e o multiplicador) e se o seu nível já libera a próxima.',
+    'O resumo mostra a sua Outland (o degrau e o multiplicador) e se o seu nível já libera a próxima.',
     'A lista vem na ordem dos abates por hora: na Outland, quem mata mais rápido acha mais drops raros.',
     'Para subir de degrau, troque no seletor da Outland, no Mapa do jogo.',
 ])
@@ -175,12 +175,12 @@ secao('5. Farmar na Outland', 'Drops raros: Boss Token, fragmentos e ossos', 'ca
 secao('6. Conta', 'Resumo, XP, capturas, estoque e bolsa', 'conta-capturas', [
     'Abra <b>Sua conta</b> na barra lateral ou aperte Ctrl K.',
     '<b>Capturas</b> lista o que a conta pegou, com a nota, a chance de captura e de shiny agora (com os bônus).',
-    '<b>Poções e bolas</b> mostra quanto tempo duram, e o botão <b>Comprar agora</b> na loja de ouro.',
+    '<b>Poções e bolas</b> mostra quanto tempo duram, e o botão <b>Comprar</b> na loja de ouro.',
     '<b>Bolsa</b> mostra quanto vale o que você tem, pela média do mercado. <b>Histórico</b> mostra 7, 30 ou 90 dias.',
 ])
 
 secao('7. Planejar nível e meta de ouro', 'Quando a conta chega no nível e no ouro que você quer', 'conta-plano-ouro', [
-    'Na janela da conta, aba <b>Resumo</b>, passe as páginas (Próxima ›) até <b>Planejar nível e ouro</b>.',
+    'Na janela da conta, aba <b>Resumo</b>, passe as páginas (›) até <b>Planejar nível e ouro</b>.',
     'Digite o nível que quer alcançar: o hub mostra quanto XP falta e em quanto tempo, no ritmo de agora.',
     'Em <b>Ouro até</b>, digite quanto ouro quer ter.',
     'O hub calcula pelo lucro por hora de agora: o ouro da caça menos o que você gasta em poções, revives e bolas.',
@@ -279,13 +279,13 @@ secao('19. Diamantes do Discord', 'Resgatar o código do servidor oficial', 'con
 
 secao('20. Votar no IdleHub', 'A página de voto já ligada à conta certa', 'voto', [
     'Abra <b>Votar</b> na barra lateral. Cada conta mostra quando o voto libera.',
-    'Aperte <b>Abrir o voto desta conta</b>: a página abre numa janela do hub, com o login daquela conta.',
+    'Aperte <b>Abrir o voto</b>: a página abre numa janela do hub, com o login daquela conta.',
     'O nick já vem copiado: cole na página e vote.',
     'Prefere o seu navegador? Use <b>No navegador</b>.',
 ], 'O hub não preenche nada nem vota por você.')
 
 secao('21. Preferências', 'Idioma, temas, avisos, compras e ícones', 'prefs', [
-    'Abra <b>Hub › Preferências</b>.',
+    'Abra <b>Hub › Preferências</b> e escolha a seção na lista da esquerda.',
     'Em <b>Aparência</b>, escolha o idioma (português, inglês ou espanhol) e o tema de cor.',
     '<b>Ícones de reserva</b> (ligado): só quando o ícone do jogo não carrega, o hub usa o sprite do PokeAPI.',
     'Ligue ou desligue os avisos, o Discord e o Telegram, as compras em Gemas e o ícone na bandeja.',
@@ -320,7 +320,7 @@ for a, b in linhas:
     c.drawString(MARGEM, y, a)
     c.setFont('Sans', 11)
     c.drawString(MARGEM + 300, y, b)
-    c.setStrokeColor(HexColor('#e2dccf'))
+    c.setStrokeColor(HexColor('#dde1ee'))
     c.line(MARGEM, y - 9, L - MARGEM, y - 9)
     y -= 34
 y -= 10

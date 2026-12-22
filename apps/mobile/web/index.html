@@ -27,23 +27,24 @@
   <main>
     <section id="aba-contas" class="aba" aria-labelledby="t-contas">
       <div class="coluna-contas">
-      <div class="titulo-secao">
+      <div class="quadro">
+      <div class="titulo-secao faixa">
         <h2 id="t-contas">Contas</h2>
         <span id="contagem" class="discreto"></span>
         <button id="online-contas" type="button" class="online-contas" hidden></button>
       </div>
       <dl id="contas-visor" class="visor" aria-label="Resumo das contas" hidden></dl>
+      </div>
       <ul id="contas-atencao" class="alertas" aria-label="Precisa de você"></ul>
       <ul id="contas" class="contas"></ul>
-      <p id="sem-contas" class="vazio" hidden><img src="logo.svg" alt="" width="104" height="88">Nenhuma conta ainda. Feche o hub do PC antes de entrar: cada conta aceita uma conexão só.</p>
+      <p id="sem-contas" class="vazio" hidden><img src="logo.svg" alt="" width="104" height="88">Nenhuma conta ainda. Feche o hub do PC antes de entrar.</p>
       <div class="botoes contas-acoes">
         <button id="adicionar" type="button" class="principal">Adicionar conta</button>
         <button id="todas-leves" type="button" hidden>Todas na conexão leve</button>
       </div>
 
-      <details id="bloco-atividade">
+      <details id="bloco-atividade" class="quadro">
         <summary>Atividade <span id="atividade-novos" class="selo" hidden></span></summary>
-        <p class="discreto">Os últimos 60 avisos, inclusive os que não chegaram como notificação.</p>
         <p id="atividade-filtro" class="dica-linha" hidden></p>
         <ol id="atividade-lista" class="atividade"></ol>
       </details>
@@ -51,8 +52,9 @@
     </section>
 
     <section id="aba-cacar" class="aba" aria-labelledby="t-cacar" hidden>
-      <h2 id="t-cacar">Onde caçar</h2>
-      <p class="discreto">Compara as hunts liberadas com o pokémon ativo, o Tipo do dia e a Prey da conta. A troca só acontece com o seu toque em Ir.</p>
+      <div class="quadro">
+      <h2 id="t-cacar" class="faixa">Onde caçar</h2>
+      <p class="discreto">A troca só acontece quando você toca em Ir.</p>
       <div class="campos">
         <label>Conta <select id="cacar-conta"></select></label>
         <div class="segmentos" role="radiogroup" aria-label="Ordenar por">
@@ -66,10 +68,11 @@
       <p id="cacar-estado" class="discreto"></p>
       <dl id="cacar-outland" class="visor mini" hidden></dl>
       <ol id="cacar-lista" class="hunts"></ol>
+      </div>
 
-      <details id="bloco-farm">
+      <details id="bloco-farm" class="quadro">
         <summary>Meus pokémons para farm</summary>
-        <p class="discreto">Para o pokémon que está caçando, os da equipe e os de maior nível (até 20): a melhor hunt liberada em XP/h e em ouro/h, pela mesma conta do Onde caçar. Leva alguns segundos. Para trocar de pokémon, use o jogo.</p>
+        <p class="discreto">A melhor hunt para até 20 pokémon seus. Leva alguns segundos.</p>
         <div class="campos dois">
           <label>Ordem <select id="farm-ordem"><option value="xp">XP por hora</option><option value="ouro">Ouro por hora</option></select></label>
           <label>Elemento <select id="farm-tipo"><option value="">Todos</option></select></label>
@@ -82,12 +85,12 @@
 
     <section id="aba-lives" class="aba" aria-labelledby="t-lives" hidden>
       <h2 id="t-lives" class="oculto">Lives</h2>
-      <section id="bloco-lives" class="bloco-lives">
-      <h2 class="sub">Lives (Twitch e Kick)</h2>
-      <p class="discreto">Players de verdade, mudos, atrás da tela do app, com as lives oficiais ao vivo. Cada live gasta dados e bateria: no 4G, prefira 1 lugar e 160p. Entre na Twitch e na Kick com a conta vinculada à principal. Resgatar recompensas é sempre você.</p>
+      <section id="bloco-lives" class="bloco-lives quadro">
+      <h2 class="faixa">Lives (Twitch e Kick)</h2>
+      <p class="discreto">Cada live gasta dados e bateria: no 4G, prefira 1 lugar e 160p. Use a Twitch e a Kick vinculadas à principal. Resgatar é com você.</p>
       <label class="linha alternar"><input type="checkbox" id="lives-ligado"> Lives ligadas</label>
       <label class="linha alternar"><input type="checkbox" id="lives-bau"> Pegar o baú de bônus da Twitch</label>
-      <label class="linha alternar"><input type="checkbox" id="lives-fechar-chat"> Fechar o chat entre as leituras (esquenta menos; o baú pode atrasar até 5 min)</label>
+      <label class="linha alternar"><input type="checkbox" id="lives-fechar-chat"> Fechar o chat entre leituras (o baú atrasa até 5 min)</label>
       <div class="botoes">
         <button id="lives-entrar-twitch" type="button">Entrar na Twitch</button>
         <button id="lives-entrar-kick" type="button">Entrar na Kick</button>
@@ -98,10 +101,10 @@
       <ul id="lives-lugares" class="regras"></ul>
       <details id="bloco-lives-contas">
         <summary>Lives nas outras contas <small class="resumo-secao" id="lives-contas-resumo"></small></summary>
-        <p class="discreto">No celular são 4 lives no total. Ligue numa conta, entre na Twitch e na Kick dela (login separado) e escolha, em cada lugar acima, de qual conta é a live. Um canal nunca fica em duas contas suas ao mesmo tempo, a não ser que você libere.</p>
+        <p class="discreto">Até 4 lives no total. Ligue a conta, entre na Twitch e na Kick dela e escolha a conta em cada lugar acima.</p>
         <p id="lives-perfis" class="dica" hidden></p>
         <ul id="lives-contas" class="regras"></ul>
-        <label class="linha alternar"><input type="checkbox" id="lives-mesmo-canal"> Deixar duas contas minhas no mesmo canal</label>
+        <label class="linha alternar"><input type="checkbox" id="lives-mesmo-canal"> Duas contas no mesmo canal</label>
       </details>
       <details id="bloco-pontos">
         <summary>Pontos por dia</summary>
@@ -116,16 +119,18 @@
         <dl id="pontos-totais" class="visor mini"></dl>
         <div id="pontos-barras" class="pontos-barras" aria-hidden="true"></div>
         <ul id="pontos-canais" class="historico"></ul>
-        <p class="discreto">Os pontos que o saldo do chat subiu com o app tocando a live (resgates não descontam). A meta é o saldo que você quer juntar no canal; o app só mostra quanto falta, resgatar é sempre você.</p>
+        <p class="discreto">Resgates não descontam. A meta é o saldo que você quer juntar no canal.</p>
       </details>
       </section>
     </section>
 
     <section id="aba-ajustes" class="aba" aria-labelledby="t-ajustes" hidden>
       <h2 id="t-ajustes" class="oculto">Ajustes</h2>
-      <details id="bloco-reab" open>
+      <section class="quadro">
+      <h3 class="grupo-ajustes faixa">Jogo</h3>
+      <details id="bloco-reab">
         <summary>Reabastecer <small class="resumo-secao" data-resumo="reab"></small></summary>
-        <p class="discreto">Compra com ouro quando o estoque passa do limite. Regras e limites valem para todas as contas; cada conta liga o seu. Diamantes e gemas nunca são gastos.</p>
+        <p class="discreto">Compra só com ouro, nunca com diamantes ou gemas. As regras valem para todas as contas; ligue em cada uma.</p>
         <label class="linha">Conta <select id="reab-conta"></select></label>
         <label class="linha alternar"><input type="checkbox" id="reab-ligado"> Ligado nesta conta</label>
         <div class="campos dois">
@@ -140,8 +145,32 @@
         <p id="reab-situacao" class="discreto"></p>
         <ol id="reab-historico" class="historico"></ol>
       </details>
-
-
+      <details id="bloco-avisos">
+        <summary>Avisos <small class="resumo-secao" data-resumo="avisos"></small></summary>
+        <label class="linha alternar"><input type="checkbox" id="avisos-ligado"> Avisar no celular</label>
+        <ul id="avisos-tipos" class="opcoes"></ul>
+        <label class="linha alternar"><input type="checkbox" id="volta-hunt"> Depois do nocaute, curar e voltar à hunt sozinho</label>
+      </details>
+      <details id="bloco-drops">
+        <summary>Drops raros <small class="resumo-secao" data-resumo="drops"></small></summary>
+        <p class="discreto">Desmarque os que não quer. Precisa do aviso Drop raro ligado.</p>
+        <ul id="drops-lista" class="opcoes"></ul>
+        <div class="botoes"><button id="drops-todos" type="button" class="pequeno">Marcar todos</button><button id="drops-nenhum" type="button" class="pequeno">Desmarcar todos</button></div>
+      </details>
+      <details id="bloco-economia">
+        <summary>Economia <small class="resumo-secao" data-resumo="economia"></small></summary>
+        <p class="discreto">Gasta menos bateria e esquenta menos.</p>
+        <p class="linha">Ver o jogo abre em</p>
+        <div class="segmentos" role="radiogroup" aria-label="Ver o jogo abre em" id="eco-modo">
+          <button type="button" role="radio" data-modo="ultra" aria-checked="true">ULTRA</button>
+          <button type="button" role="radio" data-modo="economia" aria-checked="false">Economia</button>
+          <button type="button" role="radio" data-modo="jogo" aria-checked="false">Normal</button>
+        </div>
+        <label class="linha alternar"><input type="checkbox" id="eco-servidor"> Economia na conexão leve</label>
+      </details>
+      </section>
+      <section class="quadro">
+      <h3 class="grupo-ajustes faixa">App</h3>
       <details id="bloco-aparencia">
       <summary>Aparência <small class="resumo-secao" data-resumo="aparencia"></small></summary>
       <label class="linha">Idioma
@@ -151,46 +180,30 @@
       <fieldset class="temas">
         <legend>Tema</legend>
         <div class="temas-grade" role="radiogroup" aria-label="Tema" id="tema">
-          <button type="button" class="tema-op tema-auto" role="radio" data-tema="auto" aria-checked="false">Automático (claro ou escuro, como o aparelho)<span class="tema-cores tc-auto" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
-          <button type="button" class="tema-op" role="radio" data-tema="pokeidle" aria-checked="false">PokeIdle<span class="tema-cores tc-pokeidle" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
-          <button type="button" class="tema-op" role="radio" data-tema="pokeidle-escuro" aria-checked="false">PokeIdle escuro<span class="tema-cores tc-pokeidle-escuro" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op tema-auto" role="radio" data-tema="auto" aria-checked="false">Automático<span class="tema-cores tc-auto" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" role="radio" data-tema="pokeidle" aria-checked="false">PokeIdle<span class="tema-cores tc-pokeidle" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" role="radio" data-tema="pokeidle-escuro" aria-checked="false">PokeIdle escuro<span class="tema-cores tc-pokeidle-escuro" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
           <button type="button" class="tema-op" role="radio" data-tema="atual" aria-checked="false">Clássico<span class="tema-cores tc-atual" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
-          <button type="button" class="tema-op" role="radio" data-tema="campeonato" aria-checked="false">Campeonato<span class="tema-cores tc-campeonato" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
-          <button type="button" class="tema-op" role="radio" data-tema="mistica" aria-checked="false">Mística<span class="tema-cores tc-mistica" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
-          <button type="button" class="tema-op" role="radio" data-tema="pokebola" aria-checked="false">Pokébola<span class="tema-cores tc-pokebola" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
-          <button type="button" class="tema-op" role="radio" data-tema="rotom-neon" aria-checked="false"><span translate="no">Rotom Neon</span><span class="tema-cores tc-rotom-neon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" role="radio" data-tema="campeonato" aria-checked="false">Campeonato<span class="tema-cores tc-campeonato" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" role="radio" data-tema="mistica" aria-checked="false">Mística<span class="tema-cores tc-mistica" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" role="radio" data-tema="pokebola" aria-checked="false">Pokébola<span class="tema-cores tc-pokebola" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" role="radio" data-tema="rotom-neon" aria-checked="false"><span translate="no">Rotom Neon</span><span class="tema-cores tc-rotom-neon" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
         </div>
       </fieldset>
       </details>
-
-      <details id="bloco-economia">
-        <summary>Economia <small class="resumo-secao" data-resumo="economia"></small></summary>
-        <p class="discreto">Modos do próprio jogo. Gastam menos bateria e esquentam menos.</p>
-        <p class="linha">Ver o jogo abre em</p>
-        <div class="segmentos" role="radiogroup" aria-label="Ver o jogo abre em" id="eco-modo">
-          <button type="button" role="radio" data-modo="ultra" aria-checked="true">ULTRA</button>
-          <button type="button" role="radio" data-modo="economia" aria-checked="false">Economia</button>
-          <button type="button" role="radio" data-modo="jogo" aria-checked="false">Normal</button>
-        </div>
-        <label class="linha alternar"><input type="checkbox" id="eco-servidor"> Economia na conexão leve</label>
-      </details>
-
       <details id="bloco-cartao">
         <summary>Cartão da conta <small class="resumo-secao" data-resumo="cartao"></small></summary>
-        <p class="discreto">O que aparece no cartão de cada conta.</p>
         <ul id="cartao-campos" class="opcoes"></ul>
       </details>
-
-      <details id="bloco-drops">
-        <summary>Drops raros <small class="resumo-secao" data-resumo="drops"></small></summary>
-        <p class="discreto">A lista é a do jogo. Desmarque os que você não quer como aviso (o tipo "Drop raro" em Avisos precisa estar ligado).</p>
-        <ul id="drops-lista" class="opcoes"></ul>
-        <div class="botoes"><button id="drops-todos" type="button" class="pequeno">Marcar todos</button><button id="drops-nenhum" type="button" class="pequeno">Desmarcar todos</button></div>
+      <details id="bloco-tela">
+        <summary>Tela apagada <small class="resumo-secao" data-resumo="tela"></small></summary>
+        <p class="discreto">Para o Android não fechar o app:</p>
+        <ul id="ajustes" class="ajustes"></ul>
+        <p id="vpn-estado" class="discreto"></p>
       </details>
-
       <details id="bloco-medicao">
         <summary>Medição (bateria e dados) <small class="resumo-secao" data-resumo="medicao"></small></summary>
-        <p class="discreto">Para o teste da noite: aperte Começar, apague a tela e deixe o celular fora da tomada. De manhã, abra aqui e veja os números. A bateria só conta o tempo fora da tomada.</p>
+        <p class="discreto">Aperte Começar, apague a tela e deixe o celular fora da tomada (na tomada, a bateria não conta). De manhã, veja os números aqui.</p>
         <dl id="medicao-numeros" class="numeros"></dl>
         <p id="medicao-detalhe" class="discreto"></p>
         <p id="medicao-agora" class="discreto"></p>
@@ -199,53 +212,22 @@
           <button id="medicao-parar" type="button" hidden>Parar</button>
         </div>
       </details>
-
-      <details id="bloco-avisos">
-        <summary>Avisos <small class="resumo-secao" data-resumo="avisos"></small></summary>
-        <label class="linha alternar"><input type="checkbox" id="avisos-ligado"> Avisar no celular</label>
-        <ul id="avisos-tipos" class="opcoes"></ul>
-        <label class="linha alternar"><input type="checkbox" id="volta-hunt"> Depois do nocaute, curar e voltar à hunt sozinho</label>
-      </details>
-
-      <details id="bloco-tela" open>
-        <summary>Tela apagada <small class="resumo-secao" data-resumo="tela"></small></summary>
-        <p class="discreto">Para o Android não fechar o app com a tela apagada:</p>
-        <ul id="ajustes" class="ajustes"></ul>
-        <p id="vpn-estado" class="discreto"></p>
-      </details>
-
       <details id="bloco-backup">
         <summary>Backup</summary>
-        <p class="discreto">Guarda o reabastecer e os avisos num arquivo em Downloads/PokeHubIdle. A sessão das contas não vai junto: no aparelho novo, entre de novo em cada conta. Também aceita os arquivos reabastecer.json e preferencias.json da pasta dados do hub do PC.</p>
+        <p class="discreto">Salva o reabastecer e os avisos em Downloads/PokeHubIdle. As contas não vão junto: no aparelho novo, entre de novo em cada uma. Importar também aceita reabastecer.json e preferencias.json do PC.</p>
         <div class="botoes">
           <button id="backup-exportar" type="button">Exportar</button>
           <label class="botao-arquivo">Importar<input id="backup-importar" type="file" accept=".json,application/json"></label>
         </div>
       </details>
-      <details id="bloco-apoie">
-        <summary>Apoie o PokeHubIdle</summary>
-        <div class="apoie">
-          <p>O PokeHubIdle é gratuito e feito por um jogador, nas horas vagas. Se ele te poupa tempo no jogo, considere apoiar o projeto: qualquer doação é bem-vinda e ajuda a manter as atualizações.</p>
-          <p class="discreto">Aponte a câmera do app do seu banco para o QR Code ou copie o código. Você escolhe o valor.</p>
-          <img class="apoie-qr" src="apoie-pix.svg" width="200" height="200" alt="QR Code do Pix para apoiar o PokeHubIdle">
-          <p class="apoie-dado">Recebe <b translate="no">Anderson Lucas Moreira</b></p>
-          <p class="apoie-dado">Chave Pix (e-mail) <b class="apoie-chave" id="apoie-chave" translate="no"></b></p>
-          <div class="botoes">
-            <button id="apoie-copiar-codigo" type="button" class="principal">Copiar Pix copia e cola</button>
-            <button id="apoie-copiar-chave" type="button">Copiar a chave</button>
-          </div>
-          <p class="discreto">Confira o nome de quem recebe no app do banco antes de confirmar. Doar não muda nada no app: todas as funções continuam liberadas para todo mundo.</p>
-          <h3>Ainda não joga o PokeIdle?</h3>
-          <p class="discreto">Crie a sua conta pelo link de indicação do autor do app. É outra forma de apoiar, sem gastar nada.</p>
-          <p class="apoie-chave" translate="no">https://pokeidle.io/?ref=HAJ4EJQ</p>
-          <div class="botoes">
-            <button id="apoie-copiar-ref" type="button">Copiar o link</button>
-            <button id="apoie-abrir-ref" type="button">Abrir no navegador</button>
-          </div>
-          <p id="apoie-estado" class="discreto" role="status" aria-live="polite"></p>
-        </div>
+      </section>
+      <section class="quadro">
+      <h3 class="grupo-ajustes faixa">Ajuda</h3>
+      <details id="bloco-regras">
+        <summary>Regras do jogo <small class="resumo-secao" data-resumo="regras"></small></summary>
+        <ul id="regras-ajustes" class="regras-lista"></ul>
+        <button id="regras-ver" type="button">Ver as regras</button>
       </details>
-
       <details id="bloco-versao">
         <summary>Versão e novidades <small class="resumo-secao" data-resumo="versao"></small></summary>
         <div id="versao-estado" class="dica-linha"></div>
@@ -256,25 +238,42 @@
         </div>
         <ul id="novidades-lista" class="novidades"></ul>
       </details>
-
-      <details id="bloco-regras">
-        <summary>Regras do jogo <small class="resumo-secao" data-resumo="regras"></small></summary>
-        <ul id="regras-ajustes" class="regras-lista"></ul>
-        <button id="regras-ver" type="button">Ver a tela das regras</button>
-      </details>
-
       <details id="bloco-relatorio">
         <summary>Relatar um problema</summary>
-        <p class="discreto">Monta um relatório em texto com a versão, o aparelho, a situação das contas e as últimas linhas do registro, para anexar num problema no GitHub. Sessões, senhas, e-mails e nicks ficam de fora. Confira o texto antes de salvar; o app não envia nada sozinho.</p>
+        <p class="discreto">Monta um texto para você anexar no GitHub. Sessões, senhas, e-mails e nicks ficam de fora. O app não envia nada sozinho.</p>
         <button id="relatorio-montar" type="button">Montar o relatório</button>
         <pre id="relatorio-texto" class="relatorio" translate="no" hidden></pre>
         <button id="relatorio-salvar" type="button" class="principal" hidden>Salvar em Downloads</button>
       </details>
-
       <details id="bloco-registro">
         <summary>Registro</summary>
         <ol id="registro" class="registro" translate="no"></ol>
       </details>
+      <details id="bloco-apoie">
+        <summary>Apoie o PokeHubIdle</summary>
+        <div class="apoie">
+          <p>O PokeHubIdle é gratuito e feito por um jogador. Se ele te ajuda, qualquer doação é bem-vinda.</p>
+          <p class="discreto">Leia o QR Code no app do banco ou copie o código. Você escolhe o valor.</p>
+          <img class="apoie-qr" src="apoie-pix.svg" width="200" height="200" alt="QR Code do Pix para apoiar o PokeHubIdle">
+          <p class="apoie-dado">Recebe <b translate="no">Anderson Lucas Moreira</b></p>
+          <p class="apoie-dado">Chave Pix (e-mail) <b class="apoie-chave" id="apoie-chave" translate="no"></b></p>
+          <div class="botoes">
+            <button id="apoie-copiar-codigo" type="button" class="principal">Copiar Pix copia e cola</button>
+            <button id="apoie-copiar-chave" type="button">Copiar a chave</button>
+          </div>
+          <p class="discreto">Confira o nome de quem recebe antes de confirmar. Doar não libera nada a mais.</p>
+          <h3>Ainda não joga o PokeIdle?</h3>
+          <p class="discreto">Crie a conta pelo link de indicação do autor e apoie sem gastar.</p>
+          <p class="apoie-chave" translate="no">https://pokeidle.io/?ref=HAJ4EJQ</p>
+          <div class="botoes">
+            <button id="apoie-copiar-ref" type="button">Copiar o link</button>
+            <button id="apoie-abrir-ref" type="button">Abrir no navegador</button>
+          </div>
+          <p id="apoie-estado" class="discreto" role="status" aria-live="polite"></p>
+        </div>
+      </details>
+      </section>
+
       <p class="rodape"><img src="logo.svg" alt="" width="52" height="44"><span id="versao" translate="no"></span></p>
     </section>
 
@@ -289,7 +288,7 @@
 
   <dialog id="dialogo-conta" aria-labelledby="conta-titulo">
     <form method="dialog">
-      <h2 id="conta-titulo" translate="no"></h2>
+      <h2 tabindex="-1" autofocus id="conta-titulo" translate="no"></h2>
       <h3>Caça ao vivo</h3>
       <dl id="conta-ao-vivo" class="visor mini"></dl>
       <dl id="conta-ritmo" class="visor mini"></dl>
@@ -309,7 +308,7 @@
       </label>
       <label class="linha alternar"><input type="checkbox" id="auto-pocao"> Poção automática</label>
       <label class="linha alternar"><input type="checkbox" id="auto-revive"> Revive automático</label>
-      <button id="auto-todas" type="button">Aplicar em todas as contas</button>
+      <button id="auto-todas" type="button">Copiar para as outras contas</button>
       <p id="auto-estado" class="discreto"></p>
       <div class="botoes">
         <button id="conta-onde" type="button" class="ambar">Onde caçar?</button>
@@ -321,7 +320,7 @@
 
   <dialog id="dialogo-novidades" aria-labelledby="novidades-titulo">
     <form method="dialog">
-      <h2 id="novidades-titulo">Novidades</h2>
+      <h2 tabindex="-1" autofocus id="novidades-titulo">Novidades</h2>
       <ul id="novidades-agora" class="novidades"></ul>
       <button type="submit" value="fechar" class="principal">Entendi</button>
     </form>
@@ -329,8 +328,8 @@
 
   <dialog id="dialogo-regras" aria-labelledby="regras-titulo">
     <form method="dialog">
-      <h2 id="regras-titulo">Antes de começar: as regras do jogo</h2>
-      <p class="discreto">O PokeHubIdle usa as suas contas do PokeIdle do jeito que os Termos do jogo permitem. O resumo (vale sempre o que está nos Termos):</p>
+      <h2 tabindex="-1" autofocus id="regras-titulo">Regras do jogo</h2>
+      <p class="discreto">Resumo dos Termos do jogo (vale o que está nos Termos):</p>
       <ul id="regras-lista" class="regras-lista"></ul>
       <label class="linha alternar"><input type="checkbox" id="regras-li"> Li e entendi</label>
       <button type="submit" value="ok" id="regras-ok" class="principal" disabled>Continuar</button>
@@ -339,9 +338,9 @@
 
   <dialog id="dialogo-vinculo" aria-labelledby="vinculo-titulo">
     <form method="dialog">
-      <h2 id="vinculo-titulo">Adicionar conta</h2>
+      <h2 tabindex="-1" autofocus id="vinculo-titulo">Adicionar conta</h2>
       <ul class="regras-lista">
-        <li><b>Grupo de Vínculo</b><span>As suas contas estão declaradas no Grupo de Vínculo do jogo (com o código do e-mail)?</span></li>
+        <li><b>Grupo de Vínculo</b><span>Declare as suas contas no jogo, com o código do e-mail.</span></li>
         <li><b>Até 4 contas no total</b><span id="vinculo-total">Somando o celular e o PC.</span></li>
       </ul>
       <label class="linha alternar"><input type="checkbox" id="vinculo-sim"> Sim, as minhas contas estão no Grupo de Vínculo</label>
@@ -354,20 +353,20 @@
 
   <dialog id="dialogo-online" aria-labelledby="online-titulo">
     <form method="dialog">
-      <h2 id="online-titulo">Treinadores online</h2>
+      <h2 tabindex="-1" autofocus id="online-titulo">Treinadores online</h2>
       <dl id="online-numeros" class="visor mini"></dl>
-      <p class="discreto">Os números da janela "Treinadores online" do jogo. Para os detalhes, uma conta sua online faz o mesmo pedido da tela do jogo, no máximo uma vez por minuto.</p>
       <button type="submit" value="fechar">Fechar</button>
     </form>
   </dialog>
 
   <dialog id="dialogo-hunt">
     <form method="dialog">
-      <h2 id="dialogo-hunt-titulo">Trocar hunt</h2>
+      <h2 tabindex="-1" autofocus id="dialogo-hunt-titulo">Trocar hunt</h2>
       <ul id="dialogo-hunt-lista" class="lista-hunts"></ul>
       <button type="submit" value="fechar">Fechar</button>
     </form>
   </dialog>
+  <script src="numeros.js"></script>
   <script src="paginas.js"></script>
   <script src="i18n-dicionario.js"></script>
   <script src="i18n-app.js"></script>

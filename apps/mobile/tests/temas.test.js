@@ -1,5 +1,5 @@
-// Os seis temas (os mesmos do hub do PC): todo par de texto e fundo que as telas do app usam lê bem
-// (WCAG 2.1: 4,5 para texto, 3 para título grande, 7 para o visor), e o seletor de Ajustes tem os seis.
+// Os sete temas (os mesmos do hub do PC): todo par de texto e fundo que as telas do app usam lê bem
+// (WCAG 2.1: 4,5 para texto, 3 para título grande, 7 para o visor), e o seletor de Ajustes tem os sete.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,6 +19,14 @@ const TEMAS = { pokeidle: base, ...blocos };
 
 // [texto, fundo, mínimo, onde aparece no app]
 const PARES = [
+  ['texto', 'xadrez-a', 4.5, 'texto direto no xadrez'],
+  ['texto', 'xadrez-b', 4.5, 'texto direto no xadrez'],
+  ['texto-suave', 'xadrez-b', 4.5, 'rótulos direto no xadrez'],
+  ['texto', 'madeira-linha', 4.5, 'teclas e abas'],
+  ['texto-suave', 'quadro', 4.5, 'rótulos nos quadros'],
+  ['ouro', 'aparelho', 3, 'marca no alto'],
+  ['texto', 'aparelho', 4.5, 'texto no cartão da conta'],
+  ['ouro', 'madeira-linha', 4.5, 'avisos no cartão da conta'],
   ['texto', 'petroleo-fundo', 4.5, 'texto nos cartões'],
   ['texto-suave', 'petroleo-fundo', 4.5, 'linhas secundárias dos cartões'],
   ['texto', 'petroleo', 4.5, 'resumo no topo (madeira)'],
@@ -30,8 +38,6 @@ const PARES = [
   ['ambar', 'petroleo-fundo', 4.5, 'nomes das contas e títulos dos cartões'],
   ['ambar', 'petroleo', 3, 'título PokeHubIdle no topo'],
   ['sobre-ambar', 'ambar', 4.5, 'aba escolhida e botão Conectar'],
-  ['sobre-primario', 'primario-a', 4.5, 'botão principal (cima)'],
-  ['sobre-primario', 'primario-b', 4.5, 'botão principal (baixo)'],
   ['verde', 'petroleo-fundo', 4.5, 'online e valores bons'],
   ['verde', 'petroleo-claro', 4.5, 'chips verdes'],
   ['vermelho-texto', 'petroleo-claro', 4.5, 'conta caída e estoque acabando'],

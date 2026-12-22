@@ -273,15 +273,19 @@ export function detalhesDemo() {
   };
 }
 
-export function reabDemo() {
+let limitesDemo = {}; // o que foi salvo nesta demonstração
+export function reabDemo(salvo) {
   const agora = Date.now();
+  if (salvo) limitesDemo = { ouroMaxPorDia: salvo.ouroMaxPorDia, reservaOuro: salvo.reservaOuro, regras: salvo.regras };
+  const exemplo = [
+    { kind: 'item', id: 200, nome: 'Small Potion', ligado: true, abaixoDe: 3000, comprar: 5000, preco: 50, estoque: 3120, pendente: false },
+    { kind: 'ball', id: 4, nome: 'Ultra Ball', ligado: false, abaixoDe: 1000, comprar: 2000, preco: 130, estoque: 1588, pendente: false },
+  ];
+  const regras = limitesDemo.regras ?? exemplo;
   return {
     ok: true,
-    config: { ativo: true, ouroMaxPorDia: 2_000_000, reservaOuro: 1_000_000, regras: [] },
-    regras: [
-      { kind: 'item', id: 200, nome: 'Small Potion', ligado: true, abaixoDe: 3000, comprar: 5000, preco: 50, estoque: 3120, pendente: false },
-      { kind: 'ball', id: 4, nome: 'Ultra Ball', ligado: false, abaixoDe: 1000, comprar: 2000, preco: 130, estoque: 1588, pendente: false },
-    ],
+    config: { ativo: true, ouroMaxPorDia: limitesDemo.ouroMaxPorDia ?? 2_000_000, reservaOuro: limitesDemo.reservaOuro ?? 1_000_000, regras },
+    regras: regras.map((r) => ({ preco: 100, estoque: 0, pendente: false, ...exemplo.find((x) => x.kind === r.kind && x.id === r.id), ...r })),
     opcoes: {
       pocoes: [{ kind: 'item', id: 200, nome: 'Small Potion', preco: 50, efeito: '+60 HP' }, { kind: 'item', id: 203, nome: 'Hyper Potion', preco: 800, efeito: '+1.000 HP' }, { kind: 'item', id: 208, nome: 'Golden Potion', preco: 2500, efeito: 'cura 50% do HP máximo' }],
       revives: [{ kind: 'item', id: 205, nome: 'Revive', preco: 600, efeito: 'levanta com 10% do HP' }],

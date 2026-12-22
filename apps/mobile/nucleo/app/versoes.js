@@ -13,6 +13,16 @@ export const PAGINA_VERSOES = 'https://github.com/andersonlucasmb/pokehubidle/re
 // A mais nova primeiro. Toda versão do package.json precisa estar aqui (um teste confere).
 export const NOVIDADES_APP = [
   {
+    versao: '2.3.0', data: '2026-12-22',
+    itens: [
+      'Visual retrô refeito em todas as telas: xadrez e madeira de volta ao lugar, cada assunto no seu quadro, menos texto e letra pixelada mais fácil de ler. O seu tema continua o mesmo que você escolheu.',
+      'Ajustes em três grupos: Jogo, App e Ajuda.',
+      'Lives: antes de ligar, o app avisa do risco para a sua conta da Twitch e da Kick. O baú de bônus também pede confirmação.',
+      'Páginas refeitas: título não fica mais sozinho no fim, e a página não pula quando um número atualiza.',
+      'Reabastecer: número que não dá para ler mantém o que estava salvo e avisa, em vez de virar 0.',
+    ],
+  },
+  {
     versao: '2.2.2', data: '2026-12-22',
     itens: [
       'Baú da Twitch: agora vem desligado, como no PC. Quem quiser liga em Lives.',

@@ -2,12 +2,21 @@
 
 O PokeHubIdle tem dois apps, cada um com a sua numeração:
 
-- [**PC** (Windows e Linux)](#pc): versão atual **1.4.0**
-- [**Celular** (Android)](#celular): versão atual **2.2.2**
+- [**PC** (Windows e Linux)](#pc): versão atual **1.5.0**
+- [**Celular** (Android)](#celular): versão atual **2.3.0**
 
 Para baixar, veja a página de [versões](https://github.com/andersonlucasmb/pokehubidle/releases). O mesmo texto aparece dentro dos apps, em **Novidades**.
 
 ## PC
+
+### [1.5.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/desktop-v1.5.0) · 22/12/2026
+
+- **Visual retrô refeito em todas as telas:** xadrez e madeira de volta ao lugar, cada assunto no seu quadro, menos texto e letra pixelada mais fácil de ler. O seu tema continua o mesmo que você escolheu.
+- **Páginas refeitas:** título não fica mais sozinho no fim, a janela não muda de tamanho ao trocar de aba e a página não pula quando um número atualiza.
+- **Tabelas:** clique no título da coluna para ordenar. O filtro só aparece quando a lista é grande.
+- **Preferências:** uma seção por vez. A explicação de cada tela ficou no botão i, e os avisos de risco continuam à vista.
+- **Corrigido:** em Reabastecer, Mercado, Loja e Simulador, 1.000.000 com pontos era lido como 1. Se o número não dá para ler, o hub mantém o que estava salvo e avisa.
+- **Corrigido:** tirar uma regra do Reabastecer apagava outra no lugar, e na Loja dava para mudar a quantidade entre Comprar e Confirmar.
 
 ### [1.4.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/desktop-v1.4.0) · 22/12/2026
 
@@ -163,6 +172,14 @@ Para baixar, veja a página de [versões](https://github.com/andersonlucasmb/pok
 </details>
 
 ## Celular
+
+### [2.3.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/mobile-v2.3.0) · 22/12/2026
+
+- **Visual retrô refeito em todas as telas:** xadrez e madeira de volta ao lugar, cada assunto no seu quadro, menos texto e letra pixelada mais fácil de ler. O seu tema continua o mesmo que você escolheu.
+- **Ajustes em três grupos:** Jogo, App e Ajuda.
+- **Lives:** antes de ligar, o app avisa do risco para a sua conta da Twitch e da Kick. O baú de bônus também pede confirmação.
+- **Páginas refeitas:** título não fica mais sozinho no fim, e a página não pula quando um número atualiza.
+- **Reabastecer:** número que não dá para ler mantém o que estava salvo e avisa, em vez de virar 0.
 
 ### [2.2.2](https://github.com/andersonlucasmb/pokehubidle/releases/tag/mobile-v2.2.2) · 22/12/2026
 

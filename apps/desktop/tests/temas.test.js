@@ -19,8 +19,6 @@ const classicoRoot = vars(estilo.match(/:root\s*{([^}]*)}/)[1]);
 const pokeidleRoot = vars(tema.match(/^:root\s*{([^}]*)}/m)[1]);
 const blocos = Object.fromEntries([...tema.matchAll(/:root\[data-tema="([\w-]+)"\]\s*{([^}]*)}/g)].map((m) => [m[1], vars(m[2])]));
 
-// O Clássico não tem as variáveis novas: são as cores fixas do estilo.css.
-const CLASSICO_EXTRA = { 'sobre-ambar': '#1d1a10', 'primario-a': classicoRoot.texto, 'primario-b': classicoRoot.texto, 'sobre-primario': classicoRoot['petroleo-fundo'], video: '#0f1e20' };
 export const TEMAS = {
   pokeidle: { ...classicoRoot, ...pokeidleRoot },
   // o Clássico também tem bloco no tema (a moldura com as cores de sempre)
@@ -29,6 +27,14 @@ export const TEMAS = {
 
 // [texto, fundo, mínimo, onde aparece]
 const PARES = [
+  ['texto', 'chao', 4.5, 'texto direto no fundo da janela'],
+  ['texto-suave', 'chao', 4.5, 'rótulos direto no fundo da janela'],
+  ['texto', 'aparelho', 4.5, 'texto no aparelho e no título das janelas'],
+  ['texto', 'madeira-esc', 4.5, 'abas e rodapé'],
+  ['texto', 'madeira-linha', 4.5, 'teclas'],
+  ['texto-suave', 'quadro', 4.5, 'rótulos nos quadros'],
+  ['ouro', 'aparelho', 3, 'marca no alto'],
+  ['vermelho-texto', 'madeira-linha', 4.5, 'Parar tudo'],
   ['texto', 'petroleo-fundo', 4.5, 'texto nas colunas e janelas'],
   ['texto-suave', 'petroleo-fundo', 4.5, 'rótulos e notas nas janelas'],
   ['texto', 'petroleo', 4.5, 'texto no aparelho, nos cabeçalhos e nos cartões'],
@@ -39,10 +45,10 @@ const PARES = [
   ['tinta-suave', 'lcd', 4.5, 'rótulos do visor e do resumo do Onde caçar'],
   ['ganho-lcd', 'lcd', 4.5, '"+19% que a de agora" no resumo'],
   ['ambar', 'petroleo-fundo', 4.5, 'destaques e links em dourado'],
-  ['ambar', 'petroleo', 3, 'títulos grandes em dourado no cabeçalho'],
+  ['ambar', 'petroleo', 3, 'destaque em cima do painel claro'],
+  ['ouro', 'petroleo-fundo', 4.5, 'valores em ouro'],
+  ['dado-2', 'petroleo-fundo', 3, 'barras e linhas dos gráficos'],
   ['sobre-ambar', 'ambar', 4.5, 'botão "Onde caçar?" e "Resgatar"'],
-  ['sobre-primario', 'primario-a', 4.5, 'botão principal e aba escolhida (cima)'],
-  ['sobre-primario', 'primario-b', 4.5, 'botão principal e aba escolhida (baixo)'],
   ['verde', 'petroleo-fundo', 4.5, '"seguro" e valores bons'],
   ['verde', 'petroleo-claro', 4.5, 'selos verdes nos cartões'],
   ['texto-suave', 'video', 4.5, 'texto nas telinhas das lives'],
@@ -53,7 +59,8 @@ const CAMADAS = [
   ['petroleo', 'petroleo-fundo', 1.3, 'o painel se separa do fundo'],
   ['petroleo-claro', 'petroleo', 1.15, 'os botões se separam do painel'],
   ['texto', 'texto-suave', 1.15, 'texto principal e secundário se distinguem'],
-  ['lcd', 'petroleo', 1.3, 'o visor se destaca do aparelho'],
+  ['petroleo-fundo', 'chao', 1.04, 'o painel se separa do chão'],
+  ['lcd', 'aparelho', 1.3, 'o visor se destaca do aparelho'],
 ];
 
 for (const [nome, t] of Object.entries(TEMAS)) {
@@ -68,10 +75,12 @@ for (const [nome, t] of Object.entries(TEMAS)) {
   });
 }
 
-test('Clássico: mesmas cores de antes, agora com a moldura dos outros temas', () => {
-  const a = TEMAS.atual;
-  for (const k of ['petroleo-fundo', 'petroleo', 'petroleo-claro', 'lcd', 'tinta', 'ambar', 'texto', 'texto-suave', 'verde', 'vermelho']) assert.equal(a[k], classicoRoot[k], k);
-  for (const k of ['madeira-esc', 'madeira-quente', 'madeira-linha', 'xadrez-a', 'xadrez-b', 'primario-a']) assert.ok(blocos.atual[k], k);
+test('Temas: todos declaram os mesmos papéis de cor, com xadrez no fundo', () => {
+  for (const [nome, t] of Object.entries(TEMAS)) {
+    assert.ok(contraste(t['xadrez-a'], t['xadrez-b']) >= 1.15, `${nome}: o xadrez não aparece`);
+    for (const k of ['chao', 'petroleo-fundo', 'petroleo', 'petroleo-claro', 'linha', 'aparelho', 'ambar', 'sobre-ambar', 'ouro', 'dado-2', 'verde', 'vermelho', 'lcd', 'tinta', 'quadro', 'xadrez-a', 'xadrez-b']) assert.ok(t[k], `${nome}: falta --${k}`);
+  }
+  for (const css of [tema, estilo]) assert.doesNotMatch(css, /--primario-[ab]|sobre-primario/);
 });
 
 test('Temas: são 7 (Rotom Neon na 1.3.2), com o Clássico primeiro na tela de preferências', () => {

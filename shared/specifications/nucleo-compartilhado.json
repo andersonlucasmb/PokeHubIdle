@@ -10,6 +10,12 @@
   },
   "pares": [
     {
+      "desktop": "apps/desktop/app/janela/numeros.js",
+      "mobile": "apps/mobile/web/numeros.js",
+      "pularLinhasMobile": 1,
+      "nota": "No Mobile a 1ª linha é o comentário /* global */ do lint."
+    },
+    {
       "desktop": "apps/desktop/app/janela/paginas.js",
       "mobile": "apps/mobile/web/paginas.js",
       "pularLinhasMobile": 1,
