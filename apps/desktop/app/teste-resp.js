@@ -41,6 +41,7 @@ const ESTADOS = {
   novidades: "document.querySelector('[data-acao=\"novidades\"]').click();",
   problema: "document.querySelector('[data-acao=\"problema\"]').click();",
   'visao-geral': "document.getElementById('visao-botao').click(); await new Promise(r => setTimeout(r, 900));",
+  'visao-larga': "mostrarPainelLives(false, false); document.getElementById('visao-botao').click(); await new Promise(r => setTimeout(r, 900));",
   'conta-historico': "document.getElementById('abrir-conta').click(); await new Promise(r => setTimeout(r, 600)); document.querySelector('#conta-dialogo [data-aba=\"historico\"]').click(); await new Promise(r => setTimeout(r, 1200));",
   ranking: "document.querySelector('[data-acao=\"ranking\"]').click(); await new Promise(r => setTimeout(r, 1200));",
   atalhos: "abrirAtalhos(); await new Promise(r => setTimeout(r, 300));",
@@ -54,6 +55,11 @@ const ESTADOS = {
   'precos-meus': "document.querySelector('[data-acao=\"precos:meus\"]').click(); await new Promise(r => setTimeout(r, 900));",
   'precos-tendencias': "document.querySelector('[data-acao=\"precos:tendencias\"]').click(); await new Promise(r => setTimeout(r, 900));",
   'precos-simular': "document.querySelector('[data-acao=\"precos:simular\"]').click(); await new Promise(r => setTimeout(r, 500)); const p = document.getElementById('sim-preco'); p.value = '4800000'; p.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 800));",
+  'poder': "document.querySelector('[data-acao=\"poder\"]').click(); await new Promise(r => setTimeout(r, 900)); await new Promise(r => setTimeout(r, 500));",
+  'poder-niveis': "document.querySelector('[data-acao=\"poder\"]').click(); await new Promise(r => setTimeout(r, 900)); document.querySelector('[data-pd-aba=\"niveis\"]').click(); await new Promise(r => setTimeout(r, 500));",
+  'poder-rende': "document.querySelector('[data-acao=\"poder\"]').click(); await new Promise(r => setTimeout(r, 900)); document.querySelector('[data-pd-aba=\"rende\"]').click(); await new Promise(r => setTimeout(r, 500));",
+  'poder-golpes': "document.querySelector('[data-acao=\"poder\"]').click(); await new Promise(r => setTimeout(r, 900)); document.querySelector('[data-pd-aba=\"golpes\"]').click(); await new Promise(r => setTimeout(r, 500));",
+  'poder-duelo': "document.querySelector('[data-acao=\"poder\"]').click(); await new Promise(r => setTimeout(r, 900)); document.querySelector('[data-pd-aba=\"duelo\"]').click(); await new Promise(r => setTimeout(r, 300)); const s = document.getElementById('pd-rival'); s.value = '3'; s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 500));",
   galeria: "document.querySelector('[data-acao=\"galeria\"]').click(); await new Promise(r => setTimeout(r, 900));",
   'conta-plano-ouro': "document.getElementById('abrir-conta').click(); await new Promise(r => setTimeout(r, 900)); const c = document.getElementById('plano-ouro'); c.value = '100000000'; c.dispatchEvent(new Event('input')); await new Promise(r => setTimeout(r, 900)); let e = document.getElementById('plano-area'); while (e && !e.paginador) e = e.parentElement; e?.paginador?.irPara(document.getElementById('plano-area')); await new Promise(r => setTimeout(r, 500));",
   'prefs-discord': "await abrirPrefs(); document.getElementById('prefs-discord').checked = true; await salvarPrefsTela(); document.getElementById('prefs-discord').scrollIntoView();",
@@ -70,6 +76,7 @@ const FECHAR = `document.querySelectorAll('dialog[open]').forEach((d) => d.close
   document.body.classList.remove('jogo-expandido');
   if (document.getElementById('info-popup').open) document.getElementById('info-popup').close();
   if (typeof visaoGeral !== 'undefined' && visaoGeral) await ligarVisaoGeral(false);
+  if (typeof mostrarPainelLives === 'function' && document.querySelector('.principal').classList.contains('sem-lives')) mostrarPainelLives(true, false);
   if (!document.getElementById('lives-opcoes').hidden) document.getElementById('lives-opcoes-botao').click();
   if (document.querySelector('.coluna-lives').dataset.ligadas === 'false') { await window.hub.ligarLives(true); await new Promise(r => setTimeout(r, 1300)); }`;
 
@@ -110,6 +117,21 @@ const CONFERIR = `
   if (dialogo) {
     const r = dialogo.getBoundingClientRect();
     if (r.top < -1 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || r.left < -1) problemas.push({ tipo: 'diálogo não cabe', el: nome(dialogo), caixa: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)], janela: [innerWidth, innerHeight] });
+  }
+  // Páginas: um campo (uma live, um cartão, uma seção) só pode se dividir se for mais alto que a página inteira; as
+  // listas, só com 3 linhas ou mais de cada lado.
+  for (const el of raiz.querySelectorAll('.paginado')) {
+    const p = el.paginador;
+    if (!p || p.paginas.length < 2 || !el.getClientRects().length || (!dialogo && el.closest('dialog'))) continue;
+    const onde = new Map();
+    p.paginas.forEach((l, i) => l.forEach((u) => onde.set(u, i)));
+    const paginasDe = (no, s = new Set()) => { if (onde.has(no)) s.add(onde.get(no)); (no.filhos ?? []).forEach((f) => paginasDe(f, s)); return s; };
+    for (const d of p.divididos) {
+      if (paginasDe(d).size < 2) continue;
+      if (d.el.matches('figure, article, fieldset, li, tr')) problemas.push({ tipo: 'campo partido', el: caminho(d.el) });
+      else if (!d.cheio && !d.lista && !d.filhos.some((f) => f.lista)) problemas.push({ tipo: 'campo partido', el: caminho(d.el), altura: Math.round(d.baixo - d.cima), pagina: el.clientHeight });
+    }
+    p.paginas.forEach((l, i) => { if (l.length && l.every((u) => u.cola)) problemas.push({ tipo: 'título sozinho', el: caminho(l[0].el), pagina: i + 1 }); });
   }
   const pagina = document.scrollingElement;
   if (pagina.scrollWidth > innerWidth + 1) problemas.push({ tipo: 'página rola de lado', conteudo: pagina.scrollWidth, janela: innerWidth });
@@ -157,6 +179,16 @@ export async function rodarTesteResp(janela, { pasta }) {
         relatorio.push({ tamanho: `${w}x${h}`, estado, problemas });
         const img = await wc.capturePage();
         writeFileSync(join(pasta, `${w}x${h}-${estado}.png`), img.toPNG());
+        // HUB_TESTE_PAGINAS=1: um print de cada página das caixas paginadas.
+        if (process.env.HUB_TESTE_PAGINAS) {
+          const vezes = await naTela("const d = document.querySelector('dialog[open]') ?? document.body; return Math.max(1, ...[...d.querySelectorAll('.paginado')].filter((e) => e.getClientRects().length && (d !== document.body || !e.closest('dialog'))).map((e) => e.paginador.paginas.length));");
+          for (let n = 1; n < vezes; n++) {
+            await naTela(`const d = document.querySelector('dialog[open]') ?? document.body; for (const e of d.querySelectorAll('.paginado')) if (e.getClientRects().length && e.paginador.paginas.length > ${n}) e.paginador.mostrar(${n});`);
+            await esperar(250);
+            for (const x of await naTela(CONFERIR)) if (!problemas.some((y) => JSON.stringify(y) === JSON.stringify(x))) problemas.push({ ...x, naPagina: n + 1 });
+            writeFileSync(join(pasta, `${w}x${h}-${estado}-p${n + 1}.png`), (await wc.capturePage()).toPNG());
+          }
+        }
       } catch (e) {
         relatorio.push({ tamanho: `${w}x${h}`, estado, erro: e.message });
       }

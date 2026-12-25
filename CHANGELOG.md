@@ -2,12 +2,20 @@
 
 O PokeHubIdle tem dois apps, cada um com a sua numeração:
 
-- [**PC** (Windows e Linux)](#pc): versão atual **1.5.0**
-- [**Celular** (Android)](#celular): versão atual **2.3.0**
+- [**PC** (Windows e Linux)](#pc): versão atual **1.6.0**
+- [**Celular** (Android)](#celular): versão atual **2.4.0**
 
 Para baixar, veja a página de [versões](https://github.com/andersonlucasmb/pokehubidle/releases). O mesmo texto aparece dentro dos apps, em **Novidades**.
 
 ## PC
+
+### [1.6.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/desktop-v1.6.0) · 25/12/2026
+
+- **Simulador de pokémon:** o poder dele na caça (PvE), no ginásio e ranqueado e na Guerra de Guildas, em qualquer nível, com os status, os golpes e um duelo contra outro pokémon seu. Fica em Sua conta > Simulador de pokémon.
+- No simulador, mexa em nível, IV, qualidade, potência, shiny, refino, Z-Move e evolução e veja quanto muda. "O que rende mais" mostra quanto cada melhoria aumenta o poder. As contas são as do próprio jogo.
+- **Visão geral:** o pokémon principal cresce com o cartão e o time vai de ponta a ponta, com o nível de cada um. Quem é Shiny leva o brilho no canto da caixinha.
+- **Páginas:** o que é do mesmo assunto fica junto. Uma live não se separa mais dos botões dela, e em telas comuns as quatro cabem na mesma página.
+- **Telas pequenas e grandes:** os tamanhos se ajustam melhor, de janelas baixas a monitores 2K.
 
 ### [1.5.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/desktop-v1.5.0) · 22/12/2026
 
@@ -172,6 +180,13 @@ Para baixar, veja a página de [versões](https://github.com/andersonlucasmb/pok
 </details>
 
 ## Celular
+
+### [2.4.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/mobile-v2.4.0) · 25/12/2026
+
+- **Cartão da conta:** o pokémon principal maior e o time de ponta a ponta, com o nível de cada um.
+- Quem é Shiny leva o brilho no canto da caixinha do time.
+- **Páginas:** o que é do mesmo assunto fica junto, sem separar um campo dos botões dele.
+- **Celulares estreitos:** XP, Gold e Abatidos na mesma linha.
 
 ### [2.3.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/mobile-v2.3.0) · 22/12/2026
 

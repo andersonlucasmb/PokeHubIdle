@@ -13,6 +13,15 @@ export const PAGINA_VERSOES = 'https://github.com/andersonlucasmb/pokehubidle/re
 // A mais nova primeiro. Toda versão do package.json precisa estar aqui (um teste confere).
 export const NOVIDADES_APP = [
   {
+    versao: '2.4.0', data: '2026-12-25',
+    itens: [
+      'Cartão da conta: o pokémon principal maior e o time de ponta a ponta, com o nível de cada um.',
+      'Quem é Shiny leva o brilho no canto da caixinha do time.',
+      'Páginas: o que é do mesmo assunto fica junto, sem separar um campo dos botões dele.',
+      'Celulares estreitos: XP, Gold e Abatidos na mesma linha.',
+    ],
+  },
+  {
     versao: '2.3.0', data: '2026-12-22',
     itens: [
       'Visual retrô refeito em todas as telas: xadrez e madeira de volta ao lugar, cada assunto no seu quadro, menos texto e letra pixelada mais fácil de ler. O seu tema continua o mesmo que você escolheu.',

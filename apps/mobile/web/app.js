@@ -145,16 +145,16 @@ const BOLA_DO_JOGO = 'https://pokeidle.io/assets/site/assets/ui/ball-poke.png';
 const ZOOM_ICONE = 1.3;
 function icPk(nome, px = 22, classe = '') {
   const e = el('span', { class: `ic-pk${classe ? ` ${classe}` : ''}`, 'aria-hidden': 'true' });
-  e.style.width = `${px}px`;
-  e.style.height = `${px}px`;
+  if (px) { e.style.width = `${px}px`; e.style.height = `${px}px`; } else e.classList.add('fluido'); // px 0: o CSS manda no tamanho
   const d = nome && ctl ? ctl.icones.desenhoDoNome(nome) : null;
   if (d?.folha) {
     const f = d.folha;
-    const k = (px * ZOOM_ICONE) / f.cell;
-    const sobra = (px * (ZOOM_ICONE - 1)) / 2;
+    // Em porcentagem da caixa: serve para qualquer tamanho, inclusive o que acompanha a tela (px 0).
+    const [cols, rows] = [f.cols * ZOOM_ICONE, f.rows * ZOOM_ICONE];
+    const pos = (celula, total) => ((celula * ZOOM_ICONE + (ZOOM_ICONE - 1) / 2) / Math.max(0.01, total - 1)) * 100;
     e.style.backgroundImage = `url("${f.imagem}")`;
-    e.style.backgroundSize = `${f.cols * f.cell * k}px ${f.rows * f.cell * k}px`;
-    e.style.backgroundPosition = `${-(f.x * f.cell * k) - sobra}px ${-(f.y * f.cell * k) - sobra}px`;
+    e.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
+    e.style.backgroundPosition = `${pos(f.x, cols)}% ${pos(f.y, rows)}%`;
   } else if (d?.reserva) {
     e.classList.add('ic-pk-reserva');
     e.style.backgroundImage = `url("${d.reserva}")`;
@@ -163,6 +163,18 @@ function icPk(nome, px = 22, classe = '') {
     e.style.backgroundImage = `url("${BOLA_DO_JOGO}")`;
   }
   return e;
+}
+
+// O brilho do Shiny (o mesmo ✨ que o jogo usa), desenhado em pixels para acompanhar os ícones.
+const SVG = 'http://www.w3.org/2000/svg';
+function icShiny() {
+  const s = document.createElementNS(SVG, 'svg');
+  for (const [k, v] of Object.entries({ class: 'ic-shiny', viewBox: '0 0 13 13', 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' })) s.setAttribute(k, v);
+  for (const [classe, d] of [
+    ['contorno', 'M4 1h3v2h1v1h2v3H8v1H7v2H4V8H3V7H1V4h2V3h1zM9 0h3v1h1v3h-1v1H9V4H8V1h1zM8 8h1V7h3v1h1v3h-1v1H9v-1H8z'],
+    ['luz', 'M5 2h1v2h1v1h2v1H7v1H6v2H5V7H4V6H2V5h2V4h1zM10 1h1v1h1v1h-1v1h-1V3H9V2h1zM10 8h1v1h1v1h-1v1h-1v-1H9V9h1z'],
+  ]) { const c = document.createElementNS(SVG, 'path'); c.setAttribute('class', classe); c.setAttribute('d', d); s.append(c); }
+  return s;
 }
 
 const barrinha = (frac) => (Number.isFinite(frac) ? el('div', { class: 'barra' }, el('span', { 'data-pct': Math.round(frac * 100) })) : null);
@@ -199,13 +211,15 @@ function cartaoDaConta(c) {
   const mochila = k?.mochila?.length ? el('span', { class: 'cn-mochila' }, ...k.mochila.map((m) => el('span', { class: `cn-chip${m.baixo ? ' baixo' : ''}`, title: `${m.nome}${m.baixo ? ' · acaba em menos de 2 h' : ''}` }, icImg(m.ic, 18), el('b', { texto: curto(m.qtd) })))) : null;
   const pk = c.ativo;
   const cacando = c.noCentro ? 'No Centro Pokémon' : c.hunt ? c.hunt.nome : 'sem hunt';
-  const equipe = campo.emCampo && c.equipe?.length ? el('div', { class: 'equipe', 'aria-label': 'Pokémon em campo' }, ...c.equipe.map((x) => el('span', { class: `equipe-pk${x.desmaiado ? ' desmaiado' : ''}${x.ativo ? ' ativo' : ''}`, title: `${x.nome ?? ''}${x.nivel != null ? ` nv ${x.nivel}` : ''}${x.desmaiado ? ' (desmaiado)' : ''}` }, icPk(x.nome, 26), x.desmaiado ? el('i', { 'aria-hidden': 'true', texto: '✕' }) : null))) : null;
+  // O time de ponta a ponta do visor, com o brilho no canto de quem é Shiny.
+  const equipe = campo.emCampo && c.equipe?.length ? el('div', { class: 'equipe', 'aria-label': 'Pokémon em campo' }, ...c.equipe.map((x) => el('span', { class: `equipe-pk${x.desmaiado ? ' desmaiado' : ''}${x.ativo ? ' ativo' : ''}`, title: `${x.nome ?? ''}${x.shiny ? ' shiny' : ''}${x.nivel != null ? ` nv ${x.nivel}` : ''}${x.desmaiado ? ' (desmaiado)' : ''}` },
+    icPk(x.nome, 0), x.shiny ? icShiny() : null, x.desmaiado ? el('i', { 'aria-hidden': 'true', texto: '✕' }) : null, campo.nivel && x.nivel != null ? el('small', { texto: inteiro(x.nivel) }) : null))) : null;
   // O visor creme (retrô, como a telinha antiga), parado: hunt, nível, pokémon em campo, barras e os bônus de XP.
   const visor = el('div', { class: 'telinha cn-visor' },
     el('div', { class: 'telinha-topo' }, el('span', { class: 'telinha-hunt', translate: c.hunt ? 'no' : null, texto: cacando }), campo.nivel && c.nivel != null ? el('span', { texto: `treinador nv ${inteiro(c.nivel)}` }) : null),
     campo.emCampo ? el('div', { class: 'telinha-alvo-linha' },
-      pk?.nome ? icPk(pk.nome, 52, 'ic-alvo') : null,
-      el('div', {}, el('p', { class: 'telinha-alvo', translate: 'no', texto: pk?.nome ?? '—' }), campo.nivel && pk?.nivel != null ? el('p', { class: 'telinha-rotulo', texto: `nv ${inteiro(pk.nivel)}` }) : null)) : null,
+      pk?.nome ? icPk(pk.nome, 0, 'ic-alvo') : null,
+      el('div', {}, el('p', { class: 'telinha-alvo', translate: 'no' }, pk?.nome ?? '—', pk?.shiny ? icShiny() : null), campo.nivel && pk?.nivel != null ? el('p', { class: 'telinha-rotulo', texto: `nv ${inteiro(pk.nivel)}` }) : null)) : null,
     equipe,
     campo.nivel ? el('div', { class: 'cn-barras' }, barrinha(c.nivelPct), barrinha(pk?.pct)) : null,
     t.bonusPct ? el('p', { class: 'cn-bonus-linha' }, el('b', { texto: `+${t.bonusPct}% XP` }), ...(t.selos ?? []).map((x) => el('span', { texto: `${x.nome} +${x.pct}%` }))) : null);
@@ -741,7 +755,7 @@ function desenharFarm() {
     ganho > 0.005 ? `o melhor rende ${Math.round(ganho * 100)}% a mais que o de agora` : ativo ? 'o de agora já é o melhor desta lista' : null,
   ]));
   $('farm-lista').replaceChildren(...(lista.length ? lista.map((l) => el('li', { class: `farm-linha${l.ativo ? ' atual' : ''}` },
-    el('span', { class: 'farm-topo' }, icPk(l.nome, 32), el('b', {}, fixo(l.nome)), l.shiny ? ' ✦' : '', ' ', `nível ${inteiro(l.nivel)}`, ...(l.ativo ? [' · ', 'caçando agora'] : l.equipe ? [' · ', 'na equipe'] : []), ...(l.inicial ? [' · ', 'inicial'] : [])),
+    el('span', { class: 'farm-topo' }, icPk(l.nome, 32), el('b', {}, fixo(l.nome)), l.shiny ? icShiny() : '', ' ', `nível ${inteiro(l.nivel)}`, ...(l.ativo ? [' · ', 'caçando agora'] : l.equipe ? [' · ', 'na equipe'] : []), ...(l.inicial ? [' · ', 'inicial'] : [])),
     el('small', {}, ...comPontos(l.tipos.map((t) => TIPO_PT[t] ?? t))),
     el('span', {}, 'XP:', ' ', ...(l.melhorXp ? [fixo(l.melhorXp.nome), ' · ', `${curto(l.melhorXp.xpH)}/h`, ' · ', `${inteiro(l.melhorXp.abatesH)} abates/h`] : ['—'])),
     el('span', {}, 'Ouro:', ' ', ...(l.melhorOuro ? [fixo(l.melhorOuro.nome), ' · ', `${curto(l.melhorOuro.ouroH)}/h`] : ['—']))))

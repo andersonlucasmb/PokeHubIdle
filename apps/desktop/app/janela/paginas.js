@@ -1,17 +1,32 @@
 // Páginas no lugar da rolagem (1.3). Uma caixa de altura fixa (corpo de janela, coluna) mostra o que cabe e
-// ganha "‹ 2 / 5 ›" embaixo quando não cabe tudo. Os blocos são os filhos da caixa; um
-// bloco mais alto que a página é dividido pelos filhos dele (seções, linhas de tabela, itens de lista). O
-// cabeçalho da tabela (thead) aparece em toda página da tabela. Um título ou uma barra de filtro nunca fica sozinho no
-// fim da página, e um bloco que não coube inteiro começa na página se sobrou um bom espaço. Nada é recriado: só se esconde o que é de
+// ganha "‹ 2 / 5 ›" embaixo quando não cabe tudo. Os blocos são os filhos da caixa.
+// O que é do mesmo assunto fica na mesma página (1.6): uma live com os botões dela, um cartão, um título com tudo o que
+// vem até o próximo título. Quem não cabe no resto da página vai inteiro para a próxima. Só se divide:
+//   - o bloco mais alto que uma página inteira (pelos filhos dele);
+//   - a lista ou tabela longa, com pelo menos 3 linhas de cada lado.
+// O cabeçalho da tabela (thead) aparece em toda página da tabela. Um título ou uma barra de filtro nunca fica sozinho no
+// fim da página, nem um botão ou uma nota sozinhos no começo da outra. Nada é recriado: só se esconde o que é de
 // outra página (os ouvintes de clique continuam valendo). Refaz sozinho quando o conteúdo ou o tamanho muda.
 (() => {
   const NAO_DIVIDE = new Set(['TR', 'LI', 'P', 'H1', 'H2', 'H3', 'H4', 'LABEL', 'SUMMARY', 'DT', 'DD', 'BUTTON', 'SELECT', 'INPUT', 'TEXTAREA', 'IMG', 'SVG', 'CANVAS', 'PRE', 'A', 'SPAN', 'B', 'SMALL', 'IFRAME', 'VIDEO']);
   const FORA = 'pg-fora';
   const COLA = 'h2, h3, h4, .conta-sub, .tabela-ferramentas, .reab-cabeca, .historico-barra, .caca-ordem, legend, [data-cola]';
+  const TITULO = 'h2, h3, h4, .conta-sub, legend, [data-titulo]'; // abre um assunto: vale até o próximo título
+  const COLA_ANTES = 'button, .botoes, .caca-nota, .dica-linha, [data-cola-antes]'; // botão ou nota: fica com o que vem antes
+  const LISTA = 'table, tbody, ul, ol, [data-lista]';
+  const MIN_LINHAS = 3; // de cada lado, quando uma lista que caberia inteira se divide
   // Filhos um embaixo do outro (ou em fileiras alinhadas, como uma grade): dá para cortar entre eles.
   const emPilha = (filhos) => {
     const l = [...filhos].sort((a, b) => a.cima - b.cima || a.baixo - b.baixo);
     return (l.length > 1 || !!l[0]?.filhos) && l.every((f, i) => i === 0 || f.cima >= l[i - 1].baixo - 2 || Math.abs(f.cima - l[i - 1].cima) < 2);
+  };
+
+  // Tira da página o bloco do fim, com o grupo inteiro dele e os títulos que ficariam sozinhos.
+  const tirarUltimo = (pagina) => {
+    const grupo = pagina.at(-1).bloco;
+    const saiu = [pagina.pop()];
+    while (pagina.length && ((grupo && pagina.at(-1).bloco === grupo) || pagina.at(-1).cola)) saiu.unshift(pagina.pop());
+    return saiu;
   };
 
   // Escrever de novo o mesmo texto ou atributo também avisa o observador: isso não conta como mudança.
@@ -134,7 +149,7 @@
             const r = n.getBoundingClientRect();
             if (r.height < 1 && !n.children.length) continue;
             if (n.tagName === 'THEAD' || n.tagName === 'CAPTION') { cabecalho = Math.max(cabecalho, r.height); continue; }
-            const no = { el: n, cima: r.top - topo, baixo: r.bottom - topo, cola: n.matches(COLA), filhos: null, cheio: r.height > cheia };
+            const no = { el: n, cima: r.top - topo, baixo: r.bottom - topo, cola: n.matches(COLA), titulo: n.matches(TITULO), proprio: !!n.querySelector(TITULO), atras: n.matches(COLA_ANTES), lista: n.matches(LISTA), filhos: null, cheio: r.height > cheia };
             if (r.height > 110 && !NAO_DIVIDE.has(n.tagName) && n.children.length) {
               const filhos = coletar(n);
               if (filhos.length && (no.cheio || emPilha(filhos))) no.filhos = filhos;
@@ -145,30 +160,62 @@
         };
         const raiz = coletar(el);
         const emOrdem = (l) => [...l].sort((a, b) => a.cima - b.cima || a.baixo - b.baixo);
+        // Um título e tudo o que vem até o próximo título (ou até um bloco com título próprio) viram um grupo (sem elemento próprio na página).
+        const agrupar = (l) => {
+          const saida = [];
+          let grupo = null;
+          for (const n of l) {
+            if (n.titulo) { grupo = { el: null, cima: n.cima, baixo: n.baixo, filhos: [n], cola: false }; saida.push(grupo); } else if (n.proprio) { grupo = null; saida.push(n); } else if (grupo) { grupo.filhos.push(n); grupo.baixo = Math.max(grupo.baixo, n.baixo); } else saida.push(n);
+          }
+          for (const g of saida) if (!g.el) g.cheio = g.baixo - g.cima > cheia;
+          return saida.map((g) => (!g.el && g.filhos.length === 1 ? g.filhos[0] : g));
+        };
+        // A lista que dá para dividir dentro do bloco: ele mesmo, ou o único conteúdo dele fora o título.
+        const listaDe = (no) => {
+          if (no.lista && no.filhos && !(no.filhos.length === 1 && no.filhos[0].lista)) return no;
+          const dentro = (no.filhos ?? []).filter((f) => !f.cola);
+          return dentro.length === 1 ? listaDe(dentro[0]) : null;
+        };
         let cabe = altura - fixosAltura - cabecalho - 2;
         const montar = () => {
           this.divididos = [];
           const paginas = [];
           let atual = [];
           const topoDe = (l) => Math.min(...l.map((u) => u.cima));
-          const abrir = (no) => { this.divididos.push(no); return emOrdem(no.filhos); };
+          const abrir = (no) => {
+            if (!no.el) return no.filhos;
+            this.divididos.push(no);
+            const f = emOrdem(no.filhos);
+            if (no.lista && f.length > MIN_LINHAS) f.at(-1).ultima = true;
+            return agrupar(f);
+          };
           const fechar = () => {
             const solto = [];
             while (atual.length && atual.at(-1).cola) solto.unshift(atual.pop());
             if (atual.length) paginas.push(atual); else return solto.length ? (paginas.push(solto), []) : [];
             return solto;
           };
-          const fila = emOrdem(raiz);
+          const por = (u) => { if (u.el) { u.bloco = null; atual.push(u); } else for (const f of u.filhos) { f.bloco = u; atual.push(f); } };
+          const fila = agrupar(emOrdem(raiz));
           while (fila.length) {
             const u = fila.shift();
-            if (u.cheio && u.filhos) { fila.unshift(...abrir(u)); continue; }
+            if ((u.cheio || u.baixo - u.cima > cabe) && u.filhos) { fila.unshift(...abrir(u)); continue; }
             const cima = atual.length ? Math.min(topoDe(atual), u.cima) : u.cima;
-            if (!atual.length || u.baixo - cima <= cabe) { atual.push(u); continue; }
-            // Não coube. Sobrou bom pedaço da página e o começo do bloco cabe nele: divide; senão, vai inteiro para a próxima.
-            let primeiro = u.filhos ? u : null;
-            while (primeiro?.filhos) primeiro = emOrdem(primeiro.filhos).find((f) => !f.cola) ?? null;
-            if (primeiro && cabe - (u.cima - cima) > cabe * 0.22 && primeiro.baixo - cima <= cabe) { fila.unshift(...abrir(u)); continue; }
-            atual = fechar();
+            if (!atual.length || u.baixo - cima <= cabe) { por(u); continue; }
+            // Não coube. Lista longa: começa aqui se ficam linhas bastantes dos dois lados. O resto vai inteiro para a próxima.
+            const lista = u.filhos ? listaDe(u) : null;
+            if (lista) {
+              const aqui = lista.filhos.filter((f) => f.baixo - cima <= cabe).length;
+              const soTitulo = atual.every((x) => x.cola); // sem dividir, o título ficaria sozinho nesta página
+              if (aqui >= MIN_LINHAS && (soTitulo || lista.filhos.length - aqui >= MIN_LINHAS)) { fila.unshift(...abrir(u)); continue; }
+            }
+            // Um botão, uma nota ou a última linha não começa a página sozinho: o de antes desce junto.
+            let junto = [];
+            if ((u.atras || u.ultima) && !atual.at(-1).cola) {
+              junto = tirarUltimo(atual);
+              if (u.baixo - topoDe(junto) > cabe || atual.every((x) => x.cola)) { atual.push(...junto); junto = []; }
+            }
+            atual = [...fechar(), ...junto];
             fila.unshift(u);
             if (atual.length && u.baixo - topoDe(atual) > cabe) { // o título e o bloco juntos não cabem: o bloco se divide, ou o título fica
               if (u.filhos) { fila.shift(); fila.unshift(...abrir(u)); } else { paginas.push(atual); atual = []; }
@@ -227,7 +274,10 @@
       // Ainda passou (margens, uma imagem que carregou): o último bloco desce para a página seguinte.
       for (let n = 0; n < 6 && this.el.scrollHeight > this.el.clientHeight + 1 && this.paginas[this.pagina].length > 1; n++) {
         if (this.pagina + 1 >= this.paginas.length) this.paginas.push([]);
-        do this.paginas[this.pagina + 1].unshift(this.paginas[this.pagina].pop()); while (this.paginas[this.pagina].length > 1 && this.paginas[this.pagina].at(-1).cola);
+        const desta = this.paginas[this.pagina];
+        const desce = tirarUltimo(desta);
+        if (!desta.length) desta.push(...desce.splice(0, desce.length - 1)); // um grupo só, maior que a página: desce o fim dele
+        this.paginas[this.pagina + 1].unshift(...desce);
         this.esconderFora();
       }
       // Um bloco que sozinho não cabe na página: deixa rolar só ele (último recurso).

@@ -78,7 +78,7 @@ function acenderVisor() {
 function desenharFeed() {
   const f = feeds.get(contaAtual) ?? [];
   porTexto($('visor-alvo'), f.alvo ?? (f.length ? '—' : 'esperando a primeira luta'));
-  trocarHTML($('visor-alvo-ic'), f.alvo ? icPk(ltDoNome(f.alvo), 52) : '');
+  trocarHTML($('visor-alvo-ic'), f.alvo ? icPkFluido(ltDoNome(f.alvo)) : '');
   const agora = Date.now();
   trocarHTML($('feed'), f.slice(0, 12).map((l) => {
     const seg = Math.max(0, Math.round((agora - l.em) / 1000));
@@ -265,6 +265,10 @@ function icPk(lt, px = 22, classe = '') {
   const escolhido = lista.find((x) => icones?.atlas?.slots?.[String(x)]) ?? lista[0] ?? 0;
   return `<span class="ic-pk${classe ? ` ${classe}` : ''}" data-lt="${escolhido}" data-px="${Number(px)}" aria-hidden="true"></span>`;
 }
+// Ícone que acompanha o tamanho da caixa dele (visão geral, simulador): quem manda na largura é o CSS.
+const icPkFluido = (lt, classe = '') => icPk(lt, 0, `fluido${classe ? ` ${classe}` : ''}`);
+// O brilho do Shiny (o mesmo ✨ que o jogo usa), desenhado em pixels para acompanhar os ícones.
+const icShiny = (classe = '') => `<svg class="ic-shiny${classe ? ` ${classe}` : ''}" viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path class="contorno" d="M4 1h3v2h1v1h2v3H8v1H7v2H4V8H3V7H1V4h2V3h1zM9 0h3v1h1v3h-1v1H9V4H8V1h1zM8 8h1V7h3v1h1v3h-1v1H9v-1H8z"/><path d="M5 2h1v2h1v1h2v1H7v1H6v2H5V7H4V6H2V5h2V4h1zM10 1h1v1h1v1h-1v1h-1V3H9V2h1zM10 8h1v1h1v1h-1v1h-1v-1H9V9h1z"/></svg>`;
 const retratos = new Map(); // looktype -> Promise<dataURL|null>
 const retratosProntos = new Map(); // looktype -> dataURL (para repintar sem piscar)
 const reservasUsadas = new Set(); // looktypes desenhados com o sprite de reserva (PokeAPI)
@@ -325,9 +329,9 @@ function pintarIcones(raiz) {
   if (!raiz?.querySelectorAll) return;
   const lista = raiz.matches?.('.ic-pk[data-lt]') ? [raiz] : raiz.querySelectorAll('.ic-pk[data-lt]:not([data-pintado="1"])');
   for (const el of lista) {
+    const fluido = el.dataset.px === '0';
     const px = Number(el.dataset.px) || 22;
-    el.style.width = `${px}px`;
-    el.style.height = `${px}px`;
+    if (!fluido) { el.style.width = `${px}px`; el.style.height = `${px}px`; }
     const slot = a?.slots?.[el.dataset.lt];
     if (!slot) {
       const lt = Number(el.dataset.lt);
@@ -350,12 +354,17 @@ function pintarIcones(raiz) {
     }
     el.classList.remove('ic-pk-bola', 'ic-pk-retrato', 'ic-pk-reserva');
     const [rx, ry, lado] = recortes.get(el.dataset.lt) ?? [0, 0, a.cell];
-    const k = px / lado;
-    el.style.width = `${px}px`;
-    el.style.height = `${px}px`;
+    const [largura, altura] = [a.cols * a.cell, a.rows * a.cell];
+    const [x, y] = [slot[0] * a.cell + rx, slot[1] * a.cell + ry];
     el.style.backgroundImage = `url("${a.imagem}")`;
-    el.style.backgroundSize = `${a.cols * a.cell * k}px ${a.rows * a.cell * k}px`;
-    el.style.backgroundPosition = `${-(slot[0] * a.cell + rx) * k}px ${-(slot[1] * a.cell + ry) * k}px`;
+    if (fluido) { // em porcentagem da caixa: não precisa pintar de novo quando ela muda de tamanho
+      el.style.backgroundSize = `${(largura / lado) * 100}% ${(altura / lado) * 100}%`;
+      el.style.backgroundPosition = `${(x / Math.max(1, largura - lado)) * 100}% ${(y / Math.max(1, altura - lado)) * 100}%`;
+    } else {
+      const k = px / lado;
+      el.style.backgroundSize = `${largura * k}px ${altura * k}px`;
+      el.style.backgroundPosition = `${-x * k}px ${-y * k}px`;
+    }
     el.dataset.pintado = '1';
   }
 }
@@ -762,6 +771,8 @@ function situacaoDaLive(l, nomePlataforma) {
   return `<b>${esc(l.canal)}</b>${extra}${vivo}${ganho}`;
 }
 
+// Milhão para cima vai encurtado: os quatro números ficam numa linha só. O valor inteiro está na dica.
+const numDaLive = (n) => (Math.abs(Number(n)) >= 1e6 ? compacto(n) : num(n));
 // Os quatro números de cada live: saldo, farmado no hub, baús e quanto falta para os próximos pontos.
 function pontosDaLive(tela, l) {
   const agora = Date.now();
@@ -771,9 +782,9 @@ function pontosDaLive(tela, l) {
 
   const ritmoTxt = l.pontosH == null ? '' : l.abaixo ? `<span class="ritmo-baixo">${num(l.pontosH)}/h de ${num(l.esperadoH)}</span>` : `${num(l.pontosH)}/h`;
   const esperado = l.esperadoH ? ` Esperado: ${num(l.esperadoH)} por hora${l.plataforma === 'twitch' ? (l.comBau ? ' (assistir + baú)' : ' (só assistir, baú automático desligado)') : ' (+10 a cada 5 min)'}.` : '';
-  v('.v-saldo', l.saldo == null ? '—' : `${l.saldoExato ? '' : '≈'}${num(l.saldo)}${sub(ritmoTxt)}`,
-    l.saldo == null ? '' : `${l.saldoExato ? 'Saldo exato desta live.' : 'A página só mostrou o número arredondado nesta leitura.'}${l.pontosH != null ? ` Ritmo da última hora: ${num(l.pontosH)}/h.` : ''}${esperado}${l.abaixo ? ` Está em ${Math.round(l.abaixo.pct * 100)}% do esperado.` : ''}`);
-  v('.v-farmado', `+${num(l.farmado)}${sub(`sessão +${num(l.farmadoSessao)}`)}`,
+  v('.v-saldo', l.saldo == null ? '—' : `${l.saldoExato ? '' : '≈'}${numDaLive(l.saldo)}${sub(ritmoTxt)}`,
+    l.saldo == null ? '' : `${l.saldoExato ? `Saldo exato desta live: ${num(l.saldo)}.` : 'A página só mostrou o número arredondado nesta leitura.'}${l.pontosH != null ? ` Ritmo da última hora: ${num(l.pontosH)}/h.` : ''}${esperado}${l.abaixo ? ` Está em ${Math.round(l.abaixo.pct * 100)}% do esperado.` : ''}`);
+  v('.v-farmado', `+${numDaLive(l.farmado)}${sub(`sessão +${numDaLive(l.farmadoSessao)}`)}`,
     'Pontos ganhos com o hub aberto');
 
   if (l.plataforma === 'twitch') {
@@ -851,7 +862,7 @@ function desenharLives() {
     tela.querySelector('.resgatar').disabled = !l?.canal;
     tela.querySelector('.assistir').disabled = !l?.canal;
     porTexto(tela.querySelector('.assistir'), l?.assistindo ? 'Ver janela' : 'Assistir');
-    // Lives sem imagem: "Ver vídeo" na faixa da telinha; com o vídeo aberto, "Esconder vídeo" embaixo dele.
+    // Lives sem imagem: "Ver vídeo" ao lado do nome da live; com o vídeo aberto, "Esconder vídeo" no mesmo lugar.
     const semImagem = dados.mostrarVideo === false && !!l?.canal && !l?.assistindo;
     porOculto(tela.querySelector('.ver-video'), !semImagem || !!l?.verVideo);
     porOculto(tela.querySelector('.esconder-video'), !semImagem || !l?.verVideo);
@@ -864,6 +875,7 @@ function desenharLives() {
       tela.dataset.ocupada = 'false';
       tela.dataset.vazia = 'true';
       tela.dataset.semVideo = 'false';
+      tela.dataset.janela = 'false';
       const escolha = l?.escolha?.canal ?? 'off';
       textoDoVideo(video, l?.espera ? `Abrindo ${l.espera.canal} em ${emSegundos(l.espera.emS)} (espera do Automático da Kick).`
         : escolha === 'off' ? 'Desligada.' : !dados.contas.length
@@ -875,9 +887,8 @@ function desenharLives() {
     const semVideo = !l.assistindo && l.video === false;
     tela.dataset.semVideo = String(semVideo);
     tela.dataset.ocupada = l.assistindo || semVideo ? 'false' : 'true';
-    const qualidade = l.plataforma === 'kick' ? (l.qualidadeKick && l.qualidadeKick !== 'auto' ? ` · ${l.qualidadeKick.replace(/^(\d+p)\d*$/, '$1')}` : '') : ` · ${(l.escolha?.qualidade ?? '160p').replace('maxima', 'máxima')}`;
-    textoDoVideo(video, l.assistindo ? 'Aberta em outra janela, com som.'
-      : semVideo ? `Sem imagem${qualidade}` : '');
+    tela.dataset.janela = String(!!l.assistindo);
+    textoDoVideo(video, l.assistindo ? 'Aberta em outra janela, com som.' : '');
     trocarHTML(situacao, situacaoDaLive(l, nomePlataforma));
   });
   const n = lives.filter((l) => l.canal).length;
@@ -889,7 +900,7 @@ function desenharLives() {
   enviarLimitesDasLives();
 }
 
-// Texto da área do vídeo (telinha vazia, aberta numa janela ou sem imagem), sem apagar o botão Ver vídeo.
+// Texto da área do vídeo (telinha vazia ou aberta numa janela).
 function textoDoVideo(video, texto) {
   const span = video.querySelector('.tela-video-texto');
   porTexto(span, texto);
@@ -904,7 +915,7 @@ function ajustarVideos() {
   const grade = $('lives-grade');
   if (coluna.dataset.ligadas !== 'true') return;
   const telas = [...grade.querySelectorAll('.tela')];
-  const ocupadas = (t) => t.dataset.vazia !== 'true' && t.dataset.semVideo !== 'true';
+  const ocupadas = (t) => t.dataset.vazia !== 'true' && t.dataset.semVideo !== 'true' && t.dataset.janela !== 'true';
   const estilo = getComputedStyle(coluna);
   const gapGrade = parseFloat(getComputedStyle(grade).rowGap) || 16;
   const topoGrade = grade.getBoundingClientRect().top - coluna.getBoundingClientRect().top + coluna.scrollTop - parseFloat(estilo.borderTopWidth || 0);
@@ -1628,7 +1639,7 @@ function blocoPvp(d) {
   const t = d.pvp ?? [];
   if (!t.length) return '';
   const menor = t.reduce((a, b) => (b.nivel < a.nivel ? b : a), t[0]);
-  const linhas = t.map((p) => `<tr${p === menor && t.length > 1 ? ' class="atual"' : ''}><td><b>${esc(p.nome)}</b>${p.shiny ? ' <span class="marca-shiny">✦</span>' : ''}</td><td class="n">${inteiro(p.nivel)}</td><td class="n">${inteiro(p.ranqueado)} <small>(${dec(p.forcaRanqueado, 2)}×)</small></td><td class="n">${inteiro(p.guerra)} <small>(${dec(p.forcaGuerra, 2)}×)</small></td><td class="n">${inteiro(p.showdown)}</td><td class="n">+${inteiro(p.mais100.ranqueado)} / +${inteiro(p.mais100.guerra)}</td></tr>`);
+  const linhas = t.map((p) => `<tr${p === menor && t.length > 1 ? ' class="atual"' : ''}><td><b>${esc(p.nome)}</b>${p.shiny ? ` <span class="marca-shiny" title="Shiny">${icShiny()}</span>` : ''}</td><td class="n">${inteiro(p.nivel)}</td><td class="n">${inteiro(p.ranqueado)} <small>(${dec(p.forcaRanqueado, 2)}×)</small></td><td class="n">${inteiro(p.guerra)} <small>(${dec(p.forcaGuerra, 2)}×)</small></td><td class="n">${inteiro(p.showdown)}</td><td class="n">+${inteiro(p.mais100.ranqueado)} / +${inteiro(p.mais100.guerra)}</td></tr>`);
   return `<h3 class="conta-sub">Nível no PvP</h3>
   ${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Ranqueado e ginásio', n: true }, { t: 'Guerra de guildas', n: true }, { t: 'Showdown', n: true }, { t: '+100 níveis rendem', n: true }], linhas, '')}
   <p class="caca-nota">No PvP, o nível acima de 150 vale menos: suba o de menor nível.</p><p class="caca-nota">Entre parênteses: a força contra um nível 150.</p>`;
@@ -1691,7 +1702,7 @@ function blocoChances(d) {
 function abaCapturas(d) {
   const c = d.contagem;
   const vNota = (p) => (p.nota === 'glitch' ? 11 : Number.isFinite(Number(p.nota)) && p.nota != null ? Number(p.nota) : -1);
-  const linhas = d.capturas.map((p) => `<tr${p.shiny ? ' class="atual"' : ''} data-shiny="${p.shiny ? 1 : 0}" data-nota="${vNota(p)}"><td data-v="${p.em}">${hora(p.em)}</td><td class="hunt">${icPk([...(p.looktypes ?? []), ltDoNome(p.nome)], 26)}<b>${esc(p.nome ?? `#${p.speciesId}`)}</b>${seloVariante(p.speciesId)}${p.shiny ? ' <span class="marca-shiny">✦ shiny</span>' : ''}</td><td class="n">${inteiro(p.nivel)}</td><td class="n" data-v="${p.qualidade ?? -1}">${p.qualidade != null ? Number(p.qualidade).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—'}</td><td class="n" data-v="${p.potencia ?? -1}">${p.potencia ? `P${p.potencia}` : '—'}</td><td class="n" data-v="${p.ivMedio ?? -1}">${p.ivMedio != null ? p.ivMedio.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—'}</td><td class="n" data-v="${vNota(p)}">${notaTxt(p)}</td>${celulasDeValor(p, d)}</tr>`);
+  const linhas = d.capturas.map((p) => `<tr${p.shiny ? ' class="atual"' : ''} data-shiny="${p.shiny ? 1 : 0}" data-nota="${vNota(p)}"><td data-v="${p.em}">${hora(p.em)}</td><td class="hunt">${icPk([...(p.looktypes ?? []), ltDoNome(p.nome)], 26)}<b>${esc(p.nome ?? `#${p.speciesId}`)}</b>${seloVariante(p.speciesId)}${p.shiny ? ` <span class="marca-shiny">${icShiny()} shiny</span>` : ''}</td><td class="n">${inteiro(p.nivel)}</td><td class="n" data-v="${p.qualidade ?? -1}">${p.qualidade != null ? Number(p.qualidade).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—'}</td><td class="n" data-v="${p.potencia ?? -1}">${p.potencia ? `P${p.potencia}` : '—'}</td><td class="n" data-v="${p.ivMedio ?? -1}">${p.ivMedio != null ? p.ivMedio.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—'}</td><td class="n" data-v="${vNota(p)}">${notaTxt(p)}</td>${celulasDeValor(p, d)}</tr>`);
   return `<div class="caca-resumo">
     <div><span class="rotulo">Capturas</span><b>${inteiro(c.capturas)}</b><span class="rotulo">${c.horas > 0.03 ? `${inteiro(c.capturas / c.horas)} por hora online` : ''}</span></div>
     <div><span class="rotulo">Shiny vistos</span><b>${inteiro(c.shiniesVistos)}</b><span class="rotulo"></span></div>
@@ -1750,7 +1761,7 @@ function abaEstoque(d) {
   const itens = (lista) => lista.map((p) => `<tr${p.automatico ? ' class="atual"' : ''}><td class="hunt">${icItem(p.id, 22)}<b>${esc(p.nome)}</b>${p.cura ? ` <small>cura ${inteiro(p.cura)}</small>` : ''}${p.automatico ? ' <small>no automático</small>' : ''}</td><td class="n">${inteiro(p.qtd)}</td><td class="n">${gasto(p.gastoH)}</td><td class="n" data-v="${vDura(p.qtd, p.gastoH)}">${dura(p.qtd, p.gastoH)}</td></tr>`);
   const cab = ['Item', { t: 'Na bolsa', n: true }, { t: 'Gasto por hora', n: true }, { t: 'Dura', n: true }];
   const cu = d.custos;
-  const linhasCusto = (cu?.linhas ?? []).map((l) => `<tr><td class="hunt">${l.kind === 'ball' ? icBola(l.id, 22) : icItem(l.id, 22)}<b>${esc(l.nome)}</b></td><td class="n">${inteiro(l.qtd)}</td><td class="n">${l.preco ? inteiro(l.preco) : '—'}</td><td class="n">${l.preco ? inteiro(l.custo) : 'sem preço em ouro'}</td></tr>`);
+  const linhasCusto = (cu?.linhas ?? []).map((l) => `<tr><td class="hunt">${l.kind === 'ball' ? icBola(l.id, 22) : icItem(l.id, 22)}<b>${esc(l.nome)}</b></td><td class="n">${inteiro(l.qtd)}</td><td class="n">${l.preco ? inteiro(l.preco) : '—'}</td><td class="n">${l.preco ? inteiro(l.custo) : 'sem preço'}</td></tr>`);
   const porH = (v) => (v != null ? `${inteiro(v)} por hora` : '');
   const custos = cu && cu.linhas.length ? `<h3 class="conta-sub">Custos desta abertura</h3>
   <div class="caca-resumo">
@@ -1772,9 +1783,9 @@ function abaEstoque(d) {
   </div>
   ${tabela(['Poção', { t: 'Preço', n: true }, { t: 'Cura', n: true }, { t: `Cura de fato (${pct(cr.limiar)})`, n: true }, { t: 'Usos por hora', n: true }, { t: `Ouro por hora (${pct(cr.limiar)})`, n: true }, { t: `Ouro por hora (${pct(cr.limiarSugerido)})`, n: true }], linhasCura, '')}
   <p class="caca-nota">Vida máxima: ${inteiro(cr.maxHp)}. Poção pequena pode não dar conta do dano.</p>` : '';
-  return `${ausencia}${custos}${cura}<h3 class="conta-sub">Pokébolas</h3>${tabela(cab, bolas, 'Esperando o jogo.')}
-  <h3 class="conta-sub">Poções</h3>${tabela(cab, itens(e.pocoes), 'Nenhuma poção na bolsa.')}
-  ${e.revives.length ? `<h3 class="conta-sub">Revives</h3>${tabela(cab, itens(e.revives), '')}` : ''}`;
+  return `<div class="blocos-lado"><section>${ausencia}</section>${custos ? `<section>${custos}</section>` : ''}</div>${cura}<div class="blocos-lado"><section><h3 class="conta-sub">Pokébolas</h3>${tabela(cab, bolas, 'Esperando o jogo.')}</section>
+  <section><h3 class="conta-sub">Poções</h3>${tabela(cab, itens(e.pocoes), 'Nenhuma poção na bolsa.')}</section>
+  ${e.revives.length ? `<section><h3 class="conta-sub">Revives</h3>${tabela(cab, itens(e.revives), '')}</section>` : ''}</div>`;
 }
 
 function abaOnline(d) {
@@ -1920,6 +1931,7 @@ function executarAcao(acao) {
   else if (tipo === 'flutuante') alternarFlutuante();
   else if (tipo === 'atalhos') abrirAtalhos();
   else if (tipo === 'ranking') abrirRanking();
+  else if (tipo === 'poder') window.abrirSimulador();
   else if (tipo === 'financas') abrirFinancas(qual);
   else if (tipo === 'galeria') abrirGaleria();
   else if (tipo === 'precos') abrirPrecos(qual);
@@ -2318,7 +2330,7 @@ function abaConta(d) {
   </dl>`;
   if (!pk) return `${remover}${cabeca}${conta}${blocoInicial(c.inicial)}<p class="caca-nota fica">Nenhum pokémon ativo no estado do jogo.</p>`;
   const stats = pk.stats.map((s) => `<tr><td>${esc(s.nome)}</td><td class="n">${inteiro(s.valor)}</td><td class="n">${inteiro(s.iv)}</td><td class="n">${s.refino == null ? '—' : inteiro(s.refino)}</td></tr>`);
-  const pokemon = `<h3 class="conta-sub conta-pokemon">${icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], 48)}${esc(pk.nome)}${pk.shiny ? ' <span class="marca-shiny">✦ shiny</span>' : ''} <small>${pk.tipos.map((x) => esc(TIPO_PT[x] ?? x)).join(' / ')}</small></h3>
+  const pokemon = `<h3 class="conta-sub conta-pokemon">${icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], 48)}${esc(pk.nome)}${pk.shiny ? ` <span class="marca-shiny">${icShiny()} shiny</span>` : ''} <small>${pk.tipos.map((x) => esc(TIPO_PT[x] ?? x)).join(' / ')}</small> <button type="button" class="botao-pequeno" data-abrir-poder>Simular</button></h3>
   <div class="caca-resumo">
     <div><span class="rotulo">Nível</span><b>${inteiro(pk.nivel)}</b>${barraDeNivel(pk.progresso, 'Progresso do nível do pokémon')}<span class="rotulo">${esc(linhaDeNivel(pk.progresso, 'pokémon'))}</span></div>
     <div><span class="rotulo">Vida</span><b>${inteiro(pk.hp)}</b><span class="rotulo">de ${inteiro(pk.maxHp)}${pk.maxHp ? ` (${Math.round((pk.hp / pk.maxHp) * 100)}%)` : ''}</span></div>
@@ -3478,11 +3490,13 @@ function cartaoNovo(c) {
     c.captcha ? '<p class="cn-alerta" role="alert">Verificação de humano: abra o jogo</p>' : '',
     campo.depot && teto && (teto.nivelDepot || teto.nivelColecao === 'cheio') ? `<p class="cn-alerta">${teto.nivelColecao === 'cheio' ? 'Coleção cheia' : `Depot ${inteiro(teto.depot)} / ${inteiro(teto.maxDepot)}`}</p>` : '',
   ].join('');
-  const equipe = campo.emCampo && (c.equipe ?? []).length ? `<div class="mini-equipe" aria-label="Pokémon em campo">${c.equipe.map((p) => `<span class="mini-pk${p.desmaiado ? ' desmaiado' : ''}${p.ativo ? ' ativo' : ''}" title="${esc(`${p.nome ?? 'pokémon'}${p.nivel != null ? ` nv ${p.nivel}` : ''}${p.desmaiado ? ' · desmaiado' : ''}`)}">${icPk([...(p.looktypes ?? []), ltDoNome(p.nome)], 28)}${p.desmaiado ? '<i aria-hidden="true">✕</i>' : ''}</span>`).join('')}</div>` : '';
+  // O time de ponta a ponta do visor, com o brilho no canto de quem é Shiny.
+  const time = campo.emCampo ? c.equipe ?? [] : [];
+  const equipe = time.length ? `<div class="mini-equipe" aria-label="Pokémon em campo">${time.map((p) => `<span class="mini-pk${p.desmaiado ? ' desmaiado' : ''}${p.ativo ? ' ativo' : ''}${p.shiny ? ' shiny' : ''}" title="${esc(`${p.nome ?? 'pokémon'}${p.shiny ? ' shiny' : ''}${p.nivel != null ? ` nv ${p.nivel}` : ''}${p.desmaiado ? ' · desmaiado' : ''}`)}">${icPkFluido([...(p.looktypes ?? []), ltDoNome(p.nome)])}${p.shiny ? icShiny() : ''}${p.desmaiado ? '<i aria-hidden="true">✕</i>' : ''}${campo.nivel && p.nivel != null ? `<small>${inteiro(p.nivel)}</small>` : ''}</span>`).join('')}</div>` : '';
   const bonus = t.bonusPct ? `<div class="cn-bonus-linha"><b>+${t.bonusPct}% XP</b>${(t.selos ?? []).map((x) => `<span>${esc(x.nome)} +${x.pct}%</span>`).join('')}</div>` : '';
   const visor = `<div class="mini-visor">
       <div class="mini-visor-topo"><span>${esc(c.mapa ? c.mapa.replace(/[-_]/g, ' ') : 'sem hunt')}</span><span>${campo.nivel && c.nivel != null ? `treinador nv ${inteiro(c.nivel)}` : ''}</span></div>
-      ${campo.emCampo ? `<div class="mini-alvo">${pk ? icPk([...(pk.looktypes ?? []), ltDoNome(pk.nome)], dados.contas.length <= 2 ? 80 : 56) : ''}<div class="mini-alvo-texto"><b>${esc(pk?.nome ?? '—')}</b><small>${campo.nivel && pk?.nivel != null ? `nv ${inteiro(pk.nivel)}` : ''}</small></div></div>${equipe}` : ''}
+      ${campo.emCampo ? `<div class="mini-palco"><div class="mini-alvo">${pk ? icPkFluido([...(pk.looktypes ?? []), ltDoNome(pk.nome)]) : ''}<div class="mini-alvo-texto"><b>${esc(pk?.nome ?? '—')}${pk?.shiny ? ` ${icShiny()}` : ''}</b><small>${campo.nivel && pk?.nivel != null ? `nv ${inteiro(pk.nivel)}` : ''}</small></div></div></div>${equipe}` : ''}
       ${campo.nivel ? `<div class="mini-barras">${c.nivel != null ? barraMini(c.nivelPct, 'treinador') : ''}${pk?.nivel != null ? barraMini(pk.pct, 'pokemon') : ''}</div>` : ''}
       ${bonus}
     </div>`;
@@ -3661,7 +3675,7 @@ function desenharRanking() {
   const melhor = lista[0];
   const linhas = lista.map((l, i) => `<tr class="${l.ativo ? 'atual' : ''}">
     <td class="n">${i + 1}</td>
-    <td class="hunt">${icPk([...(l.looktypes ?? []), ltDoNome(l.nome)], 28)}<b>${esc(l.nome)}</b>${l.shiny ? ' <span class="marca-shiny">✦</span>' : ''}<small>nível ${inteiro(l.nivel)}${l.ativo ? ' · caçando agora' : l.equipe ? ' · na equipe' : ''}${l.inicial ? ' · inicial' : ''}</small></td>
+    <td class="hunt">${icPk([...(l.looktypes ?? []), ltDoNome(l.nome)], 28)}<b>${esc(l.nome)}</b>${l.shiny ? ` <span class="marca-shiny" title="Shiny">${icShiny()}</span>` : ''}<small>nível ${inteiro(l.nivel)}${l.ativo ? ' · caçando agora' : l.equipe ? ' · na equipe' : ''}${l.inicial ? ' · inicial' : ''}</small></td>
     <td>${l.tipos.map((t) => esc(TIPO_PT[t] ?? t)).join(' / ')}</td>
     <td>${l.melhorXp ? esc(l.melhorXp.nome) : '—'}</td>
     <td class="n" data-v="${l.melhorXp?.xpH ?? 0}">${l.melhorXp ? inteiro(l.melhorXp.xpH) : '—'}</td>
@@ -4158,7 +4172,7 @@ function celulaSugerida(b, moeda, l, monitor) {
 function htmlMeusPrecos(r) {
   const seloExtras = (x) => `${x.zmove ? ` <span class="selo-variante pr-zmove" title="Este pokémon tem Z-Move ${esc(x.zmove)}">Z-Move ${esc(x.zmove)}</span>` : ''}${x.aoe ? ' <span class="selo-variante pr-aoe" title="Este pokémon tem golpe em área (AoE)">AoE</span>' : ''}`;
   const linhas = r.linhas.map((l) => `<tr${l.papel === 'ativo' ? ' class="atual"' : ''}>
-      <td class="hunt">${icPk([...(l.looktypes ?? []), ltDoNome(l.nome)], 26)}<b>${esc(l.nome)}</b>${l.shiny ? ' <span class="marca-shiny">✦ shiny</span>' : ''}${seloExtras(l.extras ?? {})}
+      <td class="hunt">${icPk([...(l.looktypes ?? []), ltDoNome(l.nome)], 26)}<b>${esc(l.nome)}</b>${l.shiny ? ` <span class="marca-shiny">${icShiny()} shiny</span>` : ''}${seloExtras(l.extras ?? {})}
         <small>${l.papel ? esc(PAPEL_PR[l.papel]) : ''}${l.evolucao ? `${l.papel ? ' · ' : ''}<span class="risco-ok" title="Lucro de ${l.evolucao.tipo === 'mega' ? 'fazer Mega' : 'evoluir'} e vender, já descontada a pedra">${l.evolucao.tipo === 'mega' ? 'Mega' : 'evoluir'} para ${esc(l.evolucao.nome)}: +${compacto(l.evolucao.lucro)}</span>` : ''}</small></td>
       <td class="n" data-v="${l.nivel ?? 0}">${inteiro(l.nivel)}</td>
       <td class="n" data-v="${l.nota}">${dec(l.nota)}</td>
@@ -4203,7 +4217,7 @@ function htmlTendencias(r) {
   const busca = precosBusca.trim().toLowerCase();
   const lista = r.linhas.filter((l) => !busca || l.nome.toLowerCase().includes(busca));
   const linhas = lista.map((l) => `<tr>
-      <td class="hunt">${icPk([...(l.looktypes ?? []), ltDoNome(l.nome)], 24)}<b>${esc(l.nome)}</b>${l.shiny ? ' <span class="marca-shiny">✦ shiny</span>' : ''}${l.cortada ? '<small title="Espécie muito vendida: o hub lê as vendas mais recentes, não os 30 dias inteiros.">vendas mais recentes</small>' : ''}</td>
+      <td class="hunt">${icPk([...(l.looktypes ?? []), ltDoNome(l.nome)], 24)}<b>${esc(l.nome)}</b>${l.shiny ? ` <span class="marca-shiny">${icShiny()} shiny</span>` : ''}${l.cortada ? '<small title="Espécie muito vendida: o hub lê as vendas mais recentes, não os 30 dias inteiros.">vendas mais recentes</small>' : ''}</td>
       <td class="n" data-v="${l.vendas}">${inteiro(l.vendas)}</td>
       <td class="n" data-v="${l.porDia ?? 0}">${l.porDia != null ? dec(l.porDia, 1) : '—'}</td>
       <td class="n" data-v="${l.tipico ?? 0}">${compacto(l.tipico)}</td>
@@ -4611,6 +4625,8 @@ $('acl-ligar').addEventListener('click', async () => {
 $('ak-cancelar').addEventListener('click', () => $('aviso-kick').close());
 $('ak-entrar').addEventListener('click', () => { $('aviso-kick').close(); window.hub.entrarLive('kick', contaParaLigar); });
 for (const id of ['aviso-conta-lives', 'aviso-kick']) $(id).addEventListener('close', () => window.hub.sobreposicao(!!document.querySelector('dialog[open]')));
+
+document.addEventListener('click', (e) => { if (e.target.closest('[data-abrir-poder]')) window.abrirSimulador({ nick: contaAtual }); });
 
 // ---------- 1.3: páginas no lugar da rolagem ----------
 // Corpo das janelas, registro, "Como funciona", detalhes da conta e coluna das lives: o que não cabe vira

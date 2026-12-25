@@ -1,3 +1,4 @@
+import { listaDeEspecies, simular } from '../src/simulador.js';
 import { nomeDaRegra, normalizarConfig as normalizarCompraAuto } from '../src/compra-automatica.js';
 import { readFileSync } from 'node:fs';
 import { ordenarVitrine } from '../src/mercado-potencial.js';
@@ -38,7 +39,7 @@ function estadoDemoUma(agora) {
       mapa: 'viridian-forest', ouro: 182340, gemas: 0, pokemonsNaConta: 37,
       nivel: 1234, nivelPct: 0.62, ativo: { nome: 'Nincada', nivel: 150, pct: 0.31, looktypes: [], shiny: false, inicial: false },
       msOnline: 2.4 * 3_600_000,
-      equipe: [{ nome: 'Nincada', nivel: 150, looktypes: [], desmaiado: false, ativo: true }, { nome: 'Spearow', nivel: 88, looktypes: [], desmaiado: true, ativo: false }, { nome: 'Oddish', nivel: 92, looktypes: [], desmaiado: false, ativo: false }],
+      equipe: [['Nincada', 150, 0], ['Spearow', 88, 0], ['Oddish', 92, 1], ['Caterpie', 1_265, 0], ['Rattata', 61, 0]].map(([nome, nivel, shiny], k) => ({ nome, nivel, looktypes: [], shiny: !!shiny, desmaiado: k === 1, ativo: k === 0 })),
       teto: { depot: 4810, colecao: 1220, maxDepot: 5000, maxColecao: 5000, nivelDepot: 'perto', nivelColecao: null },
       captcha: process.env.HUB_DEMO_CAPTCHA ? { desde: agora - 60_000 } : null,
       diamantes: 41, moedasInicio: { ouro: 182340 - 74_500, gemas: 0, diamantes: 41 },
@@ -633,6 +634,34 @@ export function rankingDemo() {
       l(5, 'Oddish', 40, ['GRASS', 'POISON'], 'Spearow', 610_000, 410, 'Spearow', 58_000, { inicial: true }),
     ],
   };
+}
+
+// ---------- Simulador de pokémon (demonstração): fórmulas simples e inventadas, só para ver a tela ----------
+const TIME_PODER = [
+  { id: 1, nome: 'Nincada', speciesId: 290, level: 150, slot: 0 }, { id: 2, nome: 'Spearow', speciesId: 21, level: 88, slot: 1 },
+  { id: 3, nome: 'Oddish', speciesId: 43, level: 1_265, slot: 2, shiny: true }, { id: 4, nome: 'Caterpie', speciesId: 10, level: 320 }, { id: 5, nome: 'Weedle', speciesId: 13, level: 61 },
+].map((p) => ({ ...p, quality: 1.42, potencia: 3, ivs: { hp: 20, atk: 18, def: 22, spAtk: 14, spDef: 17, speed: 20 }, refino: { atk: 2 } }));
+const especieDemo = (pokeId, name, b, type1, type2 = null) => [pokeId, { pokeId, name, type1, type2, baseHp: b[0], baseAtk: b[1], baseDef: b[2], baseSpAtk: b[3], baseSpDef: b[4], baseSpeed: b[5], attacks: [['Arranhão', 40, 1], ['Golpe médio', 80, 30], ['Golpe forte', 150, 100], ['Golpe final', 600, 600]].map(([n, power, learnLevel], i) => ({ name: n, power, learnLevel, type: i % 2 ? type1 : 'NORMAL', category: i % 2 ? 'SPECIAL' : 'PHYSICAL', cooldownMs: 8_000 + power * 90 })) }];
+const ESPECIES_PODER = new Map([
+  especieDemo(290, 'Nincada', [31, 45, 90, 30, 30, 40], 'BUG', 'GROUND'), especieDemo(291, 'Ninjask', [61, 90, 45, 50, 50, 160], 'BUG', 'FLYING'),
+  especieDemo(21, 'Spearow', [40, 60, 30, 31, 31, 70], 'NORMAL', 'FLYING'), especieDemo(43, 'Oddish', [45, 50, 55, 75, 65, 30], 'GRASS', 'POISON'),
+  especieDemo(10, 'Caterpie', [45, 30, 35, 20, 20, 45], 'BUG'), especieDemo(13, 'Weedle', [40, 35, 30, 20, 20, 50], 'BUG', 'POISON'),
+]);
+const nivelDemo = (n, e) => (n <= 150 ? n : Math.round(150 * (n / 150) ** e));
+const modPoderDemo = {
+  nota: { notaDePokemon: (p) => Math.min(10, p.quality * 2 + p.potencia * 0.4 + (p.shiny ? 1.5 : 0)), poderDePokemon: (p) => Math.round(p.level * (2 + p.quality + p.potencia / 5)) },
+  ginasios: {
+    statsNoNivel: (p, e, n) => Object.fromEntries(['hp', 'atk', 'def', 'spAtk', 'spDef', 'speed'].map((k) => [k, Math.round((e[`base${k[0].toUpperCase()}${k.slice(1)}`] + 2 * p.ivs[k] + (p.refino[k] ?? 0)) * (n / 100) * p.quality * (p.shiny ? 2 : 1))])),
+    hpDeCombateGinasio: (hp) => hp * 12, nivelNoGinasio: (n) => nivelDemo(n, 0.45), nivelNaGuerra: (n) => nivelDemo(n, 0.2),
+    melhorGolpeDoGinasio: (e, n, s, tm) => (tm ? { name: `Z-Move ${tm}`, power: 1800, type: tm, category: 'SPECIAL', cooldownMs: 60_000, tmElemental: true } : e.attacks.filter((a) => a.learnLevel <= n).at(-1)),
+    poderNoNivel(p, e, n) { const s = this.statsNoNivel(p, e, n); return Math.max(1, Math.round((n * Math.max(s.atk, s.spAtk) * s.hp * (s.def + s.spDef) * (p.tmElemental ? 3 : 1)) / 1e6)); },
+    compararDuelo1v1(a, ea, b, eb) { const [na, nb] = [this.nivelNoGinasio(a.level), this.nivelNoGinasio(b.level)]; const [pa, pb] = [this.poderNoNivel(a, ea, na), this.poderNoNivel(b, eb, nb)]; return { a: { nivel: na, golpe: this.melhorGolpeDoGinasio(ea, na, null, a.tmElemental), ef: 2 }, b: { nivel: nb, golpe: this.melhorGolpeDoGinasio(eb, nb, null, b.tmElemental), ef: 1 }, poderA: pa, poderB: pb, pctA: pa / (pa + pb), pctB: pb / (pa + pb) }; },
+  },
+};
+export const poderListaDemo = () => ({ ok: true, nick: 'Treinador', total: TIME_PODER.length, especies: listaDeEspecies(ESPECIES_PODER), pokemons: TIME_PODER.map((p) => ({ id: p.id, nome: p.nome, nivel: p.level, shiny: !!p.shiny, papel: p.slot === 0 ? 'ativo' : p.slot != null ? 'equipe' : null })) });
+export function poderDemo(q = {}) {
+  const de = (id) => TIME_PODER.find((p) => String(p.id) === String(id)) ?? null;
+  return simular({ bruto: q.id != null ? de(q.id) : null, speciesId: Number(q.speciesId) || null, mudancas: q.mudancas ?? {}, rival: q.rival ? de(q.rival.id) : null, especies: ESPECIES_PODER, mod: modPoderDemo, tabelaTipos: { BUG: {} }, proximas: (id) => (Number(id) === 290 ? [{ speciesId: 291, tipo: 'evolucao' }] : []) });
 }
 
 // ---------- Precificador (demonstração): vendas inventadas, contas de verdade ----------

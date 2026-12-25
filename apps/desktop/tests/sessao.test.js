@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { after, test } from 'node:test';
 import { WebSocketServer } from 'ws';
-import { Sessao } from '../src/sessao.js';
+import { Sessao, equipeDoResumo } from '../src/sessao.js';
 
 // Servidor falso que responde como o jogo.
 function servidorFalso(comportamento) {
@@ -195,4 +195,9 @@ test('pausar fecha sem reconectar e retomar volta', async () => {
   await once(s, 'welcome');
   assert.equal(conexoes, 2);
   s.parar();
+});
+
+test('equipe em campo: diz quem é Shiny (a marca na caixinha)', () => {
+  const equipe = equipeDoResumo({ activeId: 2, pokemons: [{ id: 2, nome: 'A', slot: 1, level: 5, shiny: true, lookShiny: 90, looktype: 10 }, { id: 1, nome: 'B', slot: 0, level: 7, hp: 0, looktype: 11 }, { id: 3, nome: 'Fora', level: 9, shiny: true }] });
+  assert.deepEqual(equipe.map((p) => [p.nome, p.shiny, p.ativo, p.desmaiado]), [['B', false, false, true], ['A', true, true, false]]);
 });

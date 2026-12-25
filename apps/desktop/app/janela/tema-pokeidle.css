@@ -685,3 +685,127 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, te
   .conta-detalhes .ritmo .dl-nota { font-size: 11.5px; white-space: nowrap; }
   .conta-detalhes .ritmo > div, .conta-detalhes .ritmo > div:first-child { padding-left: 9px; padding-right: 6px; }
 }
+
+/* 1.6: cada live num cartão baixo, para as quatro caberem na mesma página. */
+.lives-grade { gap: 14px 16px; }
+.tela[data-sem-video="true"] .tela-video { display: none; }
+.tela[data-janela="true"] .tela-video { aspect-ratio: auto; width: auto !important; margin: 0; padding: 5px 10px; background: var(--petroleo); font-size: 12.5px; place-items: center start; text-align: left; }
+.tela-linha .tela-situacao { flex: 1 1 90px; }
+.tela-linha .tela-acoes { flex: 1 0 100%; }
+.tela-acoes > .resgatar { margin-left: auto; }
+@container (min-width: 270px) {
+  .tela-pontos { grid-template-columns: repeat(4, minmax(0, auto)); }
+  .tela-pontos > div, .tela-pontos > div + div, .tela-pontos > div:nth-child(n+3) { padding: 4px 6px 5px; border-top: 0; }
+  .tela-pontos > div + div, .tela-pontos > div:nth-child(3) { border-left: 1px solid var(--linha); }
+  .tela-pontos dd { font-size: 14px; }
+}
+
+/* Tabelas pequenas lado a lado quando há largura (uma embaixo da outra na janela estreita). */
+.blocos-lado { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 20px; align-items: start; }
+.blocos-lado > section { min-width: 0; }
+@media (max-height: 800px) { .visor { min-height: 122px; } .bonus { gap: 5px; } }
+
+/* 1.6: visor da visão geral. O pokémon principal cresce com o espaço do cartão e o time vai de ponta a ponta. */
+.ic-pk.fluido { display: block; width: 100%; aspect-ratio: 1; }
+.ic-shiny { width: 1em; height: 1em; vertical-align: -.1em; fill: var(--ouro); flex: none; }
+.ic-shiny .contorno { fill: #1a1206; }
+.marca-shiny .ic-shiny { width: 14px; height: 14px; }
+.cartao-novo .mini-visor-topo, .cartao-novo .cn-bonus-linha { margin-block: 0; }
+.mini-palco { flex: 1 1 64px; min-height: 64px; container: palco / size; }
+.cartao-novo .mini-alvo { height: 100%; min-height: 0; display: flex; align-items: center; gap: 14px; }
+.mini-alvo > .ic-pk.fluido { flex: none; width: min(100cqh, 42cqw); }
+.mini-alvo-texto b .ic-shiny { width: .8em; height: .8em; }
+@container palco (min-height: 170px) {
+  .cartao-novo .mini-alvo { flex-direction: column; justify-content: center; gap: 8px; text-align: center; }
+  .mini-alvo > .ic-pk.fluido { width: min(100cqh - 74px, 74cqw, 256px); } /* 256 = 4 vezes o desenho do jogo */
+}
+@container palco (min-height: 560px) { /* monitor grande */
+  .cartao-novo .mini-alvo { gap: 14px; }
+  .mini-alvo > .ic-pk.fluido { width: min(100cqh - 110px, 78cqw, 448px); }
+  .mini-alvo-texto b { font-size: 40px; }
+  .mini-alvo-texto small { font-size: 20px; }
+}
+.mini-equipe { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: clamp(4px, 1.6cqi, 8px); }
+.mini-pk { display: grid; justify-items: center; align-content: center; gap: 1px; width: auto; height: auto; padding: 4px 3px 3px; border-radius: 6px; background: color-mix(in srgb, var(--tinta) 9%, transparent); min-width: 0; }
+.mini-pk > .ic-pk.fluido { width: min(100%, clamp(26px, 15cqi, 84px)); }
+.mini-pk > small { font-family: var(--letra); font-size: clamp(10.5px, 3cqi, 13px); line-height: 1.2; color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+.mini-pk.ativo { box-shadow: inset 0 0 0 2px var(--tinta-suave); }
+.mini-pk.ativo > small { color: var(--tinta); font-weight: 700; }
+.mini-pk > .ic-shiny { position: absolute; top: 2px; right: 2px; width: clamp(14px, 5.4cqi, 24px); height: clamp(14px, 5.4cqi, 24px); }
+.mini-pk > i { inset: 0; font-size: clamp(18px, 8cqi, 34px); line-height: 1; }
+.mini-pk > i:has(+ small) { bottom: 18px; }
+@media (max-height: 860px) { .mini-pk > .ic-pk.fluido { width: min(100%, clamp(24px, 10cqi, 60px)); } .mini-palco { flex-basis: 48px; min-height: 48px; } }
+/* Três ou quatro contas ao lado das lives, em tela média: cartões mais baixos, para caberem juntos (o nível fica na dica do ícone). */
+@media (min-height: 880px) and (max-height: 1200px) {
+  .principal:not(.sem-lives) .visao-geral:is([data-n="3"], [data-n="4"]) {
+    gap: 8px 10px;
+    & .mini-aparelho { gap: 6px; padding: 8px 11px 9px; }
+    & .cn-alerta { padding: 2px 8px; font-size: 12px; }
+    & .mini-visor { gap: 5px; padding: 6px 9px; }
+    & .mini-palco { flex-basis: 48px; min-height: 48px; }
+    & .mini-pk { padding: 2px; }
+    & .mini-pk > small { display: none; }
+    & .mini-pk > i { bottom: 0; }
+    & .mini-pk > .ic-pk.fluido { width: min(100%, 34px); }
+    & .mini-barras { gap: 3px; }
+    & .cn-drop { flex-direction: row; justify-content: center; gap: 5px; min-height: 30px; padding: 2px; }
+    & .mini-ritmo div { padding: 3px 7px 4px; }
+  }
+}
+
+/* 1.6: simulador de pokémon. A ficha fica sempre à esquerda; o resultado muda à direita. */
+.poder-dialogo { width: min(1240px, calc(100vw - 48px)); }
+.poder-dialogo[open] { display: flex; flex-direction: column; overflow: hidden; height: min(860px, calc(100vh - 64px)); }
+.poder-dialogo > .poder-corpo { flex: 1 1 0; }
+.poder-corpo { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(270px, 330px) minmax(0, 1fr); }
+.poder-ficha { min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-right: 2px solid var(--linha); background: var(--quadro); }
+.poder-resultado { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 18px; container-type: inline-size; }
+.poder-ficha > .paginador, .poder-resultado > .paginador { margin-top: auto; padding: 4px 0 0; }
+.pd-bloco { min-width: 0; margin: 0; padding: 0 0 8px; border: 0; border-bottom: 1px solid var(--linha); display: grid; gap: 6px; flex: none; }
+.pd-bloco legend { padding: 0; margin-bottom: 4px; font-size: 13.5px; font-weight: 700; color: var(--texto); }
+.poder-ficha select, .poder-ficha input[type="text"], .pd-rival select { width: 100%; min-width: 0; font: inherit; font-size: 14px; color: var(--texto); background: var(--petroleo); border: 1px solid var(--linha); border-radius: 4px; padding: 4px 7px; font-variant-numeric: tabular-nums; }
+.poder-ficha input[aria-invalid="true"] { border-color: var(--vermelho); }
+.pd-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; align-items: end; }
+.pd-dupla { display: grid; grid-template-columns: auto 3fr 2fr; gap: 8px; align-items: center; font-size: 13.5px; font-weight: 700; }
+.pd-dupla select { font-weight: 400; }
+.pd-campo { display: grid; gap: 2px; font-size: 12px; color: var(--texto-suave); min-width: 0; }
+.pd-campo > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd-marca { display: flex; align-items: center; gap: 5px; font-size: 13.5px; min-height: 30px; }
+.pd-nivel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+.pd-nivel input { text-align: center; font-weight: 700; }
+#pd-regua { width: 100%; margin: 0; color: var(--texto); accent-color: var(--ambar); }
+.pd-voltar { align-self: flex-start; }
+.pd-topo { display: flex; align-items: center; gap: 14px; flex: none; }
+.pd-retrato { position: relative; flex: none; width: clamp(64px, 12cqi, 104px); }
+.pd-retrato > .ic-shiny { position: absolute; top: 0; right: -4px; width: 22px; height: 22px; }
+.pd-nome { display: grid; gap: 2px; color: var(--texto-suave); font-size: 14px; min-width: 0; }
+.pd-nome > b { font-family: var(--titulo-fonte); font-size: 28px; font-weight: 400; line-height: 1.05; color: var(--texto); overflow-wrap: anywhere; }
+.pd-nome span b { color: var(--texto); }
+.poder-resultado .caca-resumo { margin: 0; flex: none; }
+.pd-modos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pd-duelo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pd-sobe { color: var(--verde); font-weight: 700; } .pd-desce { color: var(--vermelho-texto, var(--vermelho)); font-weight: 700; } .pd-igual { color: var(--texto-suave); }
+.poder-resultado td .pd-sobe, .poder-resultado td .pd-desce { font-size: 12.5px; }
+.pd-ir { font: inherit; color: var(--texto); background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--linha); text-align: inherit; }
+.pd-ir:hover { text-decoration-color: var(--ambar); }
+.pd-barra, .pd-placar { display: block; height: 4px; margin-top: 3px; background: var(--petroleo-claro); }
+.pd-barra > i, .pd-placar > i { display: block; height: 100%; background: var(--dado-2, var(--ambar)); }
+.pd-placar { height: 10px; margin: 0; flex: none; }
+.pd-falta { opacity: .55; }
+.pd-rival { flex: none; } .pd-rival select { width: auto; max-width: 340px; }
+.conta-pokemon .botao-pequeno { margin-left: auto; }
+@media (max-width: 900px) { .poder-corpo { grid-template-columns: minmax(230px, 260px) minmax(0, 1fr); } .poder-resultado { padding: 12px; } }
+@media (max-height: 800px) { .poder-ficha { gap: 5px; padding: 8px 12px; } .pd-bloco { gap: 4px; padding-bottom: 5px; } .pd-bloco legend { margin-bottom: 1px; } .pd-grade { gap: 3px 8px; } .poder-ficha select, .poder-ficha input[type="text"] { padding: 2px 6px; font-size: 13.5px; } .pd-campo { gap: 0; } .poder-dialogo[open] { height: calc(100vh - 40px); margin-top: 20px; max-height: none; } .poder-resultado { gap: 9px; padding: 10px 16px; } .pd-retrato { width: 68px; } }
+
+/* Tela principal: o selvagem de agora cresce com o visor (monitor grande não fica com o canto vazio). */
+.visor-conteudo { container: visor / size; }
+.visor-alvo-ic { flex: none; width: 52px; }
+@container visor (min-height: 280px) { .visor-alvo-ic { width: 88px; } .visor-destaque-linha { gap: 16px; } .visor-destaque-nome { font-size: 36px; } }
+@container visor (min-height: 460px) { .visor-alvo-ic { width: 144px; } .visor-destaque-linha { gap: 20px; } .visor-destaque-nome { font-size: 48px; } .visor-feed { font-size: 16px; gap: 6px; } }
+@container visor (min-height: 760px) { .visor-alvo-ic { width: 224px; } .visor-destaque-nome { font-size: 60px; } }
+/* Lado a lado, os cartões e as notas das tabelas têm menos largura. */
+.blocos-lado .caca-resumo { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+.blocos-lado .caca-resumo b { font-size: 17px; }
+.blocos-lado .caca-resumo > div { padding-inline: 10px 6px; }
+.blocos-lado .caca-tabela { table-layout: auto; }
+.blocos-lado td.hunt small { display: block; margin: 0; }

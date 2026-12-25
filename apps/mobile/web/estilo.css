@@ -541,3 +541,20 @@ dialog h3::before, details h3::before { content: ''; flex: none; width: 8px; hei
 .rodape { width: fit-content; margin-left: auto; margin-right: auto; padding: 8px 14px; background: var(--petroleo-fundo); border-radius: 6px; }
 @media (max-width: 380px) { .contas > li.cartao { padding: 8px; } }
 @media (orientation: landscape) and (max-height: 520px) { body { padding-bottom: calc(env(safe-area-inset-bottom) + 74px); } }
+
+/* 2.4: o pokémon principal maior e o time de ponta a ponta do visor. */
+.ic-pk.fluido { display: block; width: 100%; aspect-ratio: 1; }
+.ic-shiny { width: .8em; height: .8em; margin-left: .25em; fill: var(--ouro); flex: none; }
+.ic-shiny .contorno { fill: #1a1206; }
+.cn-visor .telinha-alvo-linha { gap: 14px; margin: 4px 0 6px; }
+.cn-visor .ic-alvo { width: clamp(76px, 27vw, 128px); }
+.cn-visor .equipe { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; margin: 0; }
+.cn-visor .equipe-pk { width: auto; height: auto; justify-items: center; gap: 1px; padding: 4px 3px 3px; min-width: 0; }
+.cn-visor .equipe-pk > .ic-pk.fluido { width: min(100%, 64px); }
+.cn-visor .equipe-pk > small { font-size: 12px; line-height: 1.2; color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+.cn-visor .equipe-pk.ativo > small { color: var(--tinta); font-weight: 700; }
+.cn-visor .equipe-pk > i { inset: 0 0 17px; line-height: 1; font-size: 26px; }
+.equipe-pk > .ic-shiny { position: absolute; top: 2px; right: 2px; width: 17px; height: 17px; margin: 0; }
+
+.cn-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 350px) { .cn-nums .mini-card { padding-inline: 7px; } .cn-nums b { font-size: 16px; } }

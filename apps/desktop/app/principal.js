@@ -62,6 +62,7 @@ import { CompraAutomatica, nomeDaRegra } from '../src/compra-automatica.js';
 import { avisoDaCompra, ESPERA_COTACAO_MS, RegistroDeCompras, TEXTO_ESTADO, ehContaSua, normalizarCotacao, pedidoDeCotacao, pedidoDoAnuncio, pedidoDoLote } from '../src/compras.js';
 import { LINK_DISCORD, RegistroDiscord, TEXTO_SITUACAO, codigoValido, ehAvisoDoDiscord, normalizarCodigo } from '../src/resgate-discord.js';
 import { Bandeja, notificar } from './bandeja.js';
+import { listaDeEspecies, simular } from '../src/simulador.js';
 import { ipcConferido, negarPermissoes } from './ipc-seguro.js';
 import { ImagensDoJogo, registrarEsquema } from './imagens.js';
 import { VisorDoJogo, entrarNoPokeIdle, particaoDoJogo } from './jogo.js';
@@ -2524,6 +2525,42 @@ function registrarAcoes() {
     if (modoDemo) return (await import('./demo.js')).precificarDemo(nick);
     const n = typeof nick === 'string' && hub?.sessoes.has(nick) ? nick : contaPrincipal();
     return n ? precificarConta(n) : { ok: false, erro: 'Nenhuma conta online.' };
+  });
+  // Simulador de status e poder: só leitura, com as fórmulas públicas do jogo.
+  const pokemonBruto = (nick, id) => (typeof nick === 'string' ? hub?.sessoes.get(nick)?.conta?.pokemons ?? [] : []).find((p) => String(p.id) === String(id)) ?? null;
+  ipcMain.handle('poder:lista', async (_e, nick) => {
+    if (modoDemo) return (await import('./demo.js')).poderListaDemo();
+    const n = typeof nick === 'string' && hub?.sessoes.has(nick) ? nick : contaPrincipal();
+    try {
+      const jogo = await caca.dadosDoJogo();
+      const conta = hub?.sessoes.get(n)?.conta;
+      const papel = (p) => (p.id === conta.activeId ? 0 : p.slot != null ? 1 : 2);
+      const todos = (Array.isArray(conta?.pokemons) ? conta.pokemons : []).filter((p) => jogo.especies.has(Number(p.speciesId)));
+      const pokemons = todos.sort((a, b) => papel(a) - papel(b) || Number(b.level) - Number(a.level)).slice(0, 300)
+        .map((p) => ({ id: p.id, nome: String(p.nome ?? jogo.especies.get(Number(p.speciesId)).name).slice(0, 40), nivel: Number(p.level) || 1, shiny: !!p.shiny, papel: ['ativo', 'equipe', null][papel(p)] }));
+      return { ok: true, nick: n, pokemons, total: todos.length, especies: listaDeEspecies(jogo.especies) };
+    } catch (erro) { return { ok: false, erro: `Não deu para carregar o catálogo do jogo: ${erro.message}` }; }
+  });
+  ipcMain.handle('poder:simular', async (_e, pedido) => {
+    const q = pedido && typeof pedido === 'object' ? pedido : {};
+    if (modoDemo) return (await import('./demo.js')).poderDemo(q);
+    try {
+      const jogo = await caca.dadosDoJogo();
+      const bruto = q.id != null ? pokemonBruto(q.nick, q.id) : null;
+      if (q.id != null && !bruto) return { ok: false, erro: 'Esse pokémon não está mais na conta.' };
+      const looktypes = (p, e) => [p?.shiny ? e?.lookShiny : null, e?.looktype].map(Number).filter((x) => x > 1);
+      const res = simular({
+        bruto, speciesId: Number(q.speciesId) || null, mudancas: q.mudancas && typeof q.mudancas === 'object' ? q.mudancas : {},
+        rival: q.rival && typeof q.rival === 'object' ? pokemonBruto(q.rival.nick, q.rival.id) : null,
+        especies: jogo.especies, mod: jogo.mod, tabelaTipos: caca.porConta.get(q.nick)?.consts?.tabelaTipos ?? null,
+        proximas: (id) => destinosDaCaptura({ speciesId: id }),
+      });
+      if (res.ok) res.depois.looktypes = looktypes(res.ficha, jogo.especies.get(res.ficha.speciesId));
+      return res;
+    } catch (erro) {
+      log(`Simulador de pokémon: ${erro.message}`);
+      return { ok: false, erro: `Não deu para calcular: ${erro.message}` };
+    }
   });
   ipcMain.handle('precos:tendencias', async (_e, moeda) => (modoDemo ? (await import('./demo.js')).tendenciasDemo(moeda) : tendenciasDePreco(moeda)));
   ipcMain.handle('precos:simular', (_e, p = {}) => {

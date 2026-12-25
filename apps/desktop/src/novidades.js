@@ -5,6 +5,16 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.6.0', data: '2026-12-25',
+    itens: [
+      'Simulador de pokémon: o poder dele na caça (PvE), no ginásio e ranqueado e na Guerra de Guildas, em qualquer nível, com os status, os golpes e um duelo contra outro pokémon seu. Fica em Sua conta > Simulador de pokémon.',
+      'No simulador, mexa em nível, IV, qualidade, potência, shiny, refino, Z-Move e evolução e veja quanto muda. "O que rende mais" mostra quanto cada melhoria aumenta o poder. As contas são as do próprio jogo.',
+      'Visão geral: o pokémon principal cresce com o cartão e o time vai de ponta a ponta, com o nível de cada um. Quem é Shiny leva o brilho no canto da caixinha.',
+      'Páginas: o que é do mesmo assunto fica junto. Uma live não se separa mais dos botões dela, e em telas comuns as quatro cabem na mesma página.',
+      'Telas pequenas e grandes: os tamanhos se ajustam melhor, de janelas baixas a monitores 2K.',
+    ],
+  },
+  {
     versao: '1.5.0', data: '2026-12-22',
     itens: [
       'Visual retrô refeito em todas as telas: xadrez e madeira de volta ao lugar, cada assunto no seu quadro, menos texto e letra pixelada mais fácil de ler. O seu tema continua o mesmo que você escolheu.',

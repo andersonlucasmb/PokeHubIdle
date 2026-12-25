@@ -77,13 +77,14 @@ let socketPadrao = null;
 export function definirSocketPadrao(fn) { socketPadrao = fn; }
 
 // Pokémon em campo (1.2): a equipe na ordem dos slots, com quem está desmaiado (vida zerada) marcado.
-function equipeDoResumo(c) {
+export function equipeDoResumo(c) {
   const lista = (Array.isArray(c.pokemons) ? c.pokemons : []).filter((p) => p.slot != null).sort((a, b) => Number(a.slot) - Number(b.slot)).slice(0, 6);
   return lista.map((pk) => ({
     nome: pk.nome ?? null,
     nivel: Number.isFinite(Number(pk.level)) ? Number(pk.level) : null,
     looktypes: [pk.shiny ? pk.lookShiny : null, pk.looktype].map(Number).filter((x) => x > 1),
     desmaiado: pk.hp != null && Number(pk.hp) <= 0,
+    shiny: !!pk.shiny,
     ativo: pk.id === c.activeId,
   }));
 }

@@ -89,6 +89,8 @@ contextBridge.exposeInMainWorld('hub', {
   precosMeus: (nick) => ipcRenderer.invoke('precos:meus', nick),
   precosTendencias: (moeda) => ipcRenderer.invoke('precos:tendencias', moeda),
   simularAnuncio: (p) => ipcRenderer.invoke('precos:simular', p),
+  poderLista: (nick) => ipcRenderer.invoke('poder:lista', nick),
+  poderSimular: (p) => ipcRenderer.invoke('poder:simular', p),
   galeria: (filtro) => ipcRenderer.invoke('galeria:ler', filtro),
   comprarAnuncio: (nick, id) => ipcRenderer.invoke('compras:anuncio', nick, id),
   cotarLote: (nick, pedido) => ipcRenderer.invoke('compras:cotar', nick, pedido),
