@@ -1378,7 +1378,7 @@ function desenharOnlineDetalhes() {
 }
 
 // ---------- Ajustes 2.1: resumo de cada seção, cartão, drops e regras ----------
-const NOMES_TEMA = { auto: 'Automático', pokeidle: 'PokeIdle', 'pokeidle-escuro': 'PokeIdle escuro', atual: 'Clássico', campeonato: 'Campeonato', mistica: 'Mística', pokebola: 'Pokébola', 'rotom-neon': 'Rotom Neon' };
+const NOMES_TEMA = { auto: 'Automático', pokeidle: 'PokeIdle', 'pokeidle-escuro': 'PokeIdle escuro', atual: 'Clássico', campeonato: 'Campeonato', mistica: 'Mística', pokebola: 'Pokébola', 'rotom-neon': 'Rotom Neon', selva: 'Selva', savana: 'Savana' };
 function resumirAjustes() {
   if (!ctl) return;
   const p = ctl.prefs;

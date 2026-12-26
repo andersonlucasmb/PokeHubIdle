@@ -5,6 +5,18 @@
 
 export const NOVIDADES = [
   {
+    versao: '1.7.0', data: '2026-12-25',
+    itens: [
+      'Jogos lado a lado: na Visão geral, abra o jogo de todas as contas ao mesmo tempo, em quadros, e amplie um quando quiser. Usa mais memória, e a conexão leve volta quando você sai.',
+      'Zoom do jogo: escolha em Preferências > Desempenho com que tamanho ele abre, ou aperte Usar sempre ao lado do zoom.',
+      'Com o jogo aberto, menus e janelas não escondem mais a tela: ele continua à vista atrás.',
+      'Corrigido: com o jogo aberto, trocar de conta ou usar os botões do topo deixava o jogo por cima de tudo.',
+      'As quatro lives e as quatro contas aparecem sempre juntas: a tela escolhe o formato que cabe na sua janela.',
+      'A janela agora encolhe para dividir a tela com outro programa. Estreita, ela mostra a conta ou as lives, e o botão Lives troca.',
+      'Temas novos: Selva, verde de mata, e Savana, amarelo de sol. O símbolo do app aparece ao lado do nome, nas cores do tema.',
+    ],
+  },
+  {
     versao: '1.6.0', data: '2026-12-25',
     itens: [
       'Simulador de pokémon: o poder dele na caça (PvE), no ginásio e ranqueado e na Guerra de Guildas, em qualquer nível, com os status, os golpes e um duelo contra outro pokémon seu. Fica em Sua conta > Simulador de pokémon.',

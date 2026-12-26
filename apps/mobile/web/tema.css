@@ -259,3 +259,75 @@
   --fundo-modal: rgba(6, 9, 14, .78);
   --grade-visor: rgba(232, 242, 250, .04);
 }
+
+/* Selva: verde de mata fechada, com o lima das folhas novas */
+:root[data-tema="selva"] {
+  --chao: #0a140d;
+  --xadrez-a: #123020;
+  --xadrez-b: #1d4a2d;
+  --petroleo-fundo: #102116;
+  --petroleo: #1f3b28;
+  --petroleo-claro: #2d5138;
+  --linha: #3b6547;
+  --aparelho: #2f5c35;
+  --madeira-esc: #1f4026;
+  --madeira-quente: #79a84a;
+  --madeira-linha: #081209;
+  --lcd: #e8edcf;
+  --lcd-sombra: #ccd4a8;
+  --tinta: #22301f;
+  --tinta-suave: #55664a;
+  --ambar: #c5e05c;
+  --ambar-hover: #d6ec83;
+  --sobre-ambar: #1a2205;
+  --ouro: #f4cc55;
+  --dado-2: #7fd0b0;
+  --verde: #7fd97f;
+  --vermelho: #d9483c;
+  --vermelho-texto: #ffaca0;
+  --ganho-lcd: #23692f;
+  --texto: #edf4e4;
+  --texto-suave: #b1c9b2;
+  --tecla-hover: #3a6448;
+  --video: #081209;
+  --quadro: #172e20;
+  --linha-tabela: rgba(59, 101, 71, .6);
+  --fundo-modal: rgba(10, 20, 13, .78);
+  --grade-visor: rgba(34, 48, 31, .04);
+}
+
+/* Savana: amarelo de sol baixo, mostarda e terra */
+:root[data-tema="savana"] {
+  --chao: #171005;
+  --xadrez-a: #3d2e0a;
+  --xadrez-b: #5c4711;
+  --petroleo-fundo: #231a0b;
+  --petroleo: #403014;
+  --petroleo-claro: #574321;
+  --linha: #71592c;
+  --aparelho: #855e12;
+  --madeira-esc: #5a3f0d;
+  --madeira-quente: #e0ae3a;
+  --madeira-linha: #1b1204;
+  --lcd: #f8eecb;
+  --lcd-sombra: #e2d09a;
+  --tinta: #33270f;
+  --tinta-suave: #6c5a34;
+  --ambar: #ffd43b;
+  --ambar-hover: #ffe170;
+  --sobre-ambar: #271c00;
+  --ouro: #ffd43b;
+  --dado-2: #f29e4c;
+  --verde: #8fd06a;
+  --vermelho: #d9483c;
+  --vermelho-texto: #ffb3a3;
+  --ganho-lcd: #38691f;
+  --texto: #fbf5e3;
+  --texto-suave: #d6c49a;
+  --tecla-hover: #66502a;
+  --video: #120c03;
+  --quadro: #30240f;
+  --linha-tabela: rgba(113, 89, 44, .6);
+  --fundo-modal: rgba(23, 16, 5, .78);
+  --grade-visor: rgba(51, 39, 15, .04);
+}

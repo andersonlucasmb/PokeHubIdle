@@ -43,8 +43,8 @@ const PARES = [
   ['vermelho-texto', 'petroleo-claro', 4.5, 'conta caída e estoque acabando'],
 ];
 
-test('o app tem os sete temas do hub (Rotom Neon na 2.2.2), e o seletor e o tema.js também', () => {
-  assert.deepEqual(Object.keys(TEMAS).sort(), ['atual', 'campeonato', 'mistica', 'pokebola', 'pokeidle', 'pokeidle-escuro', 'rotom-neon']);
+test('o app tem os nove temas do hub (Selva e Savana na 2.5.0), e o seletor e o tema.js também', () => {
+  assert.deepEqual(Object.keys(TEMAS).sort(), ['atual', 'campeonato', 'mistica', 'pokebola', 'pokeidle', 'pokeidle-escuro', 'rotom-neon', 'savana', 'selva']);
   const html = readFileSync('web/index.html', 'utf8');
   const js = readFileSync('web/tema.js', 'utf8');
   for (const t of Object.keys(TEMAS)) {

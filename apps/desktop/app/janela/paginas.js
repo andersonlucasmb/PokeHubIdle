@@ -204,10 +204,14 @@
             if (!atual.length || u.baixo - cima <= cabe) { por(u); continue; }
             // Não coube. Lista longa: começa aqui se ficam linhas bastantes dos dois lados. O resto vai inteiro para a próxima.
             const lista = u.filhos ? listaDe(u) : null;
+            // Mandar tudo para a próxima deixaria mais de metade desta em branco: a lista (com o título dela) começa aqui.
+            const emBranco = Math.max(...atual.map((x) => x.baixo)) - topoDe(atual) < cabe * 0.5;
+            if (emBranco && !lista && u.filhos?.some((f) => f.lista)) { fila.unshift(...abrir(u)); continue; }
             if (lista) {
               const aqui = lista.filhos.filter((f) => f.baixo - cima <= cabe).length;
               const soTitulo = atual.every((x) => x.cola); // sem dividir, o título ficaria sozinho nesta página
-              if (aqui >= MIN_LINHAS && (soTitulo || lista.filhos.length - aqui >= MIN_LINHAS)) { fila.unshift(...abrir(u)); continue; }
+              const vazia = emBranco && aqui >= 1 && lista.filhos.length > 2;
+              if (vazia || (aqui >= MIN_LINHAS && (soTitulo || lista.filhos.length - aqui >= MIN_LINHAS))) { fila.unshift(...abrir(u)); continue; }
             }
             // Um botão, uma nota ou a última linha não começa a página sozinho: o de antes desce junto.
             let junto = [];

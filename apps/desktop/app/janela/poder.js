@@ -176,7 +176,7 @@
     },
     golpes() {
       const linhas = resposta.golpes.map((g) => `<tr class="${g.tem ? '' : 'pd-falta'}"><td class="n">${inteiro(g.nivel)}</td><td><b translate="no">${esc(g.nome)}</b>${g.mesmoTipo ? ' <small title="Mesmo tipo do pokémon: dano ×1,5">×1,5</small>' : ''}</td><td>${tipo(g.tipo)}</td><td>${g.categoria === 'especial' ? 'Especial' : 'Físico'}</td><td class="n">${inteiro(g.poder)}</td><td class="n">${segundos(g.recargaS)}</td></tr>`);
-      return `${tabela([{ t: 'Aprende no nível', n: true }, 'Golpe', 'Tipo', 'Categoria', { t: 'Força', n: true }, { t: 'Recarga', n: true }], linhas, 'O catálogo do jogo não traz golpes desta espécie.')}
+      return `${tabela([{ t: 'Aprende no nível', n: true }, 'Golpe', 'Tipo', { t: 'Categoria', cede: true }, { t: 'Força', n: true }, { t: 'Recarga', n: true }], linhas, 'O catálogo do jogo não traz golpes desta espécie.')}
       <p class="caca-nota">A recarga já conta a Velocidade. Golpe do mesmo tipo do pokémon bate ×1,5.</p>`;
     },
     duelo() {

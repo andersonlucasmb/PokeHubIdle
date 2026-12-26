@@ -124,6 +124,9 @@ let imagens = null;
 let janela = null;
 let hub = null;
 let visor = null;
+// Há um menu ou uma janela do hub aberta por cima? (as telinhas e o jogo saem da frente)
+let coberta = false;
+let rodadaDaFoto = 0;
 // O relatório flutuante fala pelos canais dele; todo o resto, só a janela principal.
 const DO_FLUTUANTE = new Set(['flutuante:abrir', 'flutuante:fechar', 'flutuante:modo']);
 const ehDaJanela = (w, e) => !!w && !w.isDestroyed() && e.sender === w.webContents;
@@ -258,7 +261,7 @@ async function conferirHuntMelhor(nick, s) {
 
 function criarJanela() {
   janela = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 1024, minHeight: 720,
+    width: 1440, height: 900, minWidth: 660, minHeight: 660,
     title: 'PokeHubIdle', backgroundColor: '#1c2a72', autoHideMenuBar: true, show: false,
     webPreferences: { preload: join(AQUI, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
@@ -285,6 +288,8 @@ function criarJanela() {
   janela.webContents.on('did-finish-load', () => {
     lives?.ocultar(false, 'painel');
     lives?.ocultar(false, 'jogo-expandido');
+    coberta = false;
+    rodadaDaFoto++;
     visor?.ocultar(false);
   });
   // A página da janela caiu ou travou: recarrega só ela (as lives e a conta são de fora e continuam).
@@ -1353,7 +1358,7 @@ const nomesDoPasse = (nick) => ({
 function rodadaPasse() {
   if (!hub || modoDemo) return;
   for (const [nick, s] of hub.sessoes) {
-    const r = passeAuto.passo(nick, s.conta, { ligado: prefs.passe?.ligado === true, podeAgir: podeAutomatizar(s) && visor?.nick !== nick, mod: caca?.jogo?.mod?.passe });
+    const r = passeAuto.passo(nick, s.conta, { ligado: prefs.passe?.ligado === true, podeAgir: podeAutomatizar(s) && !visor?.aberto(nick), mod: caca?.jogo?.mod?.passe });
     if (!r) continue;
     if (r.enviar) {
       const d = hub.comando(nick, r.enviar);
@@ -1517,7 +1522,7 @@ const semAbates = new Map();
 function conferirAbatesParados() {
   const agora = Date.now();
   for (const s of hub?.sessoes.values() ?? []) {
-    const cacando = s.status === 'online' && !!s.conta?.huntSlug && visor?.nick !== s.nick;
+    const cacando = s.status === 'online' && !!s.conta?.huntSlug && !visor?.aberto(s.nick);
     semAbates.set(s.nick, abatesParados.ver(s.nick, { cacando, abates: s.metricas?.abates, agora }));
   }
 }
@@ -1808,7 +1813,7 @@ async function rodadaAvisos() {
       texto: `Menor anúncio ${o.min.toLocaleString('pt-BR')} ${o.nomeMoeda}; a média vendida em 7 dias é ${Math.round(o.media).toLocaleString('pt-BR')}. Revender na média rende +${o.lucroUn.toLocaleString('pt-BR')} por unidade já sem a taxa. Clique para abrir a compra (ela só sai com o seu clique em Confirmar).`,
     })) : [],
   }).concat(lembretesDoDia({
-    contas: [...hub.sessoes.values()].filter((x) => x.status === 'online' || visor?.nick === x.nick).map((x) => ({ nick: x.nick, nivel: x.conta?.level, tipoDoDia: x.conta?.diaSazonal?.tipo, passeUltimo: x.conta?.passe?.ultimo, passeDegrau: x.conta?.passe?.degrau })),
+    contas: [...hub.sessoes.values()].filter((x) => x.status === 'online' || visor?.aberto(x.nick)).map((x) => ({ nick: x.nick, nivel: x.conta?.level, tipoDoDia: x.conta?.diaSazonal?.tipo, passeUltimo: x.conta?.passe?.ultimo, passeDegrau: x.conta?.passe?.degrau })),
   }));
   const nicks = [...hub.sessoes.keys()];
   const premiumDasContas = nicks.map((nick) => ({ nick, premiumAte: situacaoDoPasse(hub.sessoes.get(nick)?.conta, caca?.jogo?.mod?.passe).premiumAte }));
@@ -1943,7 +1948,7 @@ function contarOnline() {
   ultimoOnline = agora;
   if (!hub) return;
   for (const [nick, s] of hub.sessoes) {
-    const online = s.status === 'online' || visor?.nick === nick;
+    const online = s.status === 'online' || !!visor?.aberto(nick);
     if (online) somarOnline(tempoOnline, nick, passou, agora);
     // Histórico do dia: o que a sessão ganhou desde a última leitura, e na hunt de agora.
     const m = s.metricas;
@@ -1984,7 +1989,7 @@ function detalhesDaConta(nick) {
     relogios: relogiosDaConta(conta, { ovos: caca.jogo?.mod?.chocadeira?.OVO_POR_ID, modTorre: caca.jogo?.mod?.torre, torre: s.torre, guerra: conta?.guild?.id != null ? s.guerra : null }),
     painel: painelDaConta({ conta, ritmo: s.resumo().ritmo, catalogos: cat, hunt: base, modInicial: caca?.jogo?.mod?.inicial }),
     principal: nick === contaPrincipal(),
-    visorAberto: visor?.nick === nick,
+    visorAberto: !!visor?.aberto(nick),
   };
 }
 
@@ -2023,7 +2028,7 @@ async function atualizarJanela() {
     atualizacao: modoDemo && process.env.HUB_DEMO_ATUALIZACAO ? { versao: '0.4.0', modo: 'instalado', repo: 'exemplo/pokeidle-hub', situacao: 'pronta', versaoNova: '0.4.1', pronta: true } : atualizacao?.resumo() ?? null,
     modoLeve: modoDemo ? !!process.env.HUB_DEMO_LEVE : lives?.modoLeve ?? false,
     livesLogado: { twitch: await lives?.logado('twitch'), kick: await lives?.logado('kick') },
-    visor: visor?.aberto() ? visor.nick : null,
+    visores: visor?.nicks() ?? [],
     registros: registros.slice(0, visao.registro ? 40 : 1),
     agora: Date.now(),
   });
@@ -2038,7 +2043,7 @@ let monitorAmostras = [];
 let cpusAntes = null;
 function lerMonitor() {
   const dono = lives?.processosPorParte?.() ?? new Map();
-  try { const pid = visor?.view?.webContents?.getOSProcessId?.(); if (pid) dono.set(pid, 'contas'); } catch { /* fechando */ }
+  for (const w of visor?.paginas() ?? []) { try { const pid = w.getOSProcessId?.(); if (pid) dono.set(pid, 'contas'); } catch { /* fechando */ } }
   const nucleos = cpus().length || 1;
   const partes = porParte(app.getAppMetrics(), dono, { nucleos });
   const agoraCpus = cpus();
@@ -2180,7 +2185,7 @@ function registrarAcoes() {
     if (!hub.sessoes.has(nick)) return { ok: false, motivo: 'Essa conta não está no hub.' };
     if (hub.sessoes.size <= 1) return { ok: false, motivo: 'É a única conta do hub. Adicione outra antes de remover esta.' };
     if (nick === contaPrincipal()) return { ok: false, motivo: 'Esta é a conta principal. Torne outra conta a principal antes de remover esta.' };
-    if (visor?.aberto() && visor.nick === nick) await visor.fechar().catch(() => null);
+    await visor?.fechar(nick).catch(() => null);
     hub.remover(nick);
     const restantes = removerConta(ARQUIVO_CONTAS, nick);
     await session.fromPartition(particaoDoJogo(nick)).clearStorageData().catch(() => {});
@@ -2209,30 +2214,66 @@ function registrarAcoes() {
     if (r.token && r.token !== s.token) { s.token = r.token; atualizarToken(ARQUIVO_CONTAS, r.nick, r.token); }
     retomarSePausada(r.nick);
   };
-  ipcMain.handle('visor:abrir', async (_e, nick, limites) => {
-    const s = hub.sessoes.get(nick);
+  // Abre a tela do jogo de uma conta: a conexão leve dela pausa antes (o jogo aceita uma conexão por conta).
+  const contaParaJogo = (nick) => {
+    if (modoDemo) return process.env.HUB_DEMO_JOGO ? { nick, token: 'demo', dispositivo: 'demo', status: 'online', pausar() {}, retomar() {} } : null;
+    return hub.sessoes.get(nick) ?? null;
+  };
+  const abrirTelaDoJogo = async (nick, opcoes) => {
+    const s = contaParaJogo(nick);
     if (!s) return false;
-    // Estava aberta em outra conta: guarda o token dela e volta para a conexão leve.
-    if (visor.aberto() && visor.nick !== nick) devolverDaTela(await visor.fechar());
+    if (visor.aberto(nick)) return true;
+    if (modoDemo) (await import('./demo.js')).jogoDemo(session.fromPartition(particaoDoJogo(nick)), nick);
     s.pausar('tela do jogo aberta no hub');
     try {
-      await visor.abrir({ nick, token: s.token, dispositivo: s.dispositivo }, limites);
+      await visor.abrir({ nick, token: s.token, dispositivo: s.dispositivo }, opcoes);
     } catch (erro) {
+      if (!visor.aberto(nick)) return false; // fechada por você enquanto carregava: quem fechou já devolveu a conta
       // A tela não abriu (sem rede, endereço errado): a conta não pode ficar pausada por isso.
       log(`${nick}: a tela do jogo não abriu (${erro.message}); voltei para a conexão leve`);
-      if (visor.nick === nick) await visor.fechar().catch(() => null); // pode já ser a tela de outra conta
-      retomarSePausada(nick);
+      await visor.fechar(nick).catch(() => null);
+      if (!modoDemo) retomarSePausada(nick);
       return false;
     }
     log(`${nick}: tela do jogo aberta (conexão leve pausada)`);
     return true;
-  });
-  ipcMain.handle('visor:fechar', async () => {
-    const r = await visor.fechar();
+  };
+  const fecharTelaDoJogo = async (r) => {
     if (!r) return false;
-    devolverDaTela(r);
+    if (!modoDemo) devolverDaTela(r);
     log(`${r.nick}: tela do jogo fechada, conexão leve retomada`);
     return true;
+  };
+  ipcMain.handle('visor:abrir', async (_e, nick) => {
+    rodadaDosQuadros++;
+    // Uma por vez aqui: a de outra conta fecha, guarda o token dela e volta para a conexão leve.
+    for (const r of await visor.fecharTodas(nick)) await fecharTelaDoJogo(r);
+    return abrirTelaDoJogo(nick);
+  });
+  // Sem nick: fecha todas.
+  ipcMain.handle('visor:fechar', async (_e, nick) => {
+    if (typeof nick === 'string') return fecharTelaDoJogo(await visor.fechar(nick));
+    rodadaDosQuadros++;
+    const l = await visor.fecharTodas();
+    for (const r of l) await fecharTelaDoJogo(r);
+    return l.length > 0;
+  });
+  // As contas lado a lado (Visão geral > Jogos): abre o jogo de cada uma, com 1 s entre elas. Conta aberta em outro
+  // lugar, sem personagem, excluída ou com a sessão vencida fica de fora (abrir derrubaria a outra ou não entraria).
+  let rodadaDosQuadros = 0;
+  const FORA_DOS_QUADROS = new Set(['aberta-em-outro-lugar', 'sem-nick', 'excluida', 'sessao-invalida', 'banida', 'bloqueada']);
+  ipcMain.handle('quadros:abrir', async (_e, so) => {
+    const minha = ++rodadaDosQuadros;
+    const nicks = modoDemo ? (await import('./demo.js')).estadoDemo().contas.map((c) => c.nick) : [...hub.sessoes.keys()];
+    const lista = typeof so === 'string' ? nicks.filter((n) => n === so) : nicks.filter((n) => !FORA_DOS_QUADROS.has(contaParaJogo(n)?.status));
+    const opcoes = { quadro: true, modo: prefs.jogo.modoQuadros };
+    const r = await Promise.all(lista.slice(0, 4).map(async (nick, i) => {
+      await new Promise((ok) => setTimeout(ok, i * 1000));
+      if (minha !== rodadaDosQuadros) return false;
+      return abrirTelaDoJogo(nick, opcoes);
+    }));
+    atualizarJanela().catch(() => {});
+    return { ok: true, abertas: r.filter(Boolean).length, fora: nicks.filter((n) => !lista.includes(n)) };
   });
   // Todas na conexão leve (1.2): fecha a tela do jogo (se aberta) e retoma as contas pausadas, uma a cada 2 s.
   // Conta aberta em outro lugar (celular, outro PC) fica como está: retomar derrubaria a outra sessão.
@@ -2240,11 +2281,15 @@ function registrarAcoes() {
     if (modoDemo) return { ok: true, retomadas: ['Segunda'], puladas: [] };
     const retomadas = [];
     const puladas = [];
-    if (visor?.aberto()) {
-      const r = await visor.fechar();
-      const s = r ? hub.sessoes.get(r.nick) : null;
-      if (s && r.token && r.token !== s.token) { s.token = r.token; atualizarToken(ARQUIVO_CONTAS, r.nick, r.token); }
-      if (s) { await new Promise((ok) => setTimeout(ok, 1500)); s.retomar(); retomadas.push(s.nick); }
+    rodadaDosQuadros++;
+    const fechadas = await visor.fecharTodas();
+    if (fechadas.length) await new Promise((ok) => setTimeout(ok, 1500));
+    for (const r of fechadas) {
+      const s = hub.sessoes.get(r.nick);
+      if (!s) continue;
+      if (r.token && r.token !== s.token) { s.token = r.token; atualizarToken(ARQUIVO_CONTAS, r.nick, r.token); }
+      s.retomar();
+      retomadas.push(s.nick);
     }
     for (const [nick, s] of hub.sessoes) {
       if (retomadas.includes(nick) || s.status === 'online' || s.status === 'conectando') continue;
@@ -2258,7 +2303,7 @@ function registrarAcoes() {
     atualizarJanela().catch(() => {});
     return { ok: true, retomadas, puladas };
   });
-  ipcMain.on('visor:posicionar', (_e, limites) => visor?.posicionar(limites));
+  ipcMain.on('visor:posicionar', (_e, mapa) => visor?.posicionar(mapa));
   ipcMain.handle('lives:entrar', (_e, plataforma, dono) => {
     if (!['twitch', 'kick'].includes(plataforma)) return false;
     const d = typeof dono === 'string' && dono && dono !== contaPrincipal() && lives.contasExtras[dono]?.ligada ? dono : null;
@@ -2319,14 +2364,14 @@ function registrarAcoes() {
     const fpsMudou = n.leveza.fps !== prefs.leveza.fps;
     const gemasAntes = prefs.compras?.gemas === true;
     const dropsMudou = JSON.stringify(n.dropsDesligados) !== JSON.stringify(prefs.dropsDesligados ?? {});
-    prefs = { ...n, regras: prefs.regras, flutuante: novas?.flutuante ? { ...prefs.flutuante, colunas: n.flutuante.colunas, porArea: n.flutuante.porArea } : prefs.flutuante, lateralAberta: novas?.lateralAberta === undefined ? prefs.lateralAberta : n.lateralAberta, visaoGeral: novas?.visaoGeral === undefined ? prefs.visaoGeral : n.visaoGeral, livesPainel: novas?.livesPainel === undefined ? prefs.livesPainel : n.livesPainel, compras: novas?.compras === undefined ? prefs.compras : n.compras };
+    prefs = { ...n, regras: prefs.regras, flutuante: novas?.flutuante ? { ...prefs.flutuante, colunas: n.flutuante.colunas, porArea: n.flutuante.porArea } : prefs.flutuante, lateralAberta: novas?.lateralAberta === undefined ? prefs.lateralAberta : n.lateralAberta, visaoGeral: novas?.visaoGeral === undefined ? prefs.visaoGeral : n.visaoGeral, livesPainel: novas?.livesPainel === undefined ? prefs.livesPainel : n.livesPainel, compras: novas?.compras === undefined ? prefs.compras : n.compras, jogo: { ...prefs.jogo, zoom: novas?.jogo?.zoom === undefined ? prefs.jogo.zoom : n.jogo.zoom } };
     salvarPrefs();
     if (dropsMudou) { avisosDeEventos.mudarDrops(catalogoDrops, prefs.dropsDesligados); log(`Drops raros: ${catalogoDrops.filter((d) => prefs.dropsDesligados[d.id] === false).length} sem aviso`); }
     enviarFlutuante();
     if (hub) hub.guardiao.gemasLiberadas = prefs.compras?.gemas === true;
     if (gemasAntes !== (prefs.compras?.gemas === true)) log(`Compras no Mercado em Gemas: ${prefs.compras?.gemas ? 'liberadas (cada compra ainda pede o seu clique)' : 'desligadas'}`);
     atualizarBandeja();
-    if (visor) visor.modoJogo = prefs.economia.jogo;
+    if (visor) { visor.modoJogo = prefs.economia.jogo; const antes = visor.zoomPadrao; visor.zoomPadrao = prefs.jogo.zoom / 100; if (antes !== visor.zoomPadrao) { visor.zoom = visor.zoomPadrao; visor.mudarZoom(0); } }
     if (hub && hub.economiaNoServidor !== prefs.economia.servidor) { hub.mudarEconomia(prefs.economia.servidor); log(`Economia na conexão leve: ${prefs.economia.servidor ? 'ligada' : 'desligada'}`); }
     if (fpsMudou) { visor?.aplicarFps(prefs.leveza.fps); log(`Leveza: tela do jogo ${prefs.leveza.fps ? `limitada a ${prefs.leveza.fps} quadros por segundo` : 'sem limite de quadros'}`); }
     return { ...prefs, ...extrasDasPrefs(), tipos: TIPOS_AVISO, idiomaDaTela: idiomaDaTela(), discordSalvo: mascararWebhook(lerWebhook()), telegramSalvo: telegramSalvo() };
@@ -2642,10 +2687,62 @@ function registrarAcoes() {
     app.quit();
   });
   ipcMain.on('janela:visao', (_e, v) => { visao.registro = !!v?.registro; atualizarJanela().catch(() => {}); });
-  ipcMain.on('janela:sobreposicao', (_e, aberta) => { lives?.ocultar(aberta); visor?.ocultar(aberta); });
+  // Um menu ou uma janela do hub abriu: as telinhas e o jogo ficam acima da página, então saem da frente. No lugar deles
+  // fica uma foto, trocada a cada 2 s no caso do jogo, para dar para ver a caça ao fundo.
+  let fotosPostas = null;
+  const comPrazo = (promessa, ms, senao) => Promise.race([promessa, new Promise((ok) => setTimeout(() => ok(senao), ms))]);
+  ipcMain.on('janela:fotosPostas', () => fotosPostas?.());
+  ipcMain.on('janela:sobreposicao', async (_e, aberta) => {
+    if (!!aberta === coberta) return;
+    coberta = !!aberta;
+    const minha = ++rodadaDaFoto;
+    if (!coberta) {
+      lives?.ocultar(false);
+      visor?.ocultar(false);
+      janela.webContents.send('fotos', null);
+      return;
+    }
+    const [jogos, videos] = await Promise.all([comPrazo(visor?.fotos() ?? [], 400, []), comPrazo(lives?.fotos() ?? [], 400, [])]).catch(() => [[], []]);
+    if (minha !== rodadaDaFoto) return;
+    if (jogos.length || videos.length) {
+      const pronto = new Promise((ok) => { fotosPostas = ok; });
+      janela.webContents.send('fotos', { jogos, videos });
+      await comPrazo(pronto, 250);
+      if (minha !== rodadaDaFoto) return;
+    }
+    lives?.ocultar(true);
+    visor?.ocultar(true);
+    while (visor?.aberto()) {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      if (minha !== rodadaDaFoto || janela.isDestroyed()) return;
+      if (!janelaVisivel()) continue;
+      const novas = await comPrazo(visor.fotos(), 1500, []).catch(() => []);
+      if (minha !== rodadaDaFoto || janela.isDestroyed()) return;
+      if (novas.length) janela.webContents.send('fotos', { jogos: novas });
+    }
+  });
   // Tela do jogo expandida: as lives somem para o jogo ocupar o espaço delas.
   ipcMain.on('janela:expandir', (_e, sim) => lives?.ocultar(!!sim, 'jogo-expandido'));
-  ipcMain.handle('visor:zoom', (_e, passo) => visor?.mudarZoom(Number(passo)) ?? 1);
+  ipcMain.handle('visor:zoom', (_e, passo, quadros) => {
+    const z = visor?.mudarZoom(Number(passo) || 0, quadros === true) ?? 1;
+    if (quadros === true && visor) { prefs.jogo = { ...prefs.jogo, zoomQuadros: Math.round(visor.zoomQuadros * 100) }; salvarPrefs(); }
+    return z;
+  });
+  ipcMain.handle('visor:zoomAgora', (_e, quadros) => (quadros === true ? visor?.zoomDosQuadros() : visor?.zoom ?? visor?.zoomPadrao) ?? 1);
+  // "Usar sempre": o zoom de agora vira o padrão, com que todo jogo abre.
+  ipcMain.handle('visor:zoomPadrao', () => {
+    if (!visor) return prefs.jogo.zoom;
+    prefs.jogo = { ...prefs.jogo, zoom: Math.round((visor.zoom ?? visor.zoomPadrao) * 100) };
+    visor.zoomPadrao = prefs.jogo.zoom / 100;
+    salvarPrefs();
+    log(`Tela do jogo: abre sempre em ${prefs.jogo.zoom}%`);
+    return prefs.jogo.zoom;
+  });
+  ipcMain.handle('quadros:modo', (_e, modo) => {
+    prefs.jogo = normalizarPrefs({ ...prefs, jogo: { ...prefs.jogo, modoQuadros: modo } }).jogo;
+    salvarPrefs();
+    return prefs.jogo.modoQuadros;
+  });
   // Trocar de hunt: só com o seu clique, pela mesma mensagem da tela oficial, passando pelo Guardião.
   // Automações do próprio jogo (bola, poção e revive automáticos) e o VIP da conta.
   const catalogoDeAutomacoes = (nick) => {
@@ -2888,6 +2985,8 @@ app.whenReady().then(() => {
   visor = new VisorDoJogo(janela);
   visor.fps = prefs.leveza.fps;
   visor.modoJogo = prefs.economia.jogo;
+  visor.zoomPadrao = prefs.jogo.zoom / 100;
+  visor.zoomQuadros = prefs.jogo.zoomQuadros / 100;
   // Pontos das lives só na principal: a tela do jogo das outras contas não abre o vínculo da Twitch/Kick.
   visor.podeVincularLives = (nick) => nick === contaPrincipal();
   const vinculoAvisado = new Map();
@@ -2899,8 +2998,8 @@ app.whenReady().then(() => {
   };
   visor.aoCair = async (nick, motivo) => {
     log(`${nick}: a tela do jogo caiu (${motivo}); fechei e voltei para a conexão leve`);
-    await visor.fechar().catch(() => null);
-    setTimeout(() => hub.sessoes.get(nick)?.retomar(), 1500);
+    await visor.fechar(nick).catch(() => null);
+    if (!modoDemo) setTimeout(() => hub.sessoes.get(nick)?.retomar(), 1500);
   };
   // Tela bloqueada, suspensão e volta ficam no registro: assim dá para ver se pontos e caçada seguiram.
   // (o Windows manda cada aviso duas vezes: a segunda, em menos de 5 s, não entra)
@@ -3120,7 +3219,7 @@ function iniciarDiagnostico() {
           const [, alvo, n] = p.match(/^derrubar (\w+)(?: (\d))?$/);
           const l = n ? lives.lugares[Number(n) - 1] : null;
           const wc = alvo === 'tela' ? janela.webContents
-            : alvo === 'jogo' ? visor.view?.webContents
+            : alvo === 'jogo' ? visor.paginas()[0]
             : alvo === 'player' ? l?.player?.webContents
             : l?.leitor?.view.webContents;
           if (!wc) log(`Diagnóstico: nada para derrubar em "${p}" (página não está aberta)`);
@@ -3158,8 +3257,8 @@ app.on('before-quit', (e) => {
   // Tela do jogo aberta: tira a sessão dela do navegador e guarda o token (o jogo pode ter renovado) antes de sair.
   if (!visor?.aberto()) return;
   e.preventDefault();
-  Promise.race([visor.fechar(), new Promise((ok) => setTimeout(() => ok(null), 3000))])
-    .then((r) => { if (r?.token) atualizarToken(ARQUIVO_CONTAS, r.nick, r.token); })
+  Promise.race([visor.fecharTodas(), new Promise((ok) => setTimeout(() => ok([]), 3000))])
+    .then((l) => { if (!modoDemo) for (const r of l) if (r.token) atualizarToken(ARQUIVO_CONTAS, r.nick, r.token); })
     .catch(() => {})
     .finally(() => app.quit());
 });

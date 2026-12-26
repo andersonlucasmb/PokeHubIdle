@@ -1,10 +1,11 @@
 // Duas janelas do jogo de verdade, ambas isoladas do seu navegador:
 // 1) Entrar: você faz login (com captcha) numa janela própria; o hub pega a sessão sozinho e fecha a janela.
-// 2) Ver o jogo: mostra a tela oficial da conta dentro do hub. Enquanto ela está aberta,
-//    a conexão sem navegador daquela conta fica pausada (o jogo só aceita uma conexão por conta).
+// 2) Ver o jogo: mostra a tela oficial da conta dentro do hub (uma, ou as das contas lado a lado). Enquanto ela está
+//    aberta, a conexão sem navegador daquela conta fica pausada (o jogo só aceita uma conexão por conta).
 
 import { BrowserWindow, WebContentsView } from 'electron';
 import { tokenDaConta } from './ipc-seguro.js';
+import { ZOOM_MIN, chavesDoModo, zoomDoQuadro } from '../src/tela-do-jogo.js';
 
 const ORIGEM = 'https://pokeidle.io';
 const LER_SESSAO = `(() => {
@@ -79,32 +80,32 @@ export const SCRIPT_FPS = (fps) => `(() => {
   return n;
 })()`;
 
-// Como a tela do jogo abre (1.3): ULTRA Economia (só uma caixa com os números, a cada 10 s), Economia (sem
-// cena) ou como o próprio jogo deixou. São as mesmas chaves que o jogo grava em Configurações > Desempenho.
-export function chavesDoModo(modo) {
-  if (modo === 'ultra') return "localStorage.setItem('cfg-ultra','1');localStorage.setItem('cfg-economia','0');";
-  if (modo === 'economia') return "localStorage.setItem('cfg-ultra','0');localStorage.setItem('cfg-economia','1');";
-  return '';
-}
-
+// As telas do jogo abertas dentro do hub, uma por conta. Quem diz onde cada uma fica é a página (posicionar): a que
+// não está na lista fica aberta, só que escondida. Assim trocar de conta nunca deixa um jogo por cima da outra.
 export class VisorDoJogo {
   constructor(janela) {
     this.janela = janela;
-    this.view = null;
-    this.nick = null;
+    this.telas = new Map(); // nick -> { nick, view, limites, quadro }
+    this.zoomPadrao = 1;
+    this.zoomQuadros = 0; // 0 = automático
   }
 
-  aberto() {
-    return !!this.view;
+  aberto(nick) {
+    return nick === undefined ? this.telas.size > 0 : this.telas.has(nick);
   }
 
-  async abrir({ nick, token, dispositivo }, limites) {
-    if (this.view) await this.fechar();
-    this.nick = nick;
+  nicks() { return [...this.telas.keys()]; }
+
+  paginas() { return [...this.telas.values()].map((t) => t.view.webContents).filter((w) => w && !w.isDestroyed()); }
+
+  async abrir({ nick, token, dispositivo }, { quadro = false, modo = this.modoJogo } = {}) {
+    if (this.telas.has(nick)) return;
+    if (!quadro) this.zoom = this.zoomPadrao;
     const view = new WebContentsView({
-      webPreferences: { partition: `persist:jogo-${segura(nick)}`, sandbox: true, contextIsolation: true, backgroundThrottling: false },
+      webPreferences: { partition: particaoDoJogo(nick), sandbox: true, contextIsolation: true, backgroundThrottling: false },
     });
-    this.view = view;
+    const tela = { nick, view, limites: null, quadro };
+    this.telas.set(nick, tela);
     // Anota os endereços (só o caminho, sem parâmetros) das imagens que a tela oficial carrega: é assim que
     // o hub descobre onde ficam os desenhos dos pokémons e os ícones dos itens, sem chutar.
     this.imagensVistas ??= new Set();
@@ -126,69 +127,123 @@ export class VisorDoJogo {
     }
     // A página do jogo caiu: quem abriu decide o que fazer (o hub volta para a conexão leve).
     view.webContents.on('render-process-gone', (_e, d) => {
-      if (this.view === view && d.reason !== 'clean-exit') this.aoCair?.(nick, d.reason);
+      if (this.telas.get(nick) === tela && d.reason !== 'clean-exit') this.aoCair?.(nick, d.reason);
     });
     // Janelas que a tela abre (entrar com Twitch/Kick): só páginas https.
     view.webContents.setWindowOpenHandler(({ url }) => ({ action: /^(https:\/\/|about:blank$)/i.test(url) ? 'allow' : 'deny' }));
     view.webContents.on('will-navigate', (e, url) => { if (!/^https:\/\//i.test(url)) e.preventDefault(); });
     view.setBackgroundColor('#E4E8CF');
+    // Nasce escondida: só aparece quando a página disser o lugar dela.
+    view.setVisible(false);
+    view.setBounds({ x: 0, y: 0, width: 1280, height: 800 });
     this.janela.contentView.addChildView(view);
-    this.posicionar(limites);
+    this.arrumar(tela);
     // Página leve do mesmo site só para gravar a sessão; depois abre o jogo.
     await view.webContents.loadURL(`${ORIGEM}/terms`);
     // A sessão só é escrita se a página for mesmo a do jogo (sem redirecionamento para fora).
-    if (new URL(view.webContents.getURL()).origin !== ORIGEM) { await this.fechar(); throw new Error('a página do jogo não abriu no endereço certo'); }
+    if (new URL(view.webContents.getURL()).origin !== ORIGEM) { await this.fechar(nick); throw new Error('a página do jogo não abriu no endereço certo'); }
     await view.webContents.executeJavaScript(
       `localStorage.setItem('sessao', ${JSON.stringify(JSON.stringify({ nick, token }))});` +
-      `localStorage.setItem('id-dispositivo', ${JSON.stringify(dispositivo)});` + chavesDoModo(this.modoJogo) + ' true', true);
-    // O zoom escolhido vale também quando a tela abre de novo.
-    view.webContents.on('did-finish-load', () => view.webContents.setZoomFactor(this.zoom ?? 1));
-    // E o limite de quadros (vale a cada página que carregar).
+      `localStorage.setItem('id-dispositivo', ${JSON.stringify(dispositivo)});` + chavesDoModo(modo) + ' true', true);
+    // O zoom vale a cada página que carregar.
+    view.webContents.on('did-finish-load', () => this.aplicarZoom(tela));
+    // E o limite de quadros.
     view.webContents.on('dom-ready', () => { if (this.fps) view.webContents.executeJavaScript(SCRIPT_FPS(this.fps), true).catch(() => {}); });
     await view.webContents.loadURL(`${ORIGEM}/app`);
   }
 
-  // Zoom da página do jogo (cabe mais coisa na telinha). Fica guardado enquanto o hub está aberto.
-  mudarZoom(passo) {
-    const atual = this.zoom ?? 1;
-    this.zoom = passo === 0 ? 1 : Math.min(1.5, Math.max(0.5, Math.round((atual + passo * 0.1) * 10) / 10));
-    this.view?.webContents.setZoomFactor(this.zoom);
-    return this.zoom;
+  // Zoom da página do jogo (cabe mais coisa na telinha). Toda vez que o jogo abre, começa no padrão das Preferências;
+  // o passo 0 volta para ele. Nos quadros lado a lado o zoom é outro, e o passo 0 volta para o automático.
+  mudarZoom(passo, quadros = false) {
+    if (quadros) {
+      const atual = this.zoomDosQuadros();
+      this.zoomQuadros = passo === 0 ? 0 : Math.min(1.5, Math.max(ZOOM_MIN, Math.round((atual + passo * 0.05) * 20) / 20));
+    } else {
+      const atual = this.zoom ?? this.zoomPadrao;
+      this.zoom = passo === 0 ? this.zoomPadrao : Math.min(1.5, Math.max(0.5, Math.round((atual + passo * 0.1) * 10) / 10));
+    }
+    for (const t of this.telas.values()) this.aplicarZoom(t);
+    return quadros ? this.zoomDosQuadros() : this.zoom;
+  }
+
+  zoomDosQuadros() {
+    const larguras = [...this.telas.values()].filter((t) => t.quadro && t.limites).map((t) => t.limites.width);
+    return zoomDoQuadro(larguras.length ? Math.min(...larguras) : 0, this.zoomQuadros, this.zoomPadrao);
+  }
+
+  aplicarZoom(tela) {
+    const w = tela.view.webContents;
+    if (!w || w.isDestroyed()) return;
+    const z = tela.quadro ? zoomDoQuadro(tela.limites?.width ?? 1280, this.zoomQuadros, this.zoomPadrao) : (this.zoom ?? this.zoomPadrao);
+    if (tela.zoomPosto !== z || Math.abs(w.getZoomFactor() - z) > 0.001) { tela.zoomPosto = z; w.setZoomFactor(z); }
   }
 
   // Muda o limite de quadros na hora (0 = sem limite).
   aplicarFps(fps) {
     this.fps = Math.max(0, Math.round(Number(fps) || 0));
-    this.view?.webContents.executeJavaScript(SCRIPT_FPS(this.fps), true).catch(() => {});
+    for (const w of this.paginas()) w.executeJavaScript(SCRIPT_FPS(this.fps), true).catch(() => {});
   }
 
-  // Esconde a tela do jogo enquanto um painel do hub está aberto por cima.
+  // Esconde as telas do jogo enquanto um painel do hub está aberto por cima.
   ocultar(sim) {
     this.oculto = !!sim;
-    this.view?.setVisible(!this.oculto);
+    for (const t of this.telas.values()) this.arrumar(t);
   }
 
-  posicionar(limites) {
-    if (!this.view || !limites) return;
-    const r = (v) => Math.max(0, Math.round(v));
-    this.view.setBounds({ x: r(limites.x), y: r(limites.y), width: r(limites.width), height: r(limites.height) });
+  // `mapa`: { nick: { x, y, width, height, quadro } }. Quem não está nele fica escondido.
+  posicionar(mapa) {
+    this.mapa = mapa && typeof mapa === 'object' ? mapa : {};
+    for (const t of this.telas.values()) this.arrumar(t);
+  }
+
+  arrumar(tela) {
+    const l = this.mapa?.[tela.nick];
+    const r = (v) => Math.max(0, Math.round(Number(v) || 0));
+    const cabe = l && r(l.width) >= 40 && r(l.height) >= 40;
+    if (cabe) {
+      tela.limites = { x: r(l.x), y: r(l.y), width: r(l.width), height: r(l.height) };
+      tela.quadro = l.quadro === true;
+      tela.view.setBounds(tela.limites);
+      this.aplicarZoom(tela);
+    }
+    tela.aVista = !!cabe && !this.oculto;
+    tela.view.setVisible(tela.aVista);
+  }
+
+  // Uma foto de cada jogo à vista: fica no lugar dele enquanto um menu está aberto (o jogo fica acima da página, e
+  // um menu nunca apareceria por cima dele). Só vai para a tela do hub; não é gravada.
+  async fotos() {
+    const telas = [...this.telas.values()].filter((t) => t.limites && this.mapa?.[t.nick]);
+    const l = await Promise.all(telas.map(async (t) => {
+      try {
+        const img = await t.view.webContents.capturePage(undefined, { stayHidden: false });
+        return img.isEmpty() ? null : { nick: t.nick, url: `data:image/jpeg;base64,${img.toJPEG(72).toString('base64')}` };
+      } catch { return null; }
+    }));
+    return l.filter(Boolean);
   }
 
   // Devolve { nick, token } com o token mais novo (o jogo pode ter renovado enquanto a tela estava aberta), ou
   // token null quando não deu para ler ou quando você entrou com OUTRA conta nesta tela (a sessão dela não é desta).
-  async fechar() {
-    if (!this.view) return null;
-    const view = this.view;
-    this.view = null;
+  async fechar(nick) {
+    const tela = this.telas.get(nick);
+    if (!tela) return null;
+    this.telas.delete(nick);
+    const { view } = tela;
     let s = null;
     try {
+      view.setVisible(false);
       s = await view.webContents.executeJavaScript(LER_SESSAO, true);
       await view.webContents.executeJavaScript("localStorage.removeItem('sessao')", true);
     } catch { /* página fechada */ }
     if (!this.janela.isDestroyed()) this.janela.contentView.removeChildView(view);
     view.webContents?.close();
-    const nick = this.nick;
-    this.nick = null;
     return { nick, token: tokenDaConta(s, nick) };
+  }
+
+  // Fecha todas (menos `exceto`) e devolve o { nick, token } de cada uma.
+  async fecharTodas(exceto = null) {
+    const l = await Promise.all(this.nicks().filter((n) => n !== exceto).map((n) => this.fechar(n).catch(() => ({ nick: n, token: null }))));
+    return l.filter(Boolean);
   }
 }

@@ -26,6 +26,11 @@ export function estadoDemo() {
   // HUB_DEMO_CONTAS=N: mais contas (secundárias) para conferir a tela com várias.
   const extras = ['Reserva1', 'Reserva2', 'Reserva3'].slice(0, Math.max(0, Number(process.env.HUB_DEMO_CONTAS ?? 1) - 1))
     .map((nick, i) => ({ ...base.contas[0], nick, status: i === 1 ? 'reconectando' : 'online', rotulo: i === 1 ? 'reconectando' : 'online', lives: {}, vip: { ativo: false, ate: null, permanente: false, passe: null }, termosPendentes: i === 0, avisoGuerra: null, ritmo: { xpTreinadorH: 410000, xpPokemonH: 420000, ouroH: 51000, abatesH: 610 } }));
+  // HUB_DEMO_4LIVES=1: as quatro telinhas cheias (o caso que mais ocupa a coluna das lives).
+  if (process.env.HUB_DEMO_4LIVES === '1') {
+    const [a, , k] = base.lives;
+    base.lives = [a, { ...a, canal: 'guaxilol1' }, { ...k, resgate: a.resgate }, { ...k, canal: 'axt', resgate: a.resgate }];
+  }
   return { ...base, contas: [...base.contas, ...extras].filter((c) => !removidasDemo.has(c.nick)) };
 }
 
@@ -746,4 +751,17 @@ export function compraAutoDemo(config = null) {
       { n: 8, em: agora - 21 * 60_000, nick: 'Treinador', descricao: 'Shiny Eevee nível 55', valor: 850_000, estadoTexto: 'perdeu no sorteio' },
     ],
   };
+}
+
+// Tela do jogo da demonstração (HUB_DEMO_JOGO=1): uma página de mentira no lugar do pokeidle.io, só nas partições dos
+// jogos da demonstração. Nada sai para a internet.
+const jogosDemo = new WeakSet();
+export function jogoDemo(sessao, nick) {
+  if (jogosDemo.has(sessao)) return;
+  jogosDemo.add(sessao);
+  const cor = ['#2f6b46', '#6b4a2f', '#2f4a6b', '#5b2f6b'][['Treinador', 'Reserva1', 'Reserva2', 'Reserva3'].indexOf(nick)] ?? '#444444';
+  const pagina = `<!doctype html><meta charset="utf-8"><title>Jogo de mentira</title><style>body{margin:0;font:16px sans-serif;color:#fff;background:repeating-conic-gradient(${cor} 0 25%,#0003 0 50%) 0 0/80px 80px ${cor};height:100vh}header{background:#0008;padding:10px 16px;display:flex;justify-content:space-between}#b{position:absolute;top:45%;width:64px;height:64px;border-radius:50%;background:#ffcb5c}</style><header><b>${nick}</b><span id="w"></span></header><div id="b"></div><script>let x=0;setInterval(()=>{x=(x+7)%(innerWidth-64);b.style.left=x+'px';w.textContent=innerWidth+' x '+innerHeight+' · '+(localStorage.getItem('cfg-ultra')==='1'?'ULTRA':'cena')},50)</script>`;
+  sessao.protocol.handle('https', (pedido) => (new URL(pedido.url).host === 'pokeidle.io'
+    ? new Response(pagina, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+    : new Response('', { status: 404 })));
 }

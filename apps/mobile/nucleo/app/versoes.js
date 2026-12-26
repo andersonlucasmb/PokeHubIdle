@@ -13,6 +13,13 @@ export const PAGINA_VERSOES = 'https://github.com/andersonlucasmb/pokehubidle/re
 // A mais nova primeiro. Toda versão do package.json precisa estar aqui (um teste confere).
 export const NOVIDADES_APP = [
   {
+    versao: '2.5.0', data: '2026-12-25',
+    itens: [
+      'Temas novos: Selva, verde de mata, e Savana, amarelo de sol. Ficam em Ajustes > Aparência.',
+      'Páginas: uma lista longa começa logo depois do título, sem deixar meia tela em branco.',
+    ],
+  },
+  {
     versao: '2.4.0', data: '2026-12-25',
     itens: [
       'Cartão da conta: o pokémon principal maior e o time de ponta a ponta, com o nível de cada um.',

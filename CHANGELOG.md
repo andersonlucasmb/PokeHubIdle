@@ -2,12 +2,22 @@
 
 O PokeHubIdle tem dois apps, cada um com a sua numeração:
 
-- [**PC** (Windows e Linux)](#pc): versão atual **1.6.0**
-- [**Celular** (Android)](#celular): versão atual **2.4.0**
+- [**PC** (Windows e Linux)](#pc): versão atual **1.7.0**
+- [**Celular** (Android)](#celular): versão atual **2.5.0**
 
 Para baixar, veja a página de [versões](https://github.com/andersonlucasmb/pokehubidle/releases). O mesmo texto aparece dentro dos apps, em **Novidades**.
 
 ## PC
+
+### [1.7.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/desktop-v1.7.0) · 25/12/2026
+
+- **Jogos lado a lado:** na Visão geral, abra o jogo de todas as contas ao mesmo tempo, em quadros, e amplie um quando quiser. Usa mais memória, e a conexão leve volta quando você sai.
+- **Zoom do jogo:** escolha em Preferências > Desempenho com que tamanho ele abre, ou aperte Usar sempre ao lado do zoom.
+- Com o jogo aberto, menus e janelas não escondem mais a tela: ele continua à vista atrás.
+- **Corrigido:** com o jogo aberto, trocar de conta ou usar os botões do topo deixava o jogo por cima de tudo.
+- As quatro lives e as quatro contas aparecem sempre juntas: a tela escolhe o formato que cabe na sua janela.
+- A janela agora encolhe para dividir a tela com outro programa. Estreita, ela mostra a conta ou as lives, e o botão Lives troca.
+- **Temas novos:** Selva, verde de mata, e Savana, amarelo de sol. O símbolo do app aparece ao lado do nome, nas cores do tema.
 
 ### [1.6.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/desktop-v1.6.0) · 25/12/2026
 
@@ -180,6 +190,11 @@ Para baixar, veja a página de [versões](https://github.com/andersonlucasmb/pok
 </details>
 
 ## Celular
+
+### [2.5.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/mobile-v2.5.0) · 25/12/2026
+
+- **Temas novos:** Selva, verde de mata, e Savana, amarelo de sol. Ficam em Ajustes > Aparência.
+- **Páginas:** uma lista longa começa logo depois do título, sem deixar meia tela em branco.
 
 ### [2.4.0](https://github.com/andersonlucasmb/pokehubidle/releases/tag/mobile-v2.4.0) · 25/12/2026
 

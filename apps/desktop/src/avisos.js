@@ -58,6 +58,9 @@ export const PREFS_PADRAO = Object.freeze({
   tema: 'pokeidle',
 });
 
+// Porcentagem dentro da faixa, arredondada ao passo; fora dela (ou texto), null.
+const entre = (v, min, max, passo) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? Math.round(n / passo) * passo : null; };
+
 export function normalizarPrefs(p = {}) {
   const a = p.avisos ?? {};
   const b = p.bandeja ?? {};
@@ -100,6 +103,13 @@ export function normalizarPrefs(p = {}) {
     cartao: { campos: normalizarCampos(p.cartao?.campos), estilo: p.cartao?.estilo === 'antigo' ? 'antigo' : 'novo' },
     // Economia (1.3): o aviso de economia da conexão leve e como a tela do jogo abre (ULTRA, Economia ou como o jogo deixou).
     economia: { servidor: p.economia?.servidor !== false, jogo: ['ultra', 'economia', 'jogo'].includes(p.economia?.jogo) ? p.economia.jogo : 'ultra' },
+    // Tela do jogo (1.7): o zoom com que ela abre (50% a 150%), o zoom dos quadros lado a lado (0 = automático) e como
+    // o jogo aparece neles (cena inteira, Economia ou ULTRA).
+    jogo: {
+      zoom: entre(p.jogo?.zoom, 50, 150, 10) ?? 100,
+      zoomQuadros: entre(p.jogo?.zoomQuadros, 30, 150, 5) ?? 0,
+      modoQuadros: ['cena', 'economia', 'ultra'].includes(p.jogo?.modoQuadros) ? p.jogo.modoQuadros : 'cena',
+    },
     // Regras do jogo confirmadas na primeira abertura (a versão dos Termos que você leu).
     regras: { aceitas: p.regras?.aceitas === REGRAS_VERSAO ? REGRAS_VERSAO : null },
     // Barra lateral com os nomes à vista (true) ou só os ícones (false; null = escolhe pelo tamanho da janela).
@@ -123,7 +133,7 @@ export function normalizarPrefs(p = {}) {
     compras: { gemas: p.compras?.gemas === true },
     // Ícones de reserva (PokeAPI) quando o do jogo não carrega: ligado até a pessoa desligar.
     icones: { reserva: p.icones?.reserva !== false },
-    tema: ['atual', 'pokeidle', 'pokeidle-escuro', 'campeonato', 'mistica', 'pokebola', 'rotom-neon'].includes(p.tema) ? p.tema : 'pokeidle',
+    tema: ['atual', 'pokeidle', 'pokeidle-escuro', 'campeonato', 'mistica', 'pokebola', 'rotom-neon', 'selva', 'savana'].includes(p.tema) ? p.tema : 'pokeidle',
     bandeja: {
       fecharParaBandeja: b.fecharParaBandeja !== false,
       abrirComWindows: !!b.abrirComWindows,

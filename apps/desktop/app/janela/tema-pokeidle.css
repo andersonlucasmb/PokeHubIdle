@@ -257,6 +257,78 @@
   --grade-visor: rgba(232, 242, 250, .04);
 }
 
+/* Selva: verde de mata fechada, com o lima das folhas novas */
+:root[data-tema="selva"] {
+  --chao: #0a140d;
+  --xadrez-a: #123020;
+  --xadrez-b: #1d4a2d;
+  --petroleo-fundo: #102116;
+  --petroleo: #1f3b28;
+  --petroleo-claro: #2d5138;
+  --linha: #3b6547;
+  --aparelho: #2f5c35;
+  --madeira-esc: #1f4026;
+  --madeira-quente: #79a84a;
+  --madeira-linha: #081209;
+  --lcd: #e8edcf;
+  --lcd-sombra: #ccd4a8;
+  --tinta: #22301f;
+  --tinta-suave: #55664a;
+  --ambar: #c5e05c;
+  --ambar-hover: #d6ec83;
+  --sobre-ambar: #1a2205;
+  --ouro: #f4cc55;
+  --dado-2: #7fd0b0;
+  --verde: #7fd97f;
+  --vermelho: #d9483c;
+  --vermelho-texto: #ffaca0;
+  --ganho-lcd: #23692f;
+  --texto: #edf4e4;
+  --texto-suave: #b1c9b2;
+  --tecla-hover: #3a6448;
+  --video: #081209;
+  --quadro: #172e20;
+  --linha-tabela: rgba(59, 101, 71, .6);
+  --fundo-modal: rgba(10, 20, 13, .78);
+  --grade-visor: rgba(34, 48, 31, .04);
+}
+
+/* Savana: amarelo de sol baixo, mostarda e terra */
+:root[data-tema="savana"] {
+  --chao: #171005;
+  --xadrez-a: #3d2e0a;
+  --xadrez-b: #5c4711;
+  --petroleo-fundo: #231a0b;
+  --petroleo: #403014;
+  --petroleo-claro: #574321;
+  --linha: #71592c;
+  --aparelho: #855e12;
+  --madeira-esc: #5a3f0d;
+  --madeira-quente: #e0ae3a;
+  --madeira-linha: #1b1204;
+  --lcd: #f8eecb;
+  --lcd-sombra: #e2d09a;
+  --tinta: #33270f;
+  --tinta-suave: #6c5a34;
+  --ambar: #ffd43b;
+  --ambar-hover: #ffe170;
+  --sobre-ambar: #271c00;
+  --ouro: #ffd43b;
+  --dado-2: #f29e4c;
+  --verde: #8fd06a;
+  --vermelho: #d9483c;
+  --vermelho-texto: #ffb3a3;
+  --ganho-lcd: #38691f;
+  --texto: #fbf5e3;
+  --texto-suave: #d6c49a;
+  --tecla-hover: #66502a;
+  --video: #120c03;
+  --quadro: #30240f;
+  --linha-tabela: rgba(113, 89, 44, .6);
+  --fundo-modal: rgba(23, 16, 5, .78);
+  --grade-visor: rgba(51, 39, 15, .04);
+}
+
 /* ================= Regras de cor e forma (valem para todos os temas) =================
    Cor: três superfícies da mesma família (chão, painel, controle) e UM destaque por tema, só no que se aperta
    ou no que está escolhido. Verde e vermelho dizem estado, nunca enfeitam. Dourado (--ouro) é moeda e raridade.
@@ -265,7 +337,14 @@
    Letra: a pixelada (Jersey 15) fica na marca, nos títulos e no visor. Número e texto corrido são sempre Atkinson. */
 .topo { background: var(--petroleo-fundo); border-bottom: 1px solid var(--linha); }
 .marca-nome { font-family: var(--titulo-fonte); font-size: 20px; color: var(--texto); }
-.marca-led { background: var(--ambar); box-shadow: none; border-radius: 2px; }
+/* O símbolo do app (o mesmo do celular), pintado com as cores do tema. */
+.marca-ic .e-borda { fill: var(--madeira-linha); }
+.marca-ic .e-corpo { fill: var(--madeira-quente); }
+.marca-ic .e-sombra { fill: color-mix(in srgb, var(--madeira-quente) 62%, var(--madeira-linha)); }
+.marca-ic .e-tela { fill: var(--lcd); }
+.marca-ic .e-letra { fill: var(--tinta); }
+.marca-ic .e-luz { fill: var(--ouro); }
+.marca-ic .e-luz2 { fill: var(--texto); }
 .lateral { background: var(--petroleo-fundo); }
 .rodape { background: var(--petroleo-fundo); border-top: 1px solid var(--linha); height: 34px; }
 .rodape-botao { text-decoration: none; }
@@ -735,22 +814,39 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, te
 .mini-pk > i { inset: 0; font-size: clamp(18px, 8cqi, 34px); line-height: 1; }
 .mini-pk > i:has(+ small) { bottom: 18px; }
 @media (max-height: 860px) { .mini-pk > .ic-pk.fluido { width: min(100%, clamp(24px, 10cqi, 60px)); } .mini-palco { flex-basis: 48px; min-height: 48px; } }
-/* Três ou quatro contas ao lado das lives, em tela média: cartões mais baixos, para caberem juntos (o nível fica na dica do ícone). */
-@media (min-height: 880px) and (max-height: 1200px) {
-  .principal:not(.sem-lives) .visao-geral:is([data-n="3"], [data-n="4"]) {
-    gap: 8px 10px;
-    & .mini-aparelho { gap: 6px; padding: 8px 11px 9px; }
-    & .cn-alerta { padding: 2px 8px; font-size: 12px; }
-    & .mini-visor { gap: 5px; padding: 6px 9px; }
-    & .mini-palco { flex-basis: 48px; min-height: 48px; }
-    & .mini-pk { padding: 2px; }
-    & .mini-pk > small { display: none; }
-    & .mini-pk > i { bottom: 0; }
-    & .mini-pk > .ic-pk.fluido { width: min(100%, 34px); }
-    & .mini-barras { gap: 3px; }
-    & .cn-drop { flex-direction: row; justify-content: center; gap: 5px; min-height: 30px; padding: 2px; }
-    & .mini-ritmo div { padding: 3px 7px 4px; }
-  }
+/* 1.7: planos dos cartões (planejarCartoes escolhe o primeiro em que todas as contas cabem na mesma página). */
+.visao-geral:is([data-plano="compacto"], [data-plano="enxuto"], [data-plano="mini"]) {
+  gap: 8px 10px;
+  & .mini-aparelho { gap: 6px; padding: 8px 11px 9px; }
+  & .cn-alerta { padding: 2px 8px; font-size: 12px; }
+  & .mini-visor { gap: 5px; padding: 6px 9px; }
+  & .mini-palco { flex-basis: 48px; min-height: 48px; }
+  & .mini-pk { padding: 2px; }
+  & .mini-pk > small { display: none; }
+  & .mini-pk > i { bottom: 0; }
+  & .mini-pk > .ic-pk.fluido { width: min(100%, 34px); }
+  & .mini-barras { gap: 3px; }
+  & .cn-drop { flex-direction: row; justify-content: center; gap: 5px; min-height: 30px; padding: 2px; }
+  & .mini-ritmo div { padding: 3px 7px 4px; }
+}
+/* Sem os drops, os bônus de XP e a mochila: o resto continua inteiro. */
+.visao-geral[data-plano="enxuto"] :is(.cn-drops, .cn-bonus-linha, .mini-estoque) { display: none; }
+/* O menor (janela dividida ou baixa): nome, pokémon, time, XP, ouro e abates. O resto está na tela da conta. */
+.visao-geral[data-plano="mini"] {
+  gap: 7px 8px;
+  & .mini-aparelho { gap: 4px; padding: 5px 8px 7px; border-radius: 8px; }
+  & .mini-nick { font-size: 14px; }
+  & .mini-vip { display: none; }
+  & .mini-visor { gap: 3px; padding: 3px 7px 5px; border-width: 2px; }
+  & .mini-visor-topo, & .cn-bonus-linha, & .cn-drops, & .mini-rodape, & .cn-ritmo small { display: none; }
+  & .mini-palco { flex-basis: 34px; min-height: 34px; }
+  & .mini-alvo-texto b { font-size: 16px; }
+  & .mini-alvo-texto small { font-size: 12px; }
+  & .mini-pk > .ic-pk.fluido { width: min(100%, 26px); }
+  & .mini-ritmo div { padding: 1px 6px 3px; }
+  & .mini-ritmo dt { font-size: 11px; }
+  & .cn-ritmo dd { font-size: 13.5px; white-space: nowrap; }
+  & .cn-alerta { padding: 0 6px 1px; font-size: 11.5px; }
 }
 
 /* 1.6: simulador de pokémon. A ficha fica sempre à esquerda; o resultado muda à direita. */
@@ -809,3 +905,130 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, te
 .blocos-lado .caca-resumo > div { padding-inline: 10px 6px; }
 .blocos-lado .caca-tabela { table-layout: auto; }
 .blocos-lado td.hunt small { display: block; margin: 0; }
+
+/* 1.7: foto do jogo (ou da live) no lugar dele enquanto um menu está aberto por cima. */
+.visor, .tela-video, .quadro-tela { position: relative; }
+.foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; border-radius: inherit; pointer-events: none; }
+.visor > .foto { inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); z-index: 3; }
+body.com-foto .caca::backdrop, body.com-foto .info-popup::backdrop { background: color-mix(in srgb, var(--chao) 45%, transparent); }
+
+/* 1.7: a visão geral escolhe entre os cartões e os jogos lado a lado. */
+.visao-barra:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; flex: none; }
+.quadros-ajustes:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-left: auto; font-size: 13.5px; color: var(--texto-suave); }
+.quadros-ajustes label { display: inline-flex; align-items: center; gap: 6px; }
+.quadros-ajustes .botao-pequeno { min-width: 32px; }
+.quadros:not([hidden]) { flex: 1 1 0; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 8px; }
+.quadro { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 2px solid var(--madeira-linha); border-radius: 6px; background: var(--madeira-linha); overflow: hidden; }
+.quadro[hidden] { display: none; }
+.quadro-cabeca { flex: none; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 5px 0 10px; background: var(--aparelho); color: var(--texto); font-size: 13.5px; }
+.quadro-nick { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quadro-mapa { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+.quadro-cabeca .botao-pequeno { flex: none; padding: 1px 9px 3px; font-size: 12.5px; background: var(--madeira-linha); }
+.quadro-tela { flex: 1 1 0; min-height: 0; background: var(--lcd); color: var(--tinta); display: grid; place-items: center; }
+.quadro-aviso { margin: 0; padding: 12px; text-align: center; font-size: 14px; }
+/* Aba de conta com o jogo aberto. */
+.aba-jogo { flex: none; width: 0; height: 0; border-left: 7px solid var(--ambar); border-block: 5px solid transparent; }
+
+/* 1.7: planos das lives (ajustarVideos escolhe). Em todos, as quatro à vista. */
+.coluna-lives[data-plano="compacta"] {
+  gap: 10px;
+  & .lives-grade { gap: 10px 14px; }
+  & .tela, & .tela figcaption { gap: 4px; }
+  & .tela-linha .tela-acoes { flex: none; }
+  & .tela-linha { gap: 3px 6px; }
+  & .sub-rotulo { display: none; }
+  & .tela-acoes .sub, & .assistir, & .resgatar, & .ver-video, & .esconder-video { padding: 2px 8px 4px; font-size: 12.5px; }
+  & .tela-pontos > div, & .tela-pontos > div + div { padding: 2px 6px 3px; }
+  & .tela-bonus { font-size: 12px; gap: 0 10px; }
+}
+.coluna-lives:is([data-plano="lista"], [data-plano="minima"]) {
+  gap: 8px;
+  & .lives-cabeca { padding-bottom: 7px; }
+  & .lives-grade { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 8px 14px; }
+  & .tela { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 10px; align-content: start; padding-bottom: 8px; border-bottom: 1px solid var(--linha); }
+  & .tela[data-ocupada="true"] { grid-template-columns: var(--video-lista, 150px) minmax(0, 1fr); }
+  & .tela[data-ocupada="true"] .tela-video { grid-column: 1; grid-row: 1 / span 2; width: var(--video-lista, 150px) !important; align-self: start; margin: 0; }
+  & .tela[data-ocupada="true"] :is(.tela-controles, figcaption) { grid-column: 2; }
+  & .tela figcaption { gap: 4px; }
+  & .tela-controles select { padding: 3px 6px; }
+  & .tela-linha { gap: 3px 6px; }
+  & .tela-linha .tela-situacao { flex: 1 1 70px; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+  & .tela-linha .tela-acoes { flex: none; }
+  & .sub-rotulo { display: none; }
+  & .tela-acoes .sub, & .assistir, & .resgatar, & .ver-video, & .esconder-video { padding: 2px 8px 4px; font-size: 12.5px; }
+  & .tela-pontos { grid-template-columns: repeat(4, minmax(0, auto)); }
+  & .tela-pontos > div, & .tela-pontos > div + div, & .tela-pontos > div:nth-child(n+3) { padding: 1px 6px 3px; border-top: 0; }
+  & .tela-pontos > div + div, & .tela-pontos > div:nth-child(3) { border-left: 1px solid var(--linha); }
+  & .tela-pontos dt { font-size: 11.5px; }
+  & .tela-pontos dd { font-size: 13.5px; margin: 0; }
+  & .tela-pontos dd small, & .tela[data-vazia="true"] .tela-pontos { display: none; }
+  & .tela-bonus { font-size: 12px; gap: 0 10px; }
+}
+/* A mais apertada: vídeo menor, os números numa linha só e sem os bônus (o Resgatar acende quando dá). */
+.coluna-lives[data-plano="minima"] {
+  gap: 6px;
+  & .lives-dono, & .tela-bonus { display: none; }
+  & .lives-grade { gap: 6px 14px; }
+  & .tela { gap: 2px 10px; padding-bottom: 5px; }
+  & .tela figcaption { gap: 2px; }
+  & .tela-controles select { padding: 1px 6px; font-size: 13px; }
+  & .tela-pontos { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; background: none; border: 0; }
+  & .tela-pontos > div, & .tela-pontos > div + div, & .tela-pontos > div:nth-child(n) { display: flex; align-items: baseline; gap: 5px; padding: 0; border: 0; }
+}
+/* 1.7: janela estreita (dividida com outro programa): um lado por vez, topo em duas linhas. */
+@media (max-width: 1023px) {
+  :root { --alto-topo: 100px; }
+  body { grid-template-rows: var(--alto-topo) minmax(0, 1fr) auto; }
+  .topo { flex-wrap: wrap; align-content: center; gap: 6px 8px; padding: 3px 10px 0; }
+  .topo > .visao-botao { margin-left: auto; }
+  .marca-ic { width: 34px; height: 32px; }
+  .topo-fim { margin-left: 0; gap: 6px; }
+  .topo .botao { padding: 5px 9px 7px; }
+  .contas { order: 9; flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0; overflow: visible; }
+  .conta-aba { min-width: 0; justify-content: center; }
+  .aba-nick { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .principal, .principal.sem-lives { grid-template-columns: minmax(0, 1fr); padding: 10px 12px 14px; }
+  .principal > .coluna-lives, .principal.so-lives > .coluna-conta { display: none; }
+  .principal.so-lives > .coluna-lives { display: flex; }
+  .rodape { gap: 12px; padding: 0 12px; }
+  .rodape #memoria, .rodape #rodape-flutuante { display: none; }
+  .caca, .info-popup { max-width: calc(100vw - 20px); }
+  /* Janelas: título e Fechar na primeira linha; os filtros vão para a de baixo. As abas quebram de linha. */
+  .caca-cabeca { flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; }
+  .caca-cabeca h2 { flex: 0 1 auto; }
+  .caca-cabeca > * { order: 2; }
+  .caca-cabeca > :is(h2, .info-botao, .caca-fechar[id$="fechar"]) { order: 0; }
+  .caca-cabeca > .caca-fechar[id$="fechar"] { margin-left: auto; }
+  .caca-cabeca:has(> :not(h2, .info-botao, .caca-fechar[id$="fechar"], [hidden]))::before { content: ''; order: 1; flex: 0 0 100%; height: 0; }
+  .caca-cabeca select { max-width: 220px; }
+  .caca > .abas-linha, .abas-linha { padding: 4px 12px 0; }
+  .abas { flex-wrap: wrap; gap: 2px 4px; }
+  .abas button { padding: 5px 9px 6px; font-size: 13.5px; }
+  .caca-corpo { padding: 10px 14px; }
+  .caca-tabela th, .caca-tabela td { padding-left: 5px; padding-right: 5px; }
+  .caca-tabela[data-ordem="outland"] :is(th, td):is(:nth-child(7), :nth-child(10)):not([colspan]) { display: none; }
+}
+@media (max-width: 860px) {
+  .caca-tabela { font-size: 12.5px; }
+  /* Colunas de apoio (as marcadas com `cede` na tabela) saem, para as outras caberem. */
+  .caca-tabela[data-cede~="3"] :is(th, td):nth-child(3):not([colspan]),
+  .caca-tabela[data-cede~="4"] :is(th, td):nth-child(4):not([colspan]),
+  .caca-tabela[data-cede~="5"] :is(th, td):nth-child(5):not([colspan]),
+  .caca-tabela[data-cede~="6"] :is(th, td):nth-child(6):not([colspan]),
+  .caca-tabela[data-cede~="7"] :is(th, td):nth-child(7):not([colspan]),
+  .caca-tabela[data-cede~="8"] :is(th, td):nth-child(8):not([colspan]),
+  .caca-tabela[data-cede~="9"] :is(th, td):nth-child(9):not([colspan]),
+  .caca-tabela[data-cede~="10"] :is(th, td):nth-child(10):not([colspan]) { display: none; }
+  .precos-dialogo td.hunt { white-space: normal; }
+  .poder-corpo { grid-template-columns: 208px minmax(0, 1fr); }
+  .pd-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .poder-resultado { padding: 10px; }
+  .poder-resultado .caca-tabela :is(th, td) { padding-left: 3px; padding-right: 3px; }
+  .prefs-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 6px 10px; overflow: visible; }
+  .prefs-nav button { border: 0; border-radius: 4px; padding: 4px 8px; min-height: 0; text-align: left; }
+}
+
+/* Topo apertado: com as 4 contas, o Adicionar (que já não faz nada) dá lugar aos nomes. */
+@media (max-width: 1180px) { .topo > .marca { margin-right: 2px; } .marca-ic { width: 34px; height: 32px; } #adicionar:disabled { display: none; } }
+/* Visor baixo: sem altura para uma linha inteira da caça, fica só quem está em campo. */
+@container visor (max-height: 124px) { .visor-feed { visibility: hidden; } }

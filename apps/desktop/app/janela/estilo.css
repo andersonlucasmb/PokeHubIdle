@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--linha);
 }
 .marca { display: flex; align-items: center; gap: 10px; margin-right: 8px; }
-.marca-led { width: 12px; height: 12px; border-radius: 50%; background: var(--ambar); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ambar) 18%, transparent); }
+.marca-ic { width: 42px; height: 39px; flex: none; display: block; }
 .marca-nome { font-weight: 700; font-size: 17px; letter-spacing: .01em; }
 .contas { display: flex; gap: 6px; overflow-x: auto; flex: 0 1 auto; min-width: 0; scrollbar-width: thin; padding: 4px 0; }
 .topo > .marca, .topo > .menu, .topo > #adicionar, .topo > .topo-fim { flex: none; }
@@ -349,6 +349,14 @@ button { font: inherit; color: inherit; }
 .tema-cores.tc-rotom-neon i:nth-child(2) { background: #2c3e55; }
 .tema-cores.tc-rotom-neon i:nth-child(3) { background: #22354b; }
 .tema-cores.tc-rotom-neon i:nth-child(4) { background: #5cd6ff; }
+.tema-cores.tc-selva i:nth-child(1) { background: #102116; }
+.tema-cores.tc-selva i:nth-child(2) { background: #2d5138; }
+.tema-cores.tc-selva i:nth-child(3) { background: #2f5c35; }
+.tema-cores.tc-selva i:nth-child(4) { background: #c5e05c; }
+.tema-cores.tc-savana i:nth-child(1) { background: #231a0b; }
+.tema-cores.tc-savana i:nth-child(2) { background: #574321; }
+.tema-cores.tc-savana i:nth-child(3) { background: #855e12; }
+.tema-cores.tc-savana i:nth-child(4) { background: #ffd43b; }
 .caca-resumo {
   margin: 14px 20px 0; padding: 12px 16px; border-radius: 10px;
   background: var(--lcd, #e4e8cf); color: var(--tinta, #26332b);
@@ -462,8 +470,10 @@ button { font: inherit; color: inherit; }
 .zoom[hidden] { display: none; }
 .tecla-mini { padding: 6px 12px; font-weight: 700; }
 .zoom-valor { min-width: 44px; text-align: center; font-size: 13px; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
-body.jogo-expandido .visor { position: fixed; top: 76px; left: 24px; right: 24px; bottom: 76px; z-index: 40; min-height: 0; }
-body.jogo-expandido .aparelho-botoes { position: fixed; left: 24px; right: 24px; bottom: 16px; z-index: 41; background: var(--petroleo-fundo); padding: 8px 12px; border-radius: 12px; border: 1px solid var(--linha); }
+/* O jogo expandido vai de um lado ao outro, entre o topo e a barra dos botões; o rodapé continua à vista. */
+body.jogo-expandido .lateral { visibility: hidden; }
+body.jogo-expandido .visor { position: fixed; top: var(--alto-topo, 64px); left: 0; right: 0; bottom: calc(34px + var(--alto-barra, 54px)); z-index: 40; min-height: 0; border-radius: 0; }
+body.jogo-expandido .aparelho-botoes { position: fixed; left: 0; right: 0; bottom: 34px; z-index: 41; background: var(--petroleo-fundo); padding: 8px 12px; }
 .conta-dialogo .caca-tabela { table-layout: fixed; }
 .conta-dialogo .caca-tabela th:first-child, .conta-dialogo .caca-tabela td:first-child { width: 40%; }
 
@@ -1093,7 +1103,7 @@ details.info { display: none; }
 .visao-ic { display: grid; grid-template-columns: 6px 6px; gap: 2px; }
 .visao-ic i { width: 6px; height: 6px; border-radius: 1.5px; background: currentColor; opacity: .85; }
 .visao-botao[aria-pressed="true"] { background: var(--ambar); color: var(--sobre-ambar, #2a1a00); border-color: var(--madeira-linha, var(--linha)); }
-.coluna-conta.em-visao-geral > :not(.visao-geral):not(.paginador) { display: none !important; }
+.coluna-conta.em-visao-geral > :not(.visao-geral, .visao-barra, .quadros, .paginador) { display: none !important; }
 .visao-geral { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; align-content: start; }
 .visao-geral[hidden] { display: none; }
 .visao-geral[data-n="1"] { grid-template-columns: minmax(250px, 420px); }

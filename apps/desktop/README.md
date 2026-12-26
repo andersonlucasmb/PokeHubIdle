@@ -29,7 +29,9 @@ Na primeira abertura o hub mostra essas regras e pede que você confirme que leu
 ## O que tem
 
 - **Telinha da conta**: um visor que mostra a caça ao vivo (o que está enfrentando, abates, capturas, shiny), o ritmo por hora e os bônus ativos.
-- **Ver o jogo**: troca a telinha pela tela oficial do jogo quando você quiser olhar; ao voltar, a conexão leve retoma sozinha.
+- **Ver o jogo**: troca a telinha pela tela oficial do jogo quando você quiser olhar; ao voltar, a conexão leve retoma sozinha. O zoom com que ele abre fica em Preferências › Desempenho (ou no botão Usar sempre, ao lado do zoom). Com um menu aberto, o jogo continua à vista atrás.
+- **Jogos lado a lado**: em Visão geral › Jogos lado a lado, o jogo de todas as contas em quadros, com zoom próprio. Ampliar mostra um só. Usa mais memória; ao sair, as contas voltam para a conexão leve.
+- **Janela de qualquer tamanho**: a partir de 660 × 660. Estreita (metade da tela), mostra a conta ou as lives, e o botão Lives troca.
 - **Lives** (desligadas por padrão): até 2 da Twitch e 2 da Kick por conta (dá para ligar em outras contas, cada uma com o próprio login, até 16 no PC), mudas, na menor qualidade e, por padrão, sem imagem (o player toca escondido; o botão Ver vídeo mostra), com saldo de pontos, pontos por hora e os pacotes de horas dos bônus. Canais onde você é sub vêm primeiro. Pontos por dia (7, 30 e 90 dias, por canal) com meta de pontos por canal, e o último resgate ao lado do título.
 - **Torre Eterna e Guerra de Guilds (só leitura)**: relógio da entrada do dia da Torre e aviso quando a guild fica fora do corte das 64.
 - **Aviso dos Termos novos**: avisa quando uma conta ainda não aceitou a versão nova dos Termos do jogo (o aceite é sempre você, no jogo).
@@ -136,7 +138,7 @@ Esses logins ficam numa sessão do próprio hub, separada do seu navegador. O re
 - **Votar:** mostra quando o voto do IdleHub libera em cada conta e avisa. **Abrir o voto desta conta** abre a página numa janela do hub, com o login daquela conta e o nick já copiado. **No navegador** continua como opção. Votar é com você.
 - **Discord:** em Preferências, cole o webhook de um canal seu e escolha quais avisos vão para lá (chega no celular). O endereço fica cifrado no PC. Mensagem privada vai sem o conteúdo.
 - **Leveza:** limite de quadros por segundo na tela do jogo e recarga das lives de tempos em tempos (uma por vez).
-- **Visão geral das contas (Ctrl G):** cada conta num mini aparelho, lado a lado e ocupando a coluna inteira (2 × 2 com quatro contas): o pokémon que está caçando, os níveis, XP/h, ouro/h, abates/h, as capturas da sessão, estoque e ouro. Clicar no cartão abre a conta. Desligada, a tela volta a ser a de sempre.
+- **Visão geral das contas (Ctrl G):** cada conta num mini aparelho, lado a lado e ocupando a coluna inteira (2 × 2 com quatro contas): o pokémon que está caçando, os níveis, XP/h, ouro/h, abates/h, as capturas da sessão, estoque e ouro. Clicar no cartão abre a conta. Em janelas menores o cartão se resume, para todas as contas caberem juntas. Desligada, a tela volta a ser a de sempre.
 - **Histórico (janela da conta > Histórico):** 7, 30 ou 90 dias de XP, ouro, capturas e horas online, o desempenho de cada hunt e a linha do tempo das quedas. Fica em `dados/historico.json`.
 - **Meus pokémons para farm (Caçar > Meus pokémons para farm):** a melhor hunt liberada de cada pokémon da conta (o ativo, a equipe e os de maior nível, até 20), em XP/h e ouro/h, com filtro por elemento.
 - **Telegram:** os avisos marcados na coluna Celular vão também para um bot seu (token cifrado no cofre). No shiny e no drop raro, o aviso do Discord e do Telegram leva o ícone do jogo.

@@ -4,6 +4,10 @@
 // Nomes do jogo (pokémon, itens, golpes) ficam em inglês, como no próprio jogo.
 window.I18N_DICIONARIO = {
   en: {
+    "Temas novos: Selva, verde de mata, e Savana, amarelo de sol. Ficam em Ajustes > Aparência.": "New themes: Jungle, forest green, and Savanna, sunny yellow. Find them in Settings > Appearance.",
+    "Páginas: uma lista longa começa logo depois do título, sem deixar meia tela em branco.": "Pages: a long list starts right after its title, without leaving half the screen blank.",
+    "Selva": "Jungle",
+    "Savana": "Savanna",
     "na Coleção (destrave no jogo para anunciar)": "in the Collection (unlock it in the game to list it)",
     "Correções: o \"Como funciona\" das lives aparecia vazio em telas baixas; o Precificar não contava o refino na nota do pokémon (a nota e o preço sugerido ficavam abaixo do que o jogo mostra); um aviso podia tentar mexer no ícone da bandeja depois de o hub fechar.": "Fixes: the streams' \"How it works\" showed up empty on short screens; Price my pokémon didn't count refining in the pokémon's score (the score and the suggested price were lower than what the game shows); a notice could try to touch the tray icon after the hub closed.",
     "Precificar meus pokémon: os pokémon travados na Coleção aparecem marcados (destrave no jogo antes de anunciar).": "Price my pokémon: pokémon locked in the Collection are marked (unlock them in the game before listing).",
@@ -1690,6 +1694,10 @@ window.I18N_DICIONARIO = {
     "{n} · {*}": "{n} · {*}"
   },
   es: {
+    "Temas novos: Selva, verde de mata, e Savana, amarelo de sol. Ficam em Ajustes > Aparência.": "Temas nuevos: Selva, verde de bosque, y Sabana, amarillo de sol. Están en Ajustes > Apariencia.",
+    "Páginas: uma lista longa começa logo depois do título, sem deixar meia tela em branco.": "Páginas: una lista larga empieza justo después del título, sin dejar media pantalla en blanco.",
+    "Selva": "Selva",
+    "Savana": "Sabana",
     "na Coleção (destrave no jogo para anunciar)": "en la Colección (desbloquéalo en el juego para anunciar)",
     "Correções: o \"Como funciona\" das lives aparecia vazio em telas baixas; o Precificar não contava o refino na nota do pokémon (a nota e o preço sugerido ficavam abaixo do que o jogo mostra); um aviso podia tentar mexer no ícone da bandeja depois de o hub fechar.": "Correcciones: el \"Cómo funciona\" de los directos aparecía vacío en pantallas bajas; Precio de mis pokémon no contaba el refinado en la nota del pokémon (la nota y el precio sugerido quedaban por debajo de lo que muestra el juego); un aviso podía intentar tocar el ícono de la bandeja después de cerrar el hub.",
     "Precificar meus pokémon: os pokémon travados na Coleção aparecem marcados (destrave no jogo antes de anunciar).": "Precio de mis pokémon: los pokémon bloqueados en la Colección aparecen marcados (desbloquéalos en el juego antes de anunciar).",

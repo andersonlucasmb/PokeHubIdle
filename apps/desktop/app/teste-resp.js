@@ -6,10 +6,12 @@ import { join } from 'node:path';
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export const TAMANHOS = [[1120, 720], [1280, 720], [1366, 768], [1536, 816], [1600, 900], [1920, 1010], [2560, 1400]];
+// Os três primeiros são a janela dividida com outro programa (metade de 1366, de 1536 e de 1920).
+export const TAMANHOS = [[683, 728], [768, 816], [960, 1010], [1120, 720], [1280, 720], [1366, 768], [1536, 816], [1600, 900], [1920, 1010], [2560, 1400]];
 
 const ESTADOS = {
   principal: '',
+  'so-lives': "await window.hub.mostrarVideo(true); await new Promise(r => setTimeout(r, 1200)); if (innerWidth < 1024) document.getElementById('lives-painel').click(); await new Promise(r => setTimeout(r, 900));",
   'lateral-grupo': "document.querySelector('[data-abre=\"conta\"]').click();",
   'caca-xp': "document.querySelector('[data-acao=\"caca:xp\"]').click();",
   'caca-shiny': "document.querySelector('[data-acao=\"caca:shiny\"]').click();",
@@ -76,6 +78,7 @@ const FECHAR = `document.querySelectorAll('dialog[open]').forEach((d) => d.close
   document.body.classList.remove('jogo-expandido');
   if (document.getElementById('info-popup').open) document.getElementById('info-popup').close();
   if (typeof visaoGeral !== 'undefined' && visaoGeral) await ligarVisaoGeral(false);
+  document.querySelector('.principal').classList.remove('so-lives');
   if (typeof mostrarPainelLives === 'function' && document.querySelector('.principal').classList.contains('sem-lives')) mostrarPainelLives(true, false);
   if (!document.getElementById('lives-opcoes').hidden) document.getElementById('lives-opcoes-botao').click();
   if (document.querySelector('.coluna-lives').dataset.ligadas === 'false') { await window.hub.ligarLives(true); await new Promise(r => setTimeout(r, 1300)); }`;
@@ -91,11 +94,12 @@ const CONFERIR = `
   const raiz = dialogo ?? document.body;
   // quem rola de lado (dentro dele a sobra é esperada, mas a rolagem de lado em si é um problema)
   const rolaDeLado = (el) => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e).overflowX; if (s === 'auto' || s === 'scroll' || s === 'hidden' || s === 'clip') return e; } return null; };
-  for (const el of raiz.querySelectorAll('*')) {
+  for (const el of [...(dialogo ? [dialogo] : []), ...raiz.querySelectorAll('*')]) {
     if (!visivel(el)) continue;
     if (!dialogo && el.closest('dialog')) continue;
     const r = el.getBoundingClientRect();
     if (r.right > innerWidth + 1 || r.left < -1) { if (!rolaDeLado(el)) problemas.push({ tipo: 'sai da janela', el: caminho(el), direita: Math.round(r.right), largura: innerWidth }); }
+    if (dialogo && el !== dialogo && r.right > dialogo.getBoundingClientRect().right + 1) problemas.push({ tipo: 'cortado na borda do diálogo', el: caminho(el) });
     const s = getComputedStyle(el);
     if ((s.overflowX === 'auto' || s.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2) problemas.push({ tipo: 'rolagem de lado', el: caminho(el), conteudo: el.scrollWidth, cabe: el.clientWidth });
     if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) problemas.push({ tipo: 'rolagem', el: caminho(el), conteudo: el.scrollHeight, cabe: el.clientHeight });
@@ -106,6 +110,13 @@ const CONFERIR = `
     if (temTexto && el.scrollWidth > el.clientWidth + 2 && (s.overflow === 'hidden' || s.overflowX === 'hidden' || s.overflowX === 'clip')) {
       problemas.push({ tipo: s.textOverflow === 'ellipsis' ? 'texto com reticências' : 'texto cortado', el: caminho(el), texto: el.textContent.trim().slice(0, 60) });
     }
+  }
+  // Palavra espremida: uma letra por linha.
+  for (const el of raiz.querySelectorAll('*')) {
+    if (el.children.length || !visivel(el) || (!dialogo && el.closest('dialog'))) continue;
+    const t = el.textContent.trim();
+    const r = el.getBoundingClientRect();
+    if (t.length > 3 && !t.includes(' ') && r.width < 18 && r.height > 40) problemas.push({ tipo: 'palavra espremida', el: caminho(el), texto: t });
   }
   // Janela aberta sem nada para ler (ex.: popup "Como funciona" com o texto escondido por CSS).
   const popupInfo = document.querySelector('dialog#info-popup[open]');

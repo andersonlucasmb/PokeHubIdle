@@ -453,7 +453,7 @@ function desenharTopo() {
   const livesMb = pt && (pt.twitch?.mb || pt.kick?.mb) ? ` (Twitch ${num(pt.twitch?.mb ?? 0)} · Kick ${num(pt.kick?.mb ?? 0)})` : '';
   porTexto($('memoria'), `${dados.monitor?.cpuPc != null ? `CPU ${Math.round(dados.monitor.cpuPc)}% · ` : ''}${num(dados.memoriaMB)} MB${livesMb} · ${(dados.contas ?? []).filter((c) => c.status === 'online').length}/${(dados.contas ?? []).length} online`);
   // "Todas na conexão leve": aparece quando há conta pausada ou a tela do jogo aberta.
-  const precisaLeve = !!dados.visor || (dados.contas ?? []).some((c) => ['pausada', 'parada'].includes(c.status));
+  const precisaLeve = jogosAbertos().length > 0 || (dados.contas ?? []).some((c) => ['pausada', 'parada'].includes(c.status));
   porOculto($('todas-leves'), !precisaLeve);
   // Treinadores online (o mesmo número do canto da tela do jogo).
   const on = dados.online?.online;
@@ -471,7 +471,7 @@ function desenharTopo() {
     const p = varias && c.principal;
     const novos = c.nick === contaAtual ? 0 : (dados.atividadePorConta?.[c.nick] ?? 0);
     const selo = novos ? `<span class="aba-selo" data-atividade-nick="${esc(c.nick)}" title="${novos === 1 ? '1 aviso novo desta conta' : `${novos} avisos novos desta conta`}: clique para ver" aria-label="${novos === 1 ? '1 aviso novo' : `${novos} avisos novos`}">${novos > 9 ? '9+' : novos}</span>` : '';
-    return `<button class="conta-aba${p ? ' aba-principal' : ''}" data-nick="${esc(c.nick)}" aria-current="${c.nick === contaAtual}"${p ? ' title="Conta principal: em destaque e com os bônus das lives"' : ''}><span class="ponto ${classeDe(c.status)}"></span>${p ? '<span class="estrela" aria-label="principal">★</span>' : ''}<span class="aba-nick" translate="no" title="${esc(c.nick)}">${esc(c.nick)}</span>${c.termosPendentes ? '<span class="aba-alerta" title="Falta aceitar os Termos novos no jogo" aria-label="falta aceitar os Termos">!</span>' : ''}${c.captcha ? '<span class="aba-alerta aba-captcha" title="O jogo pediu a verificação de humano: abra o jogo desta conta e confirme. Até lá o hub não manda nada por ela." aria-label="verificação de humano pendente">?</span>' : ''}${selo}</button>`;
+    return `<button class="conta-aba${p ? ' aba-principal' : ''}" data-nick="${esc(c.nick)}" aria-current="${c.nick === contaAtual}"${p ? ' title="Conta principal: em destaque e com os bônus das lives"' : ''}><span class="ponto ${classeDe(c.status)}"></span>${p ? '<span class="estrela" aria-label="principal">★</span>' : ''}<span class="aba-nick" translate="no" title="${esc(c.nick)}">${esc(c.nick)}</span>${jogosAbertos().includes(c.nick) ? '<span class="aba-jogo" title="Jogo aberto" aria-label="jogo aberto"></span>' : ''}${c.termosPendentes ? '<span class="aba-alerta" title="Falta aceitar os Termos novos no jogo" aria-label="falta aceitar os Termos">!</span>' : ''}${c.captcha ? '<span class="aba-alerta aba-captcha" title="O jogo pediu a verificação de humano: abra o jogo desta conta e confirme. Até lá o hub não manda nada por ela." aria-label="verificação de humano pendente">?</span>' : ''}${selo}</button>`;
   }).join(''));
   // A conta aberta na tela já está sendo vista: os avisos novos dela contam como vistos.
   if (contaAtual && (dados.atividadePorConta?.[contaAtual] ?? 0) > 0 && document.visibilityState === 'visible') window.hub.verContaNaAtividade(contaAtual);
@@ -519,9 +519,11 @@ function desenharConta() {
   porTexto($('visor-mapa'), c.mapa ? c.mapa.replace(/-/g, ' ') : 'escolha uma hunt no jogo');
   porTexto($('visor-relogio'), new Date(dados.agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
 
-  const jogoAberto = dados.visor === c.nick;
+  const jogoAberto = jogosAbertos().includes(c.nick);
   porOculto($('zoom-jogo'), !jogoAberto);
-  if (!jogoAberto && document.body.classList.contains('jogo-expandido')) expandirJogo(false);
+  // Expandido vale para o jogo desta conta: na aba de outra a tela volta ao normal, e na volta ele reabre grande.
+  if (jogoExpandido && !jogosAbertos().includes(jogoExpandido)) jogoExpandido = null;
+  mostrarExpandido(jogoAberto && jogoExpandido === c.nick && !visaoGeral);
   $('visor').classList.toggle('jogo-aberto', jogoAberto);
   porTexto($('ver-jogo'), jogoAberto ? 'Voltar à telinha' : 'Ver o jogo');
   const pausada = ['pausada', 'aberta-em-outro-lugar', 'parada'].includes(c.status);
@@ -555,7 +557,7 @@ function desenharConta() {
   porTexto($('c-quedas'), num(c.quedas ?? 0));
   desenharBonus(c);
   desenharContaExtra(c);
-  if (jogoAberto) enviarLimitesDoVisor();
+  enviarLimitesDoVisor();
 }
 
 // Bônus de XP somado (com cada parte), o ritmo da conta (próximo nível, nível do pokémon, próxima hunt) e,
@@ -906,39 +908,68 @@ function textoDoVideo(video, texto) {
   porTexto(span, texto);
 }
 
-// O vídeo é dimensionado pela altura que sobra na coluna, para as duas fileiras caberem sem rolar:
-// fileira só com telinhas vazias fica compacta, e a altura dela vai para a outra. Abaixo de 200 px de largura
-// a coluna rola (a telinha não fica minúscula).
-const LARGURA_MIN_VIDEO = 200;
+// As quatro lives ficam sempre à vista. O espaço decide como: do plano mais folgado para o mais apertado, vale o
+// primeiro em que as quatro cabem; o que sobrar de altura vai para o vídeo. As páginas só entram se nem o último couber.
+//   folgada: vídeo em cima, tudo embaixo · compacta: o mesmo, em menos linhas · lista: vídeo pequeno à esquerda.
+const PLANOS_LIVES = [
+  { nome: 'folgada', video: 200, larguraMin: 440 },
+  { nome: 'compacta', video: 150, larguraMin: 440 },
+  { nome: 'lista', lado: 150, larguraMin: 0 },
+  { nome: 'minima', lado: 118, larguraMin: 0 },
+];
+let planoLives = { chave: '', i: 0, cabe: true };
 function ajustarVideos() {
   const coluna = document.querySelector('.coluna-lives');
-  const grade = $('lives-grade');
-  if (coluna.dataset.ligadas !== 'true') return;
-  const telas = [...grade.querySelectorAll('.tela')];
-  const ocupadas = (t) => t.dataset.vazia !== 'true' && t.dataset.semVideo !== 'true' && t.dataset.janela !== 'true';
+  if (coluna.dataset.ligadas !== 'true' || !coluna.clientHeight) return;
+  const telas = [...$('lives-grade').querySelectorAll('.tela')];
+  const outras = $('lives-outras');
+  const chave = [coluna.clientWidth, coluna.clientHeight, outras.open, outras.hidden,
+    ...telas.map((t) => [t.dataset.vazia, t.dataset.semVideo, t.dataset.janela, t.querySelectorAll('.tela-bonus > *').length].join())].join('|');
+  const mesma = chave === planoLives.chave;
+  if (mesma && (!planoLives.cabe || coluna.scrollHeight <= coluna.clientHeight + 1)) return;
+  const comVideo = (t) => t.dataset.vazia !== 'true' && t.dataset.semVideo !== 'true' && t.dataset.janela !== 'true';
   const estilo = getComputedStyle(coluna);
-  const gapGrade = parseFloat(getComputedStyle(grade).rowGap) || 16;
-  const topoGrade = grade.getBoundingClientRect().top - coluna.getBoundingClientRect().top + coluna.scrollTop - parseFloat(estilo.borderTopWidth || 0);
-  // A explicação das lives fica no ⚙ Opções (Como funciona): toda a altura da coluna é das telinhas.
-  const disponivel = coluna.clientHeight - parseFloat(estilo.paddingBottom || 0) - topoGrade;
-  const fileiras = [telas.slice(0, 2), telas.slice(2, 4)];
-  const compactas = fileiras.filter((f) => !f.some(ocupadas));
-  const cheias = fileiras.filter((f) => f.some(ocupadas));
-  if (!cheias.length) return;
-  const alturaCompactas = compactas.reduce((s, f) => s + Math.max(...f.map((t) => t.offsetHeight)), 0);
-  const porFileira = (disponivel - gapGrade * (fileiras.length - 1) - alturaCompactas) / cheias.length;
-  for (const f of cheias) {
-    const semVideo = Math.max(...f.map((t) => (ocupadas(t) ? t.offsetHeight - t.querySelector('.tela-video').offsetHeight : t.offsetHeight)));
-    const alturaVideo = porFileira - semVideo;
-    for (const t of f) {
-      if (!ocupadas(t)) continue;
-      const v = t.querySelector('.tela-video');
-      const celula = t.clientWidth;
-      const largura = Math.min(celula, Math.max(LARGURA_MIN_VIDEO, Math.floor(alturaVideo * 16 / 9)));
-      const atual = parseFloat(v.style.width) || celula;
-      if (largura >= celula - 1) { if (v.style.width) v.style.width = ''; } else if (Math.abs(atual - largura) > 1) v.style.width = `${largura}px`;
-    }
+  coluna.querySelectorAll('.pg-fora').forEach((x) => x.classList.remove('pg-fora'));
+  coluna.scrollTop = 0;
+  // Altura que sobra (ou falta, se negativa) com as quatro à vista e a linha "Lives nas outras contas".
+  const sobra = () => {
+    const c = coluna.getBoundingClientRect();
+    const grade = $('lives-grade').getBoundingClientRect().bottom;
+    // Aberta, a lista das outras contas pode ir para outra página: só a linha dela precisa caber.
+    const fim = !outras.getClientRects().length ? grade
+      : outras.open ? outras.querySelector('summary').getBoundingClientRect().bottom + 12
+        : outras.getBoundingClientRect().bottom;
+    return c.top + coluna.clientTop + coluna.clientHeight - parseFloat(estilo.paddingBottom) - fim;
+  };
+  let i = mesma ? planoLives.i : 0;
+  let resto = 0;
+  for (; i < PLANOS_LIVES.length; i++) {
+    const p = PLANOS_LIVES[i];
+    if (coluna.clientWidth < p.larguraMin && i < PLANOS_LIVES.length - 1) continue;
+    coluna.dataset.plano = p.nome;
+    coluna.style.setProperty('--video-lista', `${p.lado ?? 150}px`);
+    for (const t of telas) t.querySelector('.tela-video').style.width = p.video && comVideo(t) ? `${p.video}px` : '';
+    resto = sobra();
+    if (resto >= 0) break;
   }
+  const cabe = i < PLANOS_LIVES.length;
+  if (!cabe) i = PLANOS_LIVES.length - 1;
+  const minimo = PLANOS_LIVES[i].video;
+  if (cabe && minimo) {
+    const fileiras = [telas.slice(0, 2), telas.slice(2, 4)].filter((f) => f.some(comVideo));
+    const largura = minimo + Math.floor((resto / Math.max(1, fileiras.length)) * 16 / 9) - 1;
+    for (const t of fileiras.flat()) if (comVideo(t)) t.querySelector('.tela-video').style.width = largura >= t.clientWidth - 1 ? '' : `${largura}px`;
+  }
+  // Na lista, o vídeo cresce até a altura que sobra (e deixa 300 px para os números).
+  const { lado } = PLANOS_LIVES[i];
+  if (cabe && lado && resto > 12) {
+    const alturaDe = () => telas.find(comVideo)?.offsetHeight ?? 0;
+    const linhas = Math.ceil(telas.length / getComputedStyle($('lives-grade')).gridTemplateColumns.split(' ').length);
+    const maior = Math.min(Math.floor((alturaDe() + resto / linhas - 10) * 16 / 9), (telas.find(comVideo)?.clientWidth ?? 0) - 310, 360);
+    if (maior > lado) coluna.style.setProperty('--video-lista', `${maior}px`);
+  }
+  planoLives = { chave, i, cabe };
+  requestAnimationFrame(() => coluna.paginador?.pedir());
 }
 
 document.querySelectorAll('.tela').forEach((tela, i) => {
@@ -1001,16 +1032,23 @@ const caixa = (el) => {
   return altura < 40 ? { x: r.x, y: r.y, width: 0, height: 0 } : { x: r.x, y: topo, width: r.width, height: altura };
 };
 
+// Contas com a tela do jogo aberta no hub.
+const jogosAbertos = () => dados?.visores ?? [];
 let ultimoVisor = '';
+// Diz ao hub onde fica cada jogo aberto. Quem não está na lista (a conta de outra aba) fica aberto, só que escondido:
+// o jogo é uma janela por cima da página, e sem isto ele cobriria a tela da outra conta.
 function enviarLimitesDoVisor() {
-  const v = $('visor');
-  const r = caixa(v);
-  const borda = 6;
-  const limites = { x: r.x + borda, y: r.y + borda, width: r.width - 2 * borda, height: r.height - 2 * borda };
-  const assinatura = JSON.stringify(limites);
+  let mapa = {};
+  if (window.jogosLado?.ligado()) mapa = window.jogosLado.posicoes();
+  else if (!visaoGeral && contaAtual && jogosAbertos().includes(contaAtual)) {
+    const r = caixa($('visor'));
+    const borda = 6;
+    mapa[contaAtual] = { x: r.x + borda, y: r.y + borda, width: r.width - 2 * borda, height: r.height - 2 * borda };
+  }
+  const assinatura = JSON.stringify(mapa) + jogosAbertos().join();
   if (assinatura === ultimoVisor) return; // só reposiciona a tela do jogo quando ela muda de lugar
   ultimoVisor = assinatura;
-  window.hub.posicionarJogo(limites);
+  window.hub.posicionarJogo(mapa);
 }
 
 // Telinhas das lives: a caixa inteira do vídeo e o recorte visível dentro da coluna. O hub põe o vídeo numa
@@ -1044,7 +1082,7 @@ new ResizeObserver(() => {
   ultimosLimites = '';
   if (dados) {
     enviarLimitesDasLives();
-    if (dados.visor) enviarLimitesDoVisor();
+    enviarLimitesDoVisor();
   }
 }).observe(document.body);
 // Qualquer coisa que muda de altura na coluna das lives (um bônus que aparece, um texto que quebra, a janela
@@ -1073,7 +1111,7 @@ $('registro').addEventListener('close', () => { window.hub.sobreposicao(false); 
 document.querySelectorAll('.coluna-conta, .coluna-lives').forEach((c) => c.addEventListener('scroll', () => {
   ultimosLimites = '';
   enviarLimitesDasLives();
-  if (dados?.visor) enviarLimitesDoVisor();
+  enviarLimitesDoVisor();
 }, { passive: true }));
 
 // ---------- ações ----------
@@ -1084,6 +1122,10 @@ $('contas').addEventListener('click', (ev) => {
   const selo = ev.target.closest('[data-atividade-nick]');
   if (selo) abrirAtividade(selo.dataset.atividadeNick);
   contaAtual = b.dataset.nick;
+  if (document.querySelector('.principal').classList.contains('so-lives')) mostrarSoLives(false);
+  // Com os jogos lado a lado, a aba amplia o da conta; nos cartões, abre a tela dela.
+  if (window.jogosLado.ligado()) window.jogosLado.ampliar(contaAtual);
+  else if (visaoGeral) ligarVisaoGeral(false);
   window.hub.verContaNaAtividade(contaAtual);
   desenharTopo();
   desenharConta();
@@ -1130,13 +1172,17 @@ $('pausar').addEventListener('click', () => {
 });
 
 $('ver-jogo').addEventListener('click', async () => {
-  ultimoVisor = '';
-  if (!contaAtual) return;
-  if (dados?.visor === contaAtual) await window.hub.fecharJogo();
-  else {
-    const v = caixa($('visor'));
-    await window.hub.verJogo(contaAtual, { x: v.x + 6, y: v.y + 6, width: v.width - 12, height: v.height - 12 });
-  }
+  const nick = contaAtual;
+  if (!nick) return;
+  const fechar = jogosAbertos().includes(nick);
+  // A tela já muda no clique: a confirmação do hub chega em até 1 s.
+  dados.visores = fechar ? jogosAbertos().filter((n) => n !== nick) : [nick];
+  desenharTopo();
+  desenharConta();
+  if (fechar) { await window.hub.fecharJogo(nick); return; }
+  const abriu = window.hub.verJogo(nick);
+  mostrarZoom();
+  if (!(await abriu)) { dados.visores = jogosAbertos().filter((n) => n !== nick); desenharConta(); }
 });
 
 $('entrar-twitch').addEventListener('click', () => window.hub.entrarLive('twitch'));
@@ -1299,6 +1345,7 @@ function linhaDaCaca(l, posicao, { atual, primeira }) {
 
 function desenharCaca(r) {
   outlandDaConta = r?.outlandConta ?? (r?.outland?.escolhido ? { rotulo: r.outland.escolhido.rotulo, mult: r.outland.escolhido.mult } : null);
+  Object.assign($('caca-cabecalho').closest('table').dataset, cacaOrdem === 'outland' ? { ordem: 'outland', cede: '4 5 7 9 10' } : { ordem: 'xp', cede: '8 9' });
   $('caca-cabecalho').innerHTML = cacaOrdem === 'outland' ? CABECALHO_OUTLAND : CABECALHO_CACA;
   if (r.ok && cacaOrdem === 'outland') return desenharOutland(r);
   const campo = { ouro: 'ouroH', shiny: 'shinyH' }[cacaOrdem] ?? 'xpH';
@@ -1653,8 +1700,9 @@ const mult = (v) => `×${Number(v).toLocaleString('pt-BR', { minimumFractionDigi
 const QUEM = { ambos: 'treinador e pokémon', treinador: 'treinador', pokemon: 'pokémon' };
 const hora = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const restaAte = (t) => (t ? minutosAte(t, Date.now()) ?? 'acabando' : 'sem prazo');
+// Coluna com `cede`: some na janela estreita, para as outras caberem.
 const tabela = (cab, linhas, vazio) => (linhas.length
-  ? `<table class="caca-tabela"><thead><tr>${cab.map((c) => `<th scope="col"${c.n ? ' class="n"' : ''}>${c.t ?? c}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table>`
+  ? `<table class="caca-tabela" data-cede="${cab.map((c, i) => (c.cede ? i + 1 : '')).filter(Boolean).join(' ')}"><thead><tr>${cab.map((c) => `<th scope="col"${c.n ? ' class="n"' : ''}>${c.t ?? c}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table>`
   : `<div class="caca-estado">${vazio}</div>`);
 
 function abaXp(d) {
@@ -1879,7 +1927,7 @@ function aplicarLateral() {
     ultimosLimites = '';
     if (!dados) return;
     enviarLimitesDasLives();
-    if (dados.visor) enviarLimitesDoVisor();
+    enviarLimitesDoVisor();
   });
 }
 let grupoAberto = null;
@@ -2127,23 +2175,50 @@ autoDialogo.addEventListener('change', (e) => {
 });
 
 // ---------- tela do jogo: zoom e expandir ----------
+let zoomPadrao = 100;
+function escreverZoom(z) {
+  const pct = Math.round(z * 100);
+  $('zoom-valor').textContent = `${pct}%`;
+  // "Usar sempre" só aparece quando o zoom de agora é diferente do que o jogo usa ao abrir.
+  porOculto($('zoom-fixar'), pct === zoomPadrao);
+}
+async function mostrarZoom() {
+  zoomPadrao = (await window.hub.lerPrefs().catch(() => null))?.jogo?.zoom ?? 100;
+  escreverZoom(zoomPadrao / 100);
+}
 async function zoom(passo) {
-  const z = await window.hub.zoomDoJogo(passo);
-  $('zoom-valor').textContent = `${Math.round(z * 100)}%`;
+  if (window.jogosLado.ligado()) { window.jogosLado.zoom(passo); return; }
+  escreverZoom(await window.hub.zoomDoJogo(passo));
 }
 $('zoom-menos').addEventListener('click', () => zoom(-1));
 $('zoom-mais').addEventListener('click', () => zoom(1));
 $('zoom-valor').addEventListener('dblclick', () => zoom(0));
-function expandirJogo(sim) {
+$('zoom-fixar').addEventListener('click', async () => {
+  zoomPadrao = await window.hub.zoomPadrao();
+  escreverZoom(zoomPadrao / 100);
+  $('zoom-menos').focus();
+});
+// A barra dos botões pode ter uma ou duas linhas: o jogo expandido termina onde ela começa.
+new ResizeObserver(([x]) => {
+  document.documentElement.style.setProperty('--alto-barra', `${Math.ceil(x.target.offsetHeight)}px`);
+  requestAnimationFrame(enviarLimitesDoVisor);
+}).observe(document.querySelector('.aparelho-botoes'));
+let jogoExpandido = null; // a conta com o jogo ocupando a janela
+function mostrarExpandido(sim) {
+  if (document.body.classList.contains('jogo-expandido') === sim) return;
   document.body.classList.toggle('jogo-expandido', sim);
   $('expandir-jogo').setAttribute('aria-pressed', String(sim));
   $('expandir-jogo').textContent = sim ? 'Reduzir' : 'Expandir';
   window.hub.expandirJogo(sim);
-  requestAnimationFrame(() => { if (dados?.visor) enviarLimitesDoVisor(); });
+  requestAnimationFrame(enviarLimitesDoVisor);
+}
+function expandirJogo(sim) {
+  jogoExpandido = sim ? contaAtual : null;
+  mostrarExpandido(sim);
 }
 $('expandir-jogo').addEventListener('click', () => expandirJogo(!document.body.classList.contains('jogo-expandido')));
 document.addEventListener('keydown', (e) => {
-  if (!dados?.visor || !e.ctrlKey) return;
+  if (!jogosAbertos().length || !e.ctrlKey) return;
   if (e.key === '+' || e.key === '=') { e.preventDefault(); zoom(1); }
   if (e.key === '-') { e.preventDefault(); zoom(-1); }
   if (e.key === '0') { e.preventDefault(); zoom(0); }
@@ -2889,7 +2964,7 @@ const TIPOS_AVISO_TELA = [
 ];
 // Tema: PokeIdle (padrão), PokeIdle escuro ou o clássico petróleo.
 function aplicarTema(tema) {
-  const t = ['atual', 'pokeidle', 'pokeidle-escuro', 'campeonato', 'mistica', 'pokebola', 'rotom-neon'].includes(tema) ? tema : 'pokeidle';
+  const t = ['atual', 'pokeidle', 'pokeidle-escuro', 'campeonato', 'mistica', 'pokebola', 'rotom-neon', 'selva', 'savana'].includes(tema) ? tema : 'pokeidle';
   document.documentElement.dataset.tema = t;
   // O Clássico também usa a moldura dos temas (só com as cores de sempre): o CSS do tema fica sempre ligado.
   document.querySelectorAll('#prefs-tema [data-tema]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tema === t)));
@@ -2931,6 +3006,7 @@ function desenharPrefs() {
   const fps = p.leveza?.fps ?? 0;
   document.querySelectorAll('#prefs-fps [data-fps]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.fps) === fps)));
   document.querySelectorAll('#prefs-modo-jogo [data-modo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === (p.economia?.jogo ?? 'ultra'))));
+  $('prefs-zoom').value = String(p.jogo?.zoom ?? 100);
   $('prefs-eco-servidor').checked = p.economia?.servidor !== false;
   $('prefs-recarga').value = String(p.leveza?.recarregarLivesH ?? 0);
   desenharPrefsNovas(p);
@@ -2944,6 +3020,7 @@ async function salvarPrefsTela() {
   const fps = Number(document.querySelector('#prefs-fps [aria-pressed="true"]')?.dataset.fps ?? 0);
   prefsAtuais = await window.hub.salvarPrefs({
     avisos: { ligado: $('prefs-avisos').checked, mesmoNaTela: $('prefs-na-tela').checked, tipos, vendaMoeda: $('prefs-venda-moeda').value, discord: { ligado: $('prefs-discord').checked, tipos: discordTipos }, telegram: { ligado: $('prefs-telegram').checked } },
+    jogo: { zoom: Number($('prefs-zoom').value) || 100 },
     leveza: { fps, recarregarLivesH: Number($('prefs-recarga').value) || 0 },
     voltaHunt: { ligado: $('prefs-volta-hunt').checked },
     chocadeira: { ligado: $('prefs-chocadeira').checked },
@@ -2957,6 +3034,7 @@ async function salvarPrefsTela() {
     ...lerPrefsNovas(),
   });
   $('prefs-status').textContent = 'Salvo.';
+  if (jogosAbertos().length && zoomPadrao !== prefsAtuais?.jogo?.zoom) mostrarZoom();
   if (prefsAtuais?.icones?.reserva === false && reservasUsadas.size) esquecerReservas();
   else if (prefsAtuais?.icones?.reserva !== false && semDesenho.size) { for (const lt of semDesenho) retratos.delete(lt); semDesenho.clear(); repintarBolas(); }
   desenharPrefs();
@@ -2984,7 +3062,7 @@ prefsDialogo.addEventListener('change', async (e) => {
     desenharNavPrefs();
     return;
   }
-  if (e.target.matches('input[type="checkbox"], #prefs-venda-nota, #prefs-idioma, #prefs-venda-moeda, #prefs-recarga')) salvarPrefsTela();
+  if (e.target.matches('input[type="checkbox"], #prefs-venda-nota, #prefs-idioma, #prefs-venda-moeda, #prefs-recarga, #prefs-zoom')) salvarPrefsTela();
 });
 $('prefs-modo-jogo').addEventListener('click', (e) => {
   const b = e.target.closest('[data-modo]');
@@ -3458,20 +3536,53 @@ function mostrarPainelLives(sim, guardar = true) {
   b.setAttribute('aria-pressed', String(sim));
   b.title = sim ? 'Esconder o painel das lives (elas continuam rodando)' : 'Mostrar o painel das lives';
   document.querySelector('.principal').classList.toggle('sem-lives', !sim);
+  arrumarBotaoLives();
   if (guardar) window.hub.painelLives(sim);
   requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); if (sim) ajustarVideos(); });
 }
-$('lives-painel').addEventListener('click', () => mostrarPainelLives($('lives-painel').getAttribute('aria-pressed') !== 'true'));
+$('lives-painel').addEventListener('click', () => {
+  // Com o jogo ocupando a janela, o painel está atrás dele: o botão reduz o jogo e mostra as lives.
+  if (document.body.classList.contains('jogo-expandido')) { expandirJogo(false); mostrarPainelLives(true); if (janelaEstreita.matches) mostrarSoLives(true); return; }
+  if (janelaEstreita.matches) { mostrarSoLives(!document.querySelector('.principal').classList.contains('so-lives')); return; }
+  mostrarPainelLives($('lives-painel').getAttribute('aria-pressed') !== 'true');
+});
+// Janela estreita (dividida com outro programa): cabe um lado por vez, a conta ou as lives. O botão Lives troca.
+const janelaEstreita = window.matchMedia('(max-width: 1023px)');
+function mostrarSoLives(sim) {
+  const p = document.querySelector('.principal');
+  if (sim && p.classList.contains('sem-lives')) mostrarPainelLives(true); // estava escondido: volta a aparecer
+  p.classList.toggle('so-lives', sim);
+  arrumarBotaoLives();
+  requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); ajustarVideos(); if (dados) enviarLimitesDasLives(); enviarLimitesDoVisor(); });
+}
+function arrumarBotaoLives() {
+  const p = document.querySelector('.principal');
+  const b = $('lives-painel');
+  const lives = janelaEstreita.matches ? p.classList.contains('so-lives') : !p.classList.contains('sem-lives');
+  b.setAttribute('aria-pressed', String(lives));
+  if (janelaEstreita.matches) b.title = lives ? 'Voltar para a conta' : 'Ver as lives';
+}
+janelaEstreita.addEventListener('change', () => { document.querySelector('.principal').classList.remove('so-lives'); arrumarBotaoLives(); });
+arrumarBotaoLives();
 async function ligarVisaoGeral(sim, guardar = true) {
   visaoGeral = !!sim && (dados?.contas?.length ?? 0) > 0;
-  if (visaoGeral && dados?.visor) await window.hub.fecharJogo().catch(() => {}); // o jogo ficaria por cima dos cartões
+  if (!visaoGeral && window.jogosLado?.ligado()) await window.jogosLado.ligar(false);
+  if (visaoGeral && jogosAbertos().length) { // os cartões mostram a conta pela conexão leve, que volta quando o jogo fecha
+    dados.visores = [];
+    window.hub.fecharJogo().catch(() => {});
+  }
   $('visao-botao').setAttribute('aria-pressed', String(visaoGeral));
   document.querySelector('.coluna-conta').classList.toggle('em-visao-geral', visaoGeral);
   $('visao-geral').hidden = !visaoGeral;
+  $('visao-barra').hidden = !visaoGeral;
   if (guardar) window.hub.salvarVisao(visaoGeral);
   desenharVisaoGeral();
+  if (dados) desenharConta();
 }
-$('visao-botao').addEventListener('click', () => ligarVisaoGeral(!visaoGeral));
+$('visao-botao').addEventListener('click', () => {
+  if (document.querySelector('.principal').classList.contains('so-lives')) { mostrarSoLives(false); if (visaoGeral) return; } // as lives estavam na frente
+  ligarVisaoGeral(!visaoGeral);
+});
 function barraMini(pct, classe) {
   return `<span class="mini-barra ${classe}" aria-hidden="true"><span data-largura="${pct == null ? 0 : (pct * 100).toFixed(1)}"></span></span>`;
 }
@@ -3524,13 +3635,35 @@ function cartaoDaConta(c) {
 }
 function desenharVisaoGeral() {
   if (!visaoGeral || !dados) return;
+  if (window.jogosLado?.ligado()) { window.jogosLado.desenhar(); return; }
   const el = $('visao-geral');
   el.dataset.n = String(dados.contas.length);
   // Na mesma ordem das abas: a principal primeiro.
   const contas = [...dados.contas].sort((a, b) => (b.principal === true) - (a.principal === true));
   trocarHTML(el, contas.map(cartaoDaConta).join('') || '<p class="lista-vazia">Nenhuma conta no hub ainda.</p>');
   aplicarMedidas(el);
+  planejarCartoes();
 }
+// O cartão mais completo em que todas as contas cabem juntas; se nem o menor couber, viram páginas.
+const PLANOS_CARTOES = ['folgado', 'compacto', 'enxuto', 'mini'];
+let planoCartoes = '';
+function planejarCartoes() {
+  const el = $('visao-geral');
+  if (el.hidden || !el.clientHeight) return;
+  const barra = el.paginador?.barra;
+  const altura = el.clientHeight + (barra && !barra.hidden ? barra.offsetHeight : 0);
+  const chave = [el.clientWidth, altura, el.children.length, el.querySelectorAll('.cn-alerta').length].join();
+  if (chave === planoCartoes) return;
+  planoCartoes = chave;
+  el.querySelectorAll('.pg-fora').forEach((x) => x.classList.remove('pg-fora'));
+  if (barra) barra.hidden = true;
+  for (const p of PLANOS_CARTOES) {
+    el.dataset.plano = p;
+    if (el.scrollHeight <= el.clientHeight + 1) break;
+  }
+  requestAnimationFrame(() => el.paginador?.pedir());
+}
+new ResizeObserver(() => planejarCartoes()).observe($('visao-geral'));
 function abrirDaVisaoGeral(nick) {
   if (!nick) return;
   contaAtual = nick;
@@ -3579,15 +3712,16 @@ document.addEventListener('keydown', (e) => {
     if (!c) return;
     e.preventDefault();
     if (aberto) aberto.close();
-    if (visaoGeral) ligarVisaoGeral(false);
     contaAtual = c.nick;
+    if (window.jogosLado.ligado()) window.jogosLado.ampliar(c.nick);
+    else if (visaoGeral) ligarVisaoGeral(false);
     window.hub.verContaNaAtividade(c.nick);
     desenharTopo(); desenharConta(); desenharFeed();
     return;
   }
   const acoes = {
     g: () => ligarVisaoGeral(!visaoGeral),
-    j: () => { if (visaoGeral) ligarVisaoGeral(false); $('ver-jogo').click(); },
+    j: async () => { if (visaoGeral) await ligarVisaoGeral(false); $('ver-jogo').click(); },
     h: () => $('abrir-caca').click(),
     k: () => $('abrir-conta').click(),
     l: () => abrirAtividade(),
@@ -3690,7 +3824,7 @@ function desenharRanking() {
       <div><span class="rotulo">Caçando agora</span><b>${ativo ? esc(ativo.nome) : '—'}</b><span class="rotulo ${ganho > 0.005 ? 'ganho' : ''}">${ganho > 0.005 ? `o melhor rende ${Math.round(ganho * 100)}% a mais` : ativo ? 'já é o melhor desta lista' : ''}</span></div>
       <div><span class="rotulo">Calculados</span><b>${inteiro(r.linhas.length)}</b><span class="rotulo">de ${inteiro(r.total)}</span></div>
     </div>
-    ${tabela(['#', 'Pokémon', 'Elemento', 'Melhor hunt (XP)', { t: 'XP/h', n: true }, { t: 'Abates/h', n: true }, 'Melhor hunt (ouro)', { t: 'Ouro/h', n: true }], linhas, 'Nenhum pokémon desse elemento.')}
+    ${tabela(['#', 'Pokémon', { t: 'Elemento', cede: true }, 'Melhor hunt (XP)', { t: 'XP/h', n: true }, { t: 'Abates/h', n: true, cede: true }, 'Melhor hunt (ouro)', { t: 'Ouro/h', n: true }], linhas, 'Nenhum pokémon desse elemento.')}
     <p class="caca-nota">Entram a equipe e os de maior nível, até 20, só em hunts liberadas.</p>`);
   $('ranking-corpo').querySelectorAll('table.caca-tabela').forEach((t, i) => ligarTabela(t, `ranking:${i}`, { chips: [] }));
 }
@@ -4096,7 +4230,7 @@ function htmlComparativo(r) {
       <td class="n" data-v="${c.resultadoOuro}">${valorFin(c.resultadoOuro, 'ouro')}</td>
       <td class="n" data-v="${c.totais.capturas}">${inteiro(c.totais.capturas)}</td><td class="n" data-v="${c.totais.shinies}">${inteiro(c.totais.shinies)}</td>
       <td class="n" data-v="${c.quedas}">${inteiro(c.quedas)}</td></tr>`);
-  return `${tabela(['Conta', { t: 'Online', n: true }, { t: 'XP treinador', n: true }, { t: 'XP/h', n: true }, { t: 'Ouro da caça', n: true }, { t: 'Ouro/h', n: true }, { t: 'Vendas', n: true }, { t: 'Gasto', n: true }, { t: 'Resultado (ouro)', n: true }, { t: 'Capturas', n: true }, { t: 'Shiny', n: true }, { t: 'Quedas', n: true }], linhas, 'Nenhuma conta no hub.')}
+  return `${tabela(['Conta', { t: 'Online', n: true }, { t: 'XP treinador', n: true }, { t: 'XP/h', n: true, cede: true }, { t: 'Ouro da caça', n: true }, { t: 'Ouro/h', n: true, cede: true }, { t: 'Vendas', n: true, cede: true }, { t: 'Gasto', n: true, cede: true }, { t: 'Resultado (ouro)', n: true }, { t: 'Capturas', n: true }, { t: 'Shiny', n: true }, { t: 'Quedas', n: true }], linhas, 'Nenhuma conta no hub.')}
     <p class="caca-nota">Por hora: só o tempo online pelo hub. Resultado: entradas menos saídas de ouro.</p>`;
 }
 $('financas-abas').addEventListener('click', (e) => { const b = e.target.closest('[data-fin-aba]'); if (b) { financasAba = b.dataset.finAba; carregarFinancas(); } });
@@ -4190,7 +4324,7 @@ function htmlMeusPrecos(r) {
       <div><span class="rotulo">Com preço</span><b>${inteiro(comPreco)}</b><span class="rotulo">${r.monitor ? (r.fila ? `${inteiro(r.fila)} na fila` : '') : 'ligue o monitor do Mercado'}</span></div>
       <div><span class="rotulo">Soma dos sugeridos</span><b>${compacto(total)}</b><span class="rotulo">em ouro, antes da taxa</span></div>
     </div>
-    ${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Nota', n: true }, { t: 'Sugerido em ouro', n: true }, { t: 'Sugerido em gemas', n: true }, { t: 'Raridade', n: true }, { t: 'Vendas lidas', n: true }, ''], linhas, 'Nenhum pokémon com nível 50+ e nota 3,5+.')}
+    ${tabela(['Pokémon', { t: 'Nível', n: true }, { t: 'Nota', n: true }, { t: 'Sugerido em ouro', n: true }, { t: 'Sugerido em gemas', n: true }, { t: 'Raridade', n: true, cede: true }, { t: 'Vendas lidas', n: true, cede: true }, ''], linhas, 'Nenhum pokémon com nível 50+ e nota 3,5+.')}
     ${foraTxt ? `<p class="caca-nota pr-fora"><span>Fora da lista:</span> ${foraTxt}${r.total > r.mostrados ? ` <span>Mostrando os ${inteiro(r.mostrados)} de maior nota.</span>` : ''}</p>` : ''}
     <p class="caca-nota">Sugerido: mediana das vendas de 30 dias, com a faixa típica embaixo.</p><p class="caca-nota">Passe o mouse no preço para ver sem a taxa.</p>
     <p class="caca-nota">"Com os discos": o sugerido mais os discos de cada golpe extra. Use como teto.</p>`;
@@ -4366,6 +4500,9 @@ window.hub.aoOnlineDetalhes?.((d) => { if ($('online').open) desenharOnline(d); 
 $('todas-leves').addEventListener('click', async () => {
   const b = $('todas-leves');
   b.disabled = true;
+  if (window.jogosLado.ligado()) await window.jogosLado.ligar(false);
+  dados.visores = [];
+  desenharConta();
   if (visaoGeral) desenharVisaoGeral();
   const r = await window.hub.todasNaConexaoLeve().catch(() => null);
   b.disabled = false;
@@ -4377,7 +4514,7 @@ $('todas-leves').addEventListener('click', async () => {
 
 // ---------- Preferências 1.2: seções com resumo, busca e as seções novas ----------
 // Cada seção vira um item no menu da esquerda, com uma linha que resume como ela está agora.
-const NOMES_TEMA = { atual: 'Clássico', pokeidle: 'PokeIdle', 'pokeidle-escuro': 'PokeIdle escuro', campeonato: 'Campeonato', mistica: 'Mística', pokebola: 'Pokébola', 'rotom-neon': 'Rotom Neon' };
+const NOMES_TEMA = { atual: 'Clássico', pokeidle: 'PokeIdle', 'pokeidle-escuro': 'PokeIdle escuro', campeonato: 'Campeonato', mistica: 'Mística', pokebola: 'Pokébola', 'rotom-neon': 'Rotom Neon', selva: 'Selva', savana: 'Savana' };
 function resumoDaSecao(id, p) {
   const ligado = (x) => (x ? 'ligado' : 'desligado');
   const contar = (o) => Object.values(o ?? {}).filter(Boolean).length;

@@ -441,7 +441,7 @@ export async function rodarTesteUI(janela, { arquivo, lives, visor }) {
   if (Number(process.env.HUB_DEMO_CONTAS) >= 2) {
     await conferir('aba da conta com Termos pendentes tem o alerta', "const a = document.querySelector('.conta-aba[data-nick=\"Reserva1\"]'); const t = document.querySelector('.conta-aba[data-nick=\"Treinador\"]'); return (!!a.querySelector('.aba-alerta') && !t.querySelector('.aba-alerta')) || a.innerHTML;");
     await passo('abrir a conta com Termos pendentes', "document.querySelector('.conta-aba[data-nick=\"Reserva1\"]').click(); await new Promise(r => setTimeout(r, 1200)); return document.getElementById('dica').textContent;", 100);
-    await conferir('dica pede para aceitar no jogo (o hub não aceita)', "const d = document.getElementById('dica'); return (d.textContent.includes('Termos de Uso novos') && d.textContent.includes('O hub não aceita por você') && d.classList.contains('dica-alerta')) || d.textContent;");
+    await conferir('dica pede para aceitar no jogo (o hub não aceita)', "const d = document.getElementById('dica'); return (d.textContent.includes('Termos de Uso novos') && d.textContent.includes('aceite em Ver o jogo') && d.classList.contains('dica-alerta')) || d.textContent;");
     await passo('voltar para a principal', "document.querySelector('.conta-aba[data-nick=\"Treinador\"]').click(); await new Promise(r => setTimeout(r, 800)); return true;", 100);
     await conferir('principal primeiro, com estrela', "const a = document.querySelectorAll('.conta-aba'); return a[0].classList.contains('aba-principal') && !!a[0].querySelector('.estrela') && a.length === Number(" + Number(process.env.HUB_DEMO_CONTAS) + ");");
     await conferir('selo principal e dono das lives', "return !document.getElementById('selo-principal').hidden && /bônus para Treinador/.test(document.getElementById('lives-dono').textContent);");
@@ -849,6 +849,36 @@ export async function rodarTesteUI(janela, { arquivo, lives, visor }) {
   passos.push({ nome: 'com o jogo expandido, fechar um painel não traz as telinhas de volta', ok: lives.oculto === true });
   lives.ocultar(false, 'jogo-expandido');
   passos.push({ nome: 'reduzir o jogo traz as telinhas de volta', ok: lives.oculto === false });
+
+  // ---------- jogo aberto (HUB_DEMO_JOGO=1: uma página de mentira no lugar do pokeidle.io) ----------
+  if (process.env.HUB_DEMO_JOGO) {
+    const conta = await naTela('return dados.contas[0].nick;');
+    const outra = await naTela('return dados.contas[1]?.nick ?? null;');
+    const tela = () => visor.telas.get(conta);
+    await conferir('Preferências: zoom do jogo ao abrir em 80%', "await abrirPrefs(); const s = document.getElementById('prefs-zoom'); s.value = '80'; s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 600)); document.getElementById('prefs').close(); return (await window.hub.lerPrefs()).jogo.zoom === 80;");
+    await passo('abrir o jogo', "document.querySelector('.conta-aba').click(); document.getElementById('ver-jogo').click(); await new Promise(r => setTimeout(r, 3000)); return document.getElementById('zoom-valor').textContent;", 100);
+    passos.push({ nome: 'o jogo abre à vista e em 80%', ok: tela()?.aVista === true && Math.abs(tela().view.webContents.getZoomFactor() - 0.8) < 0.01, r: tela()?.view.webContents.getZoomFactor() });
+    await conferir('"Usar sempre" aparece ao mudar o zoom, e guarda', "const b = document.getElementById('zoom-fixar'); const antes = b.hidden; document.getElementById('zoom-mais').click(); await new Promise(r => setTimeout(r, 400)); const no = b.hidden; b.click(); await new Promise(r => setTimeout(r, 400)); return (antes && !no && b.hidden && (await window.hub.lerPrefs()).jogo.zoom === 90) || [antes, no, b.hidden];");
+    await passo('expandir o jogo', "document.getElementById('expandir-jogo').click(); await new Promise(r => setTimeout(r, 500)); return true;", 100);
+    passos.push({ nome: 'expandido: o jogo ocupa a largura da janela', ok: tela()?.limites.width > janela.getContentBounds().width - 30, r: tela()?.limites });
+    await passo('abrir a Atividade com o jogo aberto', "document.querySelector('[data-acao=\"atividade\"]').click(); await new Promise(r => setTimeout(r, 1200)); return true;", 100);
+    passos.push({ nome: 'com um menu aberto o jogo sai da frente', ok: tela()?.view.getVisible() === false });
+    await conferir('e uma foto dele fica no lugar, trocada de tempos em tempos', "const f = document.querySelector('#visor > .foto'); const a = f?.src; await new Promise(r => setTimeout(r, 2800)); const ok = !!a && a.startsWith('data:image/jpeg') && f.src !== a && document.body.classList.contains('com-foto'); document.getElementById('atividade').close(); await new Promise(r => setTimeout(r, 700)); return (ok && !document.querySelector('.foto')) || [!!a, f?.src !== a];");
+    passos.push({ nome: 'ao fechar o menu o jogo volta', ok: tela()?.view.getVisible() === true });
+    if (outra) {
+      await passo('clicar na aba de outra conta com o jogo expandido', "document.querySelectorAll('.conta-aba')[1].click(); await new Promise(r => setTimeout(r, 600)); return document.getElementById('titulo-conta').textContent;", 100);
+      passos.push({ nome: 'o jogo da primeira fica aberto, mas escondido', ok: visor.aberto(conta) && tela().view.getVisible() === false });
+      await conferir('a tela da outra conta aparece no tamanho normal', "return !document.body.classList.contains('jogo-expandido') && document.getElementById('ver-jogo').textContent === 'Ver o jogo';");
+      await passo('voltar para a primeira aba', "document.querySelector('.conta-aba').click(); await new Promise(r => setTimeout(r, 600)); return true;", 100);
+      passos.push({ nome: 'e o jogo volta, ainda expandido', ok: tela()?.view.getVisible() === true && tela().limites.width > janela.getContentBounds().width - 30 });
+    }
+    await conferir('botão Lives com o jogo expandido: reduz o jogo e mostra as lives', "document.getElementById('lives-painel').click(); await new Promise(r => setTimeout(r, 600)); return !document.body.classList.contains('jogo-expandido') && !document.querySelector('.principal').classList.contains('sem-lives');");
+    await conferir('Visão geral fecha o jogo e mostra os cartões', "document.getElementById('visao-botao').click(); await new Promise(r => setTimeout(r, 1500)); return (!document.getElementById('visao-geral').hidden && dados.visores.length === 0) || dados.visores;");
+    await conferir('Jogos lado a lado: abre o de todas as contas', "document.querySelector('[data-visao=\"jogos\"]').click(); await new Promise(r => setTimeout(r, 2500 + 1000 * dados.contas.length)); return (dados.visores.length === dados.contas.length && document.querySelectorAll('.quadro').length === dados.contas.length) || dados.visores;");
+    passos.push({ nome: 'todos à vista, sem um em cima do outro', ok: (() => { const l = [...visor.telas.values()]; return l.every((t) => t.aVista) && l.every((a, i) => l.every((b, j) => i >= j || a.limites.x + a.limites.width <= b.limites.x || b.limites.x + b.limites.width <= a.limites.x || a.limites.y + a.limites.height <= b.limites.y || b.limites.y + b.limites.height <= a.limites.y)); })(), r: [...visor.telas.values()].map((t) => t.limites) });
+    await conferir('sair da visão geral fecha todos e volta o painel das lives', "document.getElementById('visao-botao').click(); await new Promise(r => setTimeout(r, 2000)); return (dados.visores.length === 0 && !document.querySelector('.principal').classList.contains('sem-lives') && document.getElementById('quadros').hidden) || dados.visores;");
+    passos.push({ nome: 'nenhum jogo ficou aberto', ok: visor.telas.size === 0 });
+  }
 
   const falhas = passos.filter((p) => !p.ok);
   writeFileSync(arquivo, JSON.stringify({ passos: passos.length, falhas, erros, detalhes: passos }, null, 1));

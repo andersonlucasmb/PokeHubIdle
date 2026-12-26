@@ -10,7 +10,7 @@
 <body>
   <header class="topo">
     <div class="marca" aria-label="PokeHubIdle">
-      <span class="marca-led" aria-hidden="true"></span>
+      <svg class="marca-ic" viewBox="1 0 14 13" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path class="e-borda" d="M1 0h14v1h-14zM1 1h1v11h-1zM14 1h1v11h-1zM2 12h12v1h-12z"/><path class="e-corpo" d="M2 1h12v1h-12zM2 2h1v9h-1zM13 2h1v9h-1zM3 9h10v1h-10zM3 10h1v1h-1zM6 10h4v1h-4zM12 10h1v1h-1z"/><path class="e-tela" d="M3 2h10v1h-10zM3 3h1v6h-1zM7 3h2v6h-2zM10 3h1v2h-1zM12 3h1v6h-1zM5 4h1v1h-1zM5 6h2v3h-2zM10 6h1v3h-1zM4 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1z"/><path class="e-letra" d="M4 3h3v1h-3zM9 3h1v5h-1zM11 3h1v5h-1zM4 4h1v4h-1zM6 4h1v2h-1zM5 5h1v1h-1zM10 5h1v1h-1z"/><path class="e-luz" d="M4 10h2v1h-2z"/><path class="e-luz2" d="M10 10h2v1h-2z"/><path class="e-sombra" d="M2 11h12v1h-12z"/></svg>
       <span class="marca-nome">PokeHubIdle</span>
     </div>
     <nav class="contas" id="contas" aria-label="Contas"></nav>
@@ -124,7 +124,15 @@
 
   <main class="principal">
     <section class="coluna-conta" aria-labelledby="titulo-conta">
+      <div class="visao-barra" id="visao-barra" hidden>
+        <div class="caca-ordem" role="group" aria-label="A visão geral mostra"><button type="button" data-visao="cartoes" aria-pressed="true">Cartões</button><button type="button" data-visao="jogos" aria-pressed="false" title="Abre o jogo de todas as contas, lado a lado. Usa mais memória.">Jogos lado a lado</button></div>
+        <div class="quadros-ajustes" id="quadros-ajustes" hidden>
+          <label>Mostrar <select id="quadros-modo"><option value="cena">cena inteira</option><option value="economia">Economia</option><option value="ultra">ULTRA (só números)</option></select></label>
+          <span class="zoom"><button type="button" class="botao-pequeno" id="quadros-menos" aria-label="Diminuir os jogos">−</button><span class="zoom-valor" id="quadros-zoom">—</span><button type="button" class="botao-pequeno" id="quadros-mais" aria-label="Aumentar os jogos">+</button><button type="button" class="botao-pequeno" id="quadros-auto" title="O tamanho acompanha o espaço">Ajustar</button></span>
+        </div>
+      </div>
       <div class="visao-geral" id="visao-geral" hidden aria-label="Visão geral das contas"></div>
+      <div class="quadros" id="quadros" hidden aria-label="Jogos das contas"></div>
       <div class="aparelho" id="aparelho">
         <div class="aparelho-cabeca">
           <div class="cabeca-id">
@@ -166,6 +174,7 @@
             <button class="tecla tecla-mini" id="zoom-menos" aria-label="Diminuir a tela do jogo" title="Diminuir (Ctrl −)">−</button>
             <span class="zoom-valor" id="zoom-valor">100%</span>
             <button class="tecla tecla-mini" id="zoom-mais" aria-label="Aumentar a tela do jogo" title="Aumentar (Ctrl +)">+</button>
+            <button class="tecla" id="zoom-fixar" title="Abrir o jogo sempre com este zoom" hidden>Usar sempre</button>
             <button class="tecla" id="expandir-jogo" aria-pressed="false">Expandir</button>
           </span>
           <span class="aparelho-dica" id="dica"></span>
@@ -486,6 +495,8 @@
           <button type="button" class="tema-op" data-tema="mistica" aria-pressed="false">Mística<span class="tema-cores tc-mistica"><i></i><i></i><i></i><i></i></span></button>
           <button type="button" class="tema-op" data-tema="pokebola" aria-pressed="false">Pokébola<span class="tema-cores tc-pokebola"><i></i><i></i><i></i><i></i></span></button>
           <button type="button" class="tema-op" data-tema="rotom-neon" aria-pressed="false"><span translate="no">Rotom Neon</span><span class="tema-cores tc-rotom-neon"><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" data-tema="selva" aria-pressed="false">Selva<span class="tema-cores tc-selva"><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" class="tema-op" data-tema="savana" aria-pressed="false">Savana<span class="tema-cores tc-savana"><i></i><i></i><i></i><i></i></span></button>
         </div>
         <label class="chave prefs-linha"><input type="checkbox" id="prefs-icones-reserva"> Ícones de reserva quando o ícone do jogo não carrega</label>
         <p class="caca-nota">Ícones de reserva: sprites da PokeAPI, baixados uma vez.</p>
@@ -574,6 +585,9 @@
             <button type="button" data-modo="ultra" aria-pressed="false">ULTRA</button><button type="button" data-modo="economia" aria-pressed="false">Economia</button><button type="button" data-modo="jogo" aria-pressed="false">Normal</button>
           </div>
         </div>
+        <label class="prefs-linha prefs-recarga">Zoom do jogo ao abrir
+          <select id="prefs-zoom"><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="100">100%</option><option value="110">110%</option><option value="120">120%</option><option value="130">130%</option><option value="140">140%</option><option value="150">150%</option></select>
+        </label>
         <div class="prefs-linha prefs-fps"><span>Quadros por segundo</span>
           <div class="caca-ordem" role="radiogroup" aria-label="Quadros por segundo" id="prefs-fps">
             <button type="button" data-fps="15" aria-pressed="false">15</button><button type="button" data-fps="30" aria-pressed="false">30</button><button type="button" data-fps="60" aria-pressed="false">60</button><button type="button" data-fps="0" aria-pressed="false">Sem limite</button>
@@ -832,5 +846,6 @@
   <script src="paginas.js"></script>
   <script src="tela.js"></script>
   <script src="poder.js"></script>
+  <script src="quadros.js"></script>
 </body>
 </html>

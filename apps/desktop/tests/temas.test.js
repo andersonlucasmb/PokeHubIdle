@@ -83,14 +83,14 @@ test('Temas: todos declaram os mesmos papéis de cor, com xadrez no fundo', () =
   for (const css of [tema, estilo]) assert.doesNotMatch(css, /--primario-[ab]|sobre-primario/);
 });
 
-test('Temas: são 7 (Rotom Neon na 1.3.2), com o Clássico primeiro na tela de preferências', () => {
-  assert.deepEqual(Object.keys(TEMAS).sort(), ['atual', 'campeonato', 'mistica', 'pokebola', 'pokeidle', 'pokeidle-escuro', 'rotom-neon']);
+test('Temas: são 9 (Selva e Savana na 1.7), com o Clássico primeiro na tela de preferências', () => {
+  assert.deepEqual(Object.keys(TEMAS).sort(), ['atual', 'campeonato', 'mistica', 'pokebola', 'pokeidle', 'pokeidle-escuro', 'rotom-neon', 'savana', 'selva']);
   const html = readFileSync(new URL('../app/janela/index.html', import.meta.url), 'utf8');
   const ordem = [...html.matchAll(/data-tema="([\w-]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ordem, ['atual', 'pokeidle', 'pokeidle-escuro', 'campeonato', 'mistica', 'pokebola', 'rotom-neon']);
+  assert.deepEqual(ordem, ['atual', 'pokeidle', 'pokeidle-escuro', 'campeonato', 'mistica', 'pokebola', 'rotom-neon', 'selva', 'savana']);
 });
 
-test('Rotom Neon: novo tema não muda o tema de quem já escolheu e o padrão continua PokeIdle', () => {
+test('Tema novo não muda o tema de quem já escolheu e o padrão continua PokeIdle', () => {
   const src = readFileSync(new URL('../src/avisos.js', import.meta.url), 'utf8');
-  assert.match(src, /'rotom-neon'\]\.includes\(p\.tema\) \? p\.tema : 'pokeidle'/);
+  assert.match(src, /'savana'\]\.includes\(p\.tema\) \? p\.tema : 'pokeidle'/);
 });

@@ -1112,6 +1112,20 @@ export class Lives {
     this.aplicarLimites();
   }
 
+  // Foto de cada telinha à vista, para ficar no lugar dela enquanto um menu está aberto. Só vai para a tela do hub.
+  async fotos() {
+    if (this.oculto) return [];
+    const l = await Promise.all(this.lugares.map(async (l, lugar) => {
+      const r = this.limites?.[lugar];
+      if (!l.player || l.assistindo || !r || !this.videoVisivel(l)) return null;
+      try {
+        const img = await l.player.webContents.capturePage();
+        return img.isEmpty() ? null : { lugar, url: `data:image/jpeg;base64,${img.toJPEG(65).toString('base64')}` };
+      } catch { return null; }
+    }));
+    return l.filter(Boolean);
+  }
+
   aplicarLimites() {
     this.lugares.forEach((l, i) => {
       if (!l.player) { l.moldura?.setVisible(false); return; }
